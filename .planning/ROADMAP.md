@@ -11,7 +11,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち | 2/2 | Complete    | 2026-12-05 |
-| 2. r-eb5d076e wordfreq に --sort の選択肢を足す。値は count（既定。今と同じ並び）と word（単語の辞書順）の2つ。--top と一緒に指定された時は、先に今と同じ方法で上位を選んでから、その中を並べ替える。それ以外の値は arg | 0/0 | Not started | - |
+| 2. r-eb5d076e wordfreq に --sort の選択肢を足す。値は count（既定。今と同じ並び）と word（単語の辞書順）の2つ。--top と一緒に指定された時は、先に今と同じ方法で上位を選んでから、その中を並べ替える。それ以外の値は arg | 1/1 | In Progress | - |
 
 ### Phase 1: r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち
 
@@ -32,7 +32,7 @@ Plans:
 **Goal:** wordfreq に --sort の選択肢を足す。値は count（既定。今と同じ並び）と word（単語の辞書順）の2つ。--top と一緒に指定された時は、先に今と同じ方法で上位を選んでから、その中を並べ替える。それ以外の値は arg
 **Requirements**: REQ-05, REQ-06, REQ-07, REQ-08, REQ-09
 **Depends on:** Phase 1
-**Plans:** 1 plan
+**Plans:** 1/1 plans executed
 
 Plans:
-- [ ] 02-01-PLAN.md — test-first両形式top後word整列tracer → 境界・percent直積 → help・全引数優先順（3 tasks、REQ-05〜09、計画のみ・未実行）
+- [x] 02-01-PLAN.md — test-first両形式top後word整列tracer → 境界・percent直積 → help・全引数優先順（3 tasks、REQ-05〜09、実装・自動検証済み、人の確認待ち）
