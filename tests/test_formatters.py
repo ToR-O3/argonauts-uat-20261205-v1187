@@ -39,6 +39,34 @@ def test_percent_no_sum_adjustment(output_format, expected):
     assert pairs == original
 
 
+@pytest.mark.parametrize("output_format,legacy,with_percent", [
+    ("text", '1\tz\n2\t日本語"\\\n\n', '1\tz\t33.33%\n2\t日本語"\\\n\t66.67%\n'),
+    ("json",
+     r'[{"word": "z", "count": 1}, {"word": "\u65e5\u672c\u8a9e\"\\\n", "count": 2}]' + "\n",
+     r'[{"word": "z", "count": 1, "percent": "33.33"}, {"word": "\u65e5\u672c\u8a9e\"\\\n", "count": 2, "percent": "66.67"}]' + "\n"),
+], ids=["text", "json"])
+def test_percent_formatters_contract(output_format, legacy, with_percent):
+    formatters = importlib.import_module("wordfreq.formatters")
+    formatter = getattr(formatters, "format_" + output_format)
+    word = '日本語"\\\n'
+    pairs = [("z", 1), (word, 2)]  # Deliberately not frequency-sorted.
+    original = pairs.copy()
+    assert formatter(pairs) == legacy
+    assert pairs == original
+    assert formatter(pairs, total_count=None) == legacy
+    assert pairs == original
+    output = formatter(pairs, total_count=3)
+    assert output == with_percent
+    assert pairs == original
+    if output_format == "json":
+        items = json.loads(output)
+        assert [(item["word"], item["count"]) for item in items] == original
+        assert all(list(item) == ["word", "count", "percent"] for item in items)
+        assert all(type(item["count"]) is int and type(item["percent"]) is str for item in items)
+        assert output.isascii()
+        assert output.count("\n") == 1
+
+
 def test_format_text_count_tab_word_lines():
     assert importlib.util.find_spec("wordfreq.formatters") is not None, "formatting module is required"
     from wordfreq.formatters import format_text
