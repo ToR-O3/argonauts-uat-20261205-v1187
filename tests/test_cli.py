@@ -35,6 +35,37 @@ def test_percent_two_thirds_e2e(tmp_path, output_format, expected):
         assert all(type(item["percent"]) is str and "%" not in item["percent"] for item in items)
 
 
+@pytest.mark.parametrize("output_format,top,expected", [
+    ("text", 1, "2\tapple\t50.00%\n"),
+    ("text", 3, "2\tapple\t50.00%\n1\tbanana\t25.00%\n1\tcherry\t25.00%\n"),
+    ("json", 1, '[{"word": "apple", "count": 2, "percent": "50.00"}]\n'),
+    ("json", 3, '[{"word": "apple", "count": 2, "percent": "50.00"}, {"word": "banana", "count": 1, "percent": "25.00"}, {"word": "cherry", "count": 1, "percent": "25.00"}]\n'),
+    (None, 1, "2\tapple\t50.00%\n"),
+    (None, 3, "2\tapple\t50.00%\n1\tbanana\t25.00%\n1\tcherry\t25.00%\n"),
+], ids=["text-top1", "text-top3", "json-top1", "json-top3", "default-top1", "default-top3"])
+def test_percent_top_denominator(tmp_path, output_format, top, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("apple apple banana cherry", encoding="utf-8")
+    options = () if output_format is None else ("--format", output_format)
+    result = run_cli(path, "--percent", "--top", top, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,text_expected,json_expected", [
+    ("apple apple", "2\tapple\t100.00%\n", '[{"word": "apple", "count": 2, "percent": "100.00"}]\n'),
+    ("rare " + "common " * 31, "31\tcommon\t96.88%\n1\trare\t3.13%\n", '[{"word": "common", "count": 31, "percent": "96.88"}, {"word": "rare", "count": 1, "percent": "3.13"}]\n'),
+    ("rare " * 201 + "common " * 19799, "19799\tcommon\t99.00%\n201\trare\t1.01%\n", '[{"word": "common", "count": 19799, "percent": "99.00"}, {"word": "rare", "count": 201, "percent": "1.01"}]\n'),
+    ("a b c", "1\ta\t33.33%\n1\tb\t33.33%\n1\tc\t33.33%\n", '[{"word": "a", "count": 1, "percent": "33.33"}, {"word": "b", "count": 1, "percent": "33.33"}, {"word": "c", "count": 1, "percent": "33.33"}]\n'),
+], ids=["single", "half-32", "half-20000", "no-adjustment"])
+def test_percent_rounding_e2e(tmp_path, output_format, content, text_expected, json_expected):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = text_expected if output_format == "text" else json_expected
+    result = run_cli(path, "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
 def test_default_text_normalizes_sorts_and_limits_to_ten(tmp_path):
     path = tmp_path / "input.txt"
     path.write_text("Zoo APPLE apple zoo Hello hello HELLO one, two. one b c d e f g h", encoding="utf-8")

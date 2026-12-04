@@ -3,6 +3,41 @@ import importlib
 import importlib.util
 import json
 
+import pytest
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("count,total,percent", [
+    (1, 32, "3.13"), (201, 20000, "1.01"), (1, 3, "33.33"),
+    (2, 3, "66.67"), (2, 2, "100.00"), (2, 4, "50.00"),
+    (10**100, 3 * 10**100, "33.33"),
+], ids=["half32", "half20000", "third", "two-thirds", "whole", "half", "huge"])
+def test_percent_rounding_boundaries(output_format, count, total, percent):
+    formatters = importlib.import_module("wordfreq.formatters")
+    pairs = [("a", count)]
+    original = pairs.copy()
+    output = getattr(formatters, "format_" + output_format)(pairs, total_count=total)
+    if output_format == "text":
+        assert output == f"{count}\ta\t{percent}%\n"
+    else:
+        assert output == f'[{{"word": "a", "count": {count}, "percent": "{percent}"}}]\n'
+        item = json.loads(output)[0]
+        assert type(item["count"]) is int
+        assert type(item["percent"]) is str
+    assert pairs == original
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\ta\t33.33%\n1\tb\t33.33%\n1\tc\t33.33%\n"),
+    ("json", '[{"word": "a", "count": 1, "percent": "33.33"}, {"word": "b", "count": 1, "percent": "33.33"}, {"word": "c", "count": 1, "percent": "33.33"}]\n'),
+])
+def test_percent_no_sum_adjustment(output_format, expected):
+    formatters = importlib.import_module("wordfreq.formatters")
+    pairs = [("a", 1), ("b", 1), ("c", 1)]
+    original = pairs.copy()
+    assert getattr(formatters, "format_" + output_format)(pairs, total_count=3) == expected
+    assert pairs == original
+
 
 def test_format_text_count_tab_word_lines():
     assert importlib.util.find_spec("wordfreq.formatters") is not None, "formatting module is required"
