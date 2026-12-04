@@ -564,6 +564,120 @@ def test_sort_input_errors(tmp_path, output_format, percent, invalid_utf8):
     assert diagnostics[0] == diagnostics[1] == diagnostics[2]
 
 
+def test_sort_help_contract(monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--help"])
+    assert exit_info.value.code == 0
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, "")
+    help_text = " ".join(result.stdout.split())
+    for meaning in (
+        "--sort {count,word}", "default: count",
+        "count: descending frequency", "ties by ascending normalized word",
+        "word: ascending Unicode code point order of casefold-normalized words",
+        "not locale collation", "select top words first", "default: 10",
+        "then apply display order", "rounded half up to 2 decimal places",
+    ):
+        assert meaning in help_text
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("options,word_order", [
+    (("--sort", "word", "--sort", "count"), False),
+    (("--sort", "count", "--sort", "word"), True),
+    (("--sort=word",), True), (("--sort=count",), False),
+    (("--so", "word"), True),
+], ids=["S17-last-count", "S17-last-word", "S19-equals-word", "S19-equals-count", "S21-abbrev"])
+def test_sort_valid_parser_variants(tmp_path, output_format, options, word_order):
+    path = tmp_path / "input.txt"
+    path.write_text("zebra zebra alpha", encoding="utf-8")
+    if output_format == "text":
+        expected = "1\talpha\n2\tzebra\n" if word_order else "2\tzebra\n1\talpha\n"
+    else:
+        expected = ('[{"word": "alpha", "count": 1}, {"word": "zebra", "count": 2}]\n' if word_order
+                    else '[{"word": "zebra", "count": 2}, {"word": "alpha", "count": 1}]\n')
+    result = run_cli(path, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    (("missing", "--sort", "name"), "argument --sort: invalid choice: 'name'"),
+    (("missing", "--sort", "COUNT"), "argument --sort: invalid choice: 'COUNT'"),
+    (("input.txt", "--sort"), "argument --sort: expected one argument"),
+    (("--sort", "input.txt"), "argument --sort: invalid choice: 'input.txt'"),
+    (("--sort", "word"), "the following arguments are required: filename"),
+    (("--sort", "count"), "the following arguments are required: filename"),
+    (("input.txt", "--sort", "bad", "--sort", "word"), "argument --sort: invalid choice: 'bad'"),
+    (("input.txt", "--sort="), "argument --sort: invalid choice: ''"),
+    ((), "the following arguments are required: filename"),
+    (("missing", "--top", "0"), "--top must be >= 1"),
+    (("missing", "--top", "-1"), "--top must be >= 1"),
+    (("missing", "--sort", "count", "--top", "0"), "--top must be >= 1"),
+    (("missing", "--sort", "count", "--top", "-1"), "--top must be >= 1"),
+    (("missing", "--sort", "word", "--top", "0"), "--top must be >= 1"),
+    (("missing", "--sort", "word", "--top", "-1"), "--top must be >= 1"),
+])
+def test_sort_argument_errors_before_read(monkeypatch, capsys, options, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert diagnostic in result.stderr.splitlines()[-1]
+    assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exit_info:
+        main(list(options))
+    assert exit_info.value.code == 2
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", result.stderr)
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("--help", "--sort", "bad"), 0, None),
+    (("--sort", "bad", "--help"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--sort", "bad", "--top", "0"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--top", "0", "--sort", "bad"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--sort", "bad", "--top", "x"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--top", "x", "--sort", "bad"), 2, "argument --top: invalid int value: 'x'"),
+], ids=["S22-help-first", "S23-sort-first", "S24-sort-range", "S24-range-sort", "S25-sort-type", "S25-type-sort"])
+def test_sort_help_error_precedence(monkeypatch, capsys, options, code, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        normal = run_cli("--help")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        error = result.stderr.splitlines()[-1]
+        assert diagnostic in error
+        assert "--top must be >= 1" not in error
+        assert ("argument --top:" in error) == ("argument --top:" in diagnostic)
+        assert ("argument --sort:" in error) == ("argument --sort:" in diagnostic)
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exit_info:
+        main(list(options))
+    assert exit_info.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+
+
 def test_readme_runs_as_json_from_repository_without_installation():
     result = run_cli(ROOT / "README.md", "--format", "json")
     assert result.returncode == 0, result.stderr
