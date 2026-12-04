@@ -120,10 +120,10 @@ status: complete
 | 01-02-01 GREEN | `59d67c2e69d5c1de6e988db22bc1d732ebabee2d` | help に割合契約を記載 |
 | 01-02-02 | `91a789afefdfee85ab86c7105453afe17cc1461f` | 空・Unicode・既存出力・失敗行列 |
 
-1. **01-02-01: helpと引数構文のtracer**
+1. **Task 1: helpと引数構文のtracer (01-02-01)**
    - `a68f76163d4957e48f77b08e17de25764283b0c7` — test-only RED、追加4 symbols。
    - `59d67c2e69d5c1de6e988db22bc1d732ebabee2d` — GREEN、help説明だけを追加。
-2. **01-02-02: 空・Unicode・互換性・失敗行列**
+2. **Task 2: 空・Unicode・互換性・失敗行列 (01-02-02)**
    - `91a789afefdfee85ab86c7105453afe17cc1461f` — test-only、追加5 symbolsと隔離試験のパラメータ化。初回からGREENだったため計画指定4 mutationsで検出力を証明して全復元。製品修正・空GREEN commit・refactorは不要だった。
 
 **Plan metadata:** 本SUMMARYを直後の公式query commitで単独コミットし、その後にROADMAP→STATEの順で公式追跡コマンドを実行する。自己参照hashは埋め込まない。

@@ -105,12 +105,12 @@ status: complete
 | 01-01-02 | `35815eb6ba913324c17e0fdd80a4727fd98d65ce` | 総数・top・丸め境界 |
 | 01-01-03 | `7e7af16438aaa5220edc98105f928a1c7004dfda` | 公開 formatter 互換性 |
 
-1. **01-01-01: 両形式 a a b tracer**
+1. **Task 1: 両形式 a a b tracer (01-01-01)**
    - `5ef5990b98bded2546ca69d1636f7b49432b3dd4` — test-only RED。
    - `155ee1b03bd36112f04bfd25a85fd843b9ca6bfb` — GREEN 製品配線・総数 API・整数 helper。
-2. **01-01-02: 総数・top・丸め境界**
+2. **Task 2: 総数・top・丸め境界 (01-01-02)**
    - `35815eb6ba913324c17e0fdd80a4727fd98d65ce` — 独立 task の test commit。既存 GREEN 実装に対して追加試験が初回合格したため、計画どおり4種の局所 mutation で RED を確認し、全 mutation を復元した。追加の製品修正・空 GREEN commit は不要。
-3. **01-01-03: 公開 formatter 互換性**
+3. **Task 3: 公開 formatter 互換性 (01-01-03)**
    - `7e7af16438aaa5220edc98105f928a1c7004dfda` — 独立 task の test commit。初回 GREEN、JSON キー順 mutation で RED、その後復元。製品追加修正・refactor は不要。
 
 **Plan metadata:** 本 SUMMARY を直後の `query commit` で単独コミットし、その後に ROADMAP/STATE の追跡更新を行う。自己参照ハッシュは埋め込まない。
