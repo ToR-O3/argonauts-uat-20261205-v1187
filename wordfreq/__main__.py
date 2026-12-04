@@ -13,6 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--sort", choices=["count", "word"], default="count")
     parser.add_argument(
         "--percent", action="store_true", default=False,
         help=("no value; disabled by default; percentage of all counted words before top, "
@@ -35,6 +36,8 @@ def main(argv: list[str] | None = None) -> None:
     counts = count_words(iter_tokens(text))
     total_count = total_words(counts) if args.percent else None
     pairs = top_words(counts, args.top)
+    if args.sort == "word":
+        pairs = sorted(pairs, key=lambda wc: wc[0])
     formatter = format_json if args.format == "json" else format_text
     output = formatter(pairs, total_count=total_count) if args.percent else formatter(pairs)
     sys.stdout.write(output)
