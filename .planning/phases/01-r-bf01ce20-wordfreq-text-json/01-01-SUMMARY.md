@@ -98,6 +98,13 @@ status: complete
 
 ## Task Commits
 
+| Task | Commit | Description |
+| --- | --- | --- |
+| 01-01-01 RED | `5ef5990b98bded2546ca69d1636f7b49432b3dd4` | 両形式 a a b tracer の失敗試験 |
+| 01-01-01 GREEN | `155ee1b03bd36112f04bfd25a85fd843b9ca6bfb` | 全件総数・整数丸め・両形式を配線 |
+| 01-01-02 | `35815eb6ba913324c17e0fdd80a4727fd98d65ce` | 総数・top・丸め境界 |
+| 01-01-03 | `7e7af16438aaa5220edc98105f928a1c7004dfda` | 公開 formatter 互換性 |
+
 1. **01-01-01: 両形式 a a b tracer**
    - `5ef5990b98bded2546ca69d1636f7b49432b3dd4` — test-only RED。
    - `155ee1b03bd36112f04bfd25a85fd843b9ca6bfb` — GREEN 製品配線・総数 API・整数 helper。

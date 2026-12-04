@@ -114,6 +114,12 @@ status: complete
 
 ## Task Commits
 
+| Task | Commit | Description |
+| --- | --- | --- |
+| 01-02-01 RED | `a68f76163d4957e48f77b08e17de25764283b0c7` | help・引数構文の失敗試験 |
+| 01-02-01 GREEN | `59d67c2e69d5c1de6e988db22bc1d732ebabee2d` | help に割合契約を記載 |
+| 01-02-02 | `91a789afefdfee85ab86c7105453afe17cc1461f` | 空・Unicode・既存出力・失敗行列 |
+
 1. **01-02-01: helpと引数構文のtracer**
    - `a68f76163d4957e48f77b08e17de25764283b0c7` — test-only RED、追加4 symbols。
    - `59d67c2e69d5c1de6e988db22bc1d732ebabee2d` — GREEN、help説明だけを追加。
