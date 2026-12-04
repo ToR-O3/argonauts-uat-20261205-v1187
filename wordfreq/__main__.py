@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from .aggregator import count_words, top_words
+from .aggregator import count_words, top_words, total_words
 from .formatters import format_json, format_text
 from .sources import FileSource, InputError
 from .tokenizer import iter_tokens
@@ -13,6 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--percent", action="store_true", default=False)
     return parser
 
 
@@ -26,8 +27,11 @@ def main(argv: list[str] | None = None) -> None:
     except InputError as error:
         print(error, file=sys.stderr)
         sys.exit(1)
-    pairs = top_words(count_words(iter_tokens(text)), args.top)
-    output = format_json(pairs) if args.format == "json" else format_text(pairs)
+    counts = count_words(iter_tokens(text))
+    total_count = total_words(counts) if args.percent else None
+    pairs = top_words(counts, args.top)
+    formatter = format_json if args.format == "json" else format_text
+    output = formatter(pairs, total_count=total_count) if args.percent else formatter(pairs)
     sys.stdout.write(output)
     sys.exit(0)
 
