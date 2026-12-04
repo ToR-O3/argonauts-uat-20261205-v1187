@@ -395,6 +395,21 @@ def test_package_declares_only_development_dependencies():
     assert config["tool"]["setuptools"]["packages"] == ["wordfreq"]
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tbeta\n3\tzebra\n"),
+    ("json", '[{"word": "beta", "count": 2}, {"word": "zebra", "count": 3}]\n'),
+])
+def test_sort_selected_pairs_e2e(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("zebra zebra zebra beta beta alpha", encoding="utf-8")
+    result = run_cli(path, "--top", "2", "--sort", "word", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        items = json.loads(result.stdout)
+        assert all(type(item["count"]) is int for item in items)
+        assert all(list(item) == ["word", "count"] for item in items)
+
+
 def test_readme_runs_as_json_from_repository_without_installation():
     result = run_cli(ROOT / "README.md", "--format", "json")
     assert result.returncode == 0, result.stderr
