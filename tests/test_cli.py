@@ -19,6 +19,22 @@ def run_cli(*args):
     )
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\ta\t66.67%\n1\tb\t33.33%\n"),
+    ("json", '[{"word": "a", "count": 2, "percent": "66.67"}, {"word": "b", "count": 1, "percent": "33.33"}]\n'),
+], ids=["text", "json"])
+def test_percent_two_thirds_e2e(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a b", encoding="utf-8")
+    result = run_cli(path, "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        items = json.loads(result.stdout)
+        assert [(item["word"], item["count"]) for item in items] == [("a", 2), ("b", 1)]
+        assert all(type(item["count"]) is int for item in items)
+        assert all(type(item["percent"]) is str and "%" not in item["percent"] for item in items)
+
+
 def test_default_text_normalizes_sorts_and_limits_to_ten(tmp_path):
     path = tmp_path / "input.txt"
     path.write_text("Zoo APPLE apple zoo Hello hello HELLO one, two. one b c d e f g h", encoding="utf-8")
