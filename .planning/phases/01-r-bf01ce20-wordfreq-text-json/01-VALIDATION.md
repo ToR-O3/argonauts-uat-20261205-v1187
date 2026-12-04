@@ -35,14 +35,25 @@ created: "2026-12-05"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 01-01-01 | 01-01 | 1 | REQ-01, REQ-04 | T-01-01, T-01-03, T-01-SC | 同一Counterを一度計数しtop前総数、text実E2E、CLI-only I/O | integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` | 既存、追加2 symbolsは未実装 | pending |
-| 01-01-02 | 01-01 | 1 | REQ-02, REQ-04 | T-01-01, T-01-02, T-01-SC | 共通helper/総数、ASCII serializer・型・raw JSON | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_formatters.py tests/test_cli.py` | 既存、追加2 symbolsは未実装 | pending |
-| 01-01-03 | 01-01 | 1 | REQ-01, REQ-02, REQ-04 | T-01-01, T-01-02, T-01-03, T-01-SC | 中間切上げ・全件総数・非破壊・合計非補正 | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-unit" -q tests/test_aggregator.py tests/test_formatters.py tests/test_cli.py` | 既存、追加5 symbolsは未実装 | pending |
-| 01-02-01 | 01-02 | 2 | REQ-01, REQ-02, REQ-03, REQ-04 | T-01-04, T-01-SC | 構文/help全説明・左右順・エラー前read非呼出し | integration + boundary unit | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` | 既存、追加4 symbolsは未実装 | pending |
-| 01-02-02 | 01-02 | 2 | REQ-01, REQ-02, REQ-04 | T-01-04, T-01-05, T-01-06, T-01-SC | 空/Unicode/旧raw出力、入力失敗分離・元診断・入力/worktree不変 | unit + integration + full regression | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q` | 既存、追加5 symbolsは未実装 | pending |
+| 01-01-01 | 01-01 | 1 | REQ-01, REQ-02, REQ-04 | T-01-07, T-01-08, T-01-09, T-01-SC | a a b両形式の2/3→66.67、1/3→33.33、同一Counter・選択前総数・CLI-only I/O | parameterized integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` | 既存、追加1 symbolの2ケースは未実装 | pending |
+| 01-01-02 | 01-01 | 1 | REQ-01, REQ-02, REQ-04 | T-01-07, T-01-08, T-01-09, T-01-SC | top非依存・中間切上げ・2/3切上げ・全件総数・非破壊・合計非補正 | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-unit" -q tests/test_aggregator.py tests/test_formatters.py tests/test_cli.py` | 既存、追加6 symbolsは未実装 | pending |
+| 01-01-03 | 01-01 | 1 | REQ-01, REQ-02, REQ-04 | T-01-08, T-01-SC | 一引数/None raw互換・キー順・ASCII serializer・型・pairs不変 | unit + tracer regression | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_formatters.py tests/test_cli.py` | 既存、追加1 symbolは未実装 | pending |
+| 01-02-01 | 01-02 | 2 | REQ-01, REQ-02, REQ-03, REQ-04 | T-01-10, T-01-SC | 構文/help全説明・左右順・エラー前read非呼出し | integration + boundary unit | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` | 既存、追加4 symbolsは未実装 | pending |
+| 01-02-02 | 01-02 | 2 | REQ-01, REQ-02, REQ-04 | T-01-10, T-01-11, T-01-12, T-01-SC | 空/Unicode/旧raw出力、入力失敗分離・元診断・入力/worktree不変、a a b両ケース再実行 | unit + integration + full regression | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q` | 既存、追加5 symbolsは未実装 | pending |
 
 全行共通fails_when: 非0終了（pytest exit5の0件収集を含む）、指定された新test symbolの未収集、固定期待値不一致、または既知の誤分母/桁不足/互換破壊mutationを検出できない場合。新symbol全量は01-01-PLAN.mdのArtifacts節に記載。既にGREENのケースは局所mutation→RED→復元→GREENを記録する。
-計画時再実測: unit 8 passed in 0.01s、CLI 21 passed in 0.85s、full 43 passed in 0.90s。新機能の実装合格ではない。
+再計画時baseline実測: full 43 passed in 0.82s。新機能の実装合格ではない。追加symbolは合計17（1+6+1+4+5）で、parametrizeによる実行ケース数とは区別する。
+
+### 必須受入: a a b の2/3切上げ（統合PRD末尾 / CONTEXT L31）
+
+01-01-01で製品変更前に `test_percent_two_thirds_e2e` を追加し、`pytest.mark.parametrize("output_format,expected", ...)` のtext/json両ケースで同じUTF-8入力 `a a b` を処理する。
+
+| output_format | CLI options | 固定raw stdout（エスケープ表記） |
+|---|---|---|
+| text | --percent --format text | `2\ta\t66.67%\n1\tb\t33.33%\n` |
+| json | --percent --format json | `[{"word": "a", "count": 2, "percent": "66.67"}, {"word": "b", "count": 1, "percent": "33.33"}]\n` |
+
+両ケースで `(returncode, stdout, stderr) == (0, expected, "")`。a=2,b=1の語・回数とJSON型を確認し、a66.66を不合格とする。期待値は製品helper/float/serializerから生成しない。RED（未対応flag、両ケース）→GREEN→REFACTOR後GREENの実出力をSUMMARYに残す。01-01-02では単体にもa2/b1,total3を含め、2/3切捨てmutationがREDになることを確認して戻す。01-02-02のfull regressionでも両ケースが収集・実行されることを確認する。現時点では未実装・未実行であり合格とは記録しない。
 
 ### Flagged assumptions / probe caveats
 
@@ -53,6 +64,7 @@ created: "2026-12-05"
 - [ ] tests/test_aggregator.py に総数・空・Counter不変の試験を追加する。
 - [ ] tests/test_formatters.py に割合あり/なし・2桁固定・half-up・空・型・順序・入力不変の試験を追加する。
 - [ ] tests/test_cli.py に両形式の厳密出力・全件分母・top・正規化・Unicode・構文・help順・失敗境界を追加する。
+- [ ] 01-01-01: a a b のtext/jsonパラメータ化2ケースと上記raw期待値を最初に追加し、実装前RED→実装後GREENを保存する。
 - frameworkやconftestの追加installは不要。既存fixtureを再利用する。テストの一時ファイルはscratchに置く。
 
 ## Manual-Only Verifications
