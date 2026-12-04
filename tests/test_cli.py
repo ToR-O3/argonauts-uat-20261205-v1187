@@ -351,11 +351,11 @@ def test_explicit_text_format_matches_default(tmp_path):
     assert (result.returncode, result.stdout, result.stderr) == (0, "2\thello\n1\tworld\n", "")
 
 
-@pytest.mark.parametrize("output_format,options", [
-    ("text", ()), ("json", ()),
-    ("text", ("--percent",)), ("json", ("--percent",)),
-])
-def test_cli_leaves_input_and_git_worktree_unchanged(tmp_path, output_format, options):
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+def test_cli_leaves_input_and_git_worktree_unchanged(tmp_path, output_format, percent, sort):
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
     # A cold package in its own repo prevents earlier tests from hiding writes.
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -408,6 +408,160 @@ def test_sort_selected_pairs_e2e(tmp_path, output_format, expected):
         items = json.loads(result.stdout)
         assert all(type(item["count"]) is int for item in items)
         assert all(list(item) == ["word", "count"] for item in items)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("top", [1, 3, 10, 20])
+def test_sort_default_count_compatibility(tmp_path, output_format, percent, sort, top):
+    path = tmp_path / "input.txt"
+    path.write_text("ZEBRA zebra zebra Beta beta ALPHA alpha", encoding="utf-8")
+    # Fixed frequency oracle; only the presentation of the selected rows changes.
+    rows = [("zebra", 3, "42.86")] if top == 1 else [
+        ("zebra", 3, "42.86"), ("alpha", 2, "28.57"), ("beta", 2, "28.57")]
+    if sort == "word" and top != 1:
+        rows = [("alpha", 2, "28.57"), ("beta", 2, "28.57"), ("zebra", 3, "42.86")]
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([dict(word=word, count=count, **({"percent": share} if percent else {}))
+                               for word, count, share in rows]) + "\n"
+    result = run_cli(path, "--top", top, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("content,top,count_rows,word_rows", [
+    ("Zebra zebra zebra beta beta alpha", 3,
+     [("zebra", 3, "50.00"), ("beta", 2, "33.33"), ("alpha", 1, "16.67")],
+     [("alpha", 1, "16.67"), ("beta", 2, "33.33"), ("zebra", 3, "50.00")]),
+    ("zebra zebra beta alpha", 2,
+     [("zebra", 2, "50.00"), ("alpha", 1, "25.00")],
+     [("alpha", 1, "25.00"), ("zebra", 2, "50.00")]),
+    ("a b b c c d d e e f f g g h h i i j j k k", None,
+     [("b", 2, "9.52"), ("c", 2, "9.52"), ("d", 2, "9.52"), ("e", 2, "9.52"),
+      ("f", 2, "9.52"), ("g", 2, "9.52"), ("h", 2, "9.52"), ("i", 2, "9.52"),
+      ("j", 2, "9.52"), ("k", 2, "9.52")],
+     [("b", 2, "9.52"), ("c", 2, "9.52"), ("d", 2, "9.52"), ("e", 2, "9.52"),
+      ("f", 2, "9.52"), ("g", 2, "9.52"), ("h", 2, "9.52"), ("i", 2, "9.52"),
+      ("j", 2, "9.52"), ("k", 2, "9.52")]),
+    ("zebra zebra alpha", 20,
+     [("zebra", 2, "66.67"), ("alpha", 1, "33.33")],
+     [("alpha", 1, "33.33"), ("zebra", 2, "66.67")]),
+    ("zebra zebra alpha", 1, [("zebra", 2, "66.67")], [("zebra", 2, "66.67")]),
+], ids=["S02", "S05-tie", "S06-default-ten", "S07-top20", "top1"])
+def test_sort_word_selection_boundaries(tmp_path, output_format, percent, sort, content, top, count_rows, word_rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    rows = word_rows if sort == "word" else count_rows
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if top is not None:
+        options += ("--top", top)
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([dict(word=word, count=count, **({"percent": share} if percent else {}))
+                               for word, count, share in rows]) + "\n"
+    result = run_cli(path, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("content,rows", [
+    ("éclair zebra ångström Alpha", [("alpha", 1, "25.00"), ("zebra", 1, "25.00"),
+                                    ("ångström", 1, "25.00"), ("éclair", 1, "25.00")]),
+    ("é e\u0301 Straße STRASSE", [("strasse", 2, "50.00"), ("e", 1, "25.00"), ("é", 1, "25.00")]),
+], ids=["S03-codepoints", "no-extra-normalization"])
+def test_sort_unicode_codepoint_order(tmp_path, output_format, percent, sort, content, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    if sort == "word" and content.startswith("é e"):
+        rows = [("e", 1, "25.00"), ("strasse", 2, "50.00"), ("é", 1, "25.00")]
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([dict(word=word, count=count, **({"percent": share} if percent else {}))
+                               for word, count, share in rows], ensure_ascii=True) + "\n"
+    result = run_cli(path, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("content", ["", "!!!", "Alpha ALPHA"])
+def test_sort_empty_and_single(tmp_path, output_format, percent, sort, content):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    expected = "" if output_format == "text" else "[]\n"
+    if content == "Alpha ALPHA":
+        if output_format == "text":
+            expected = "2\talpha\t100.00%\n" if percent else "2\talpha\n"
+        else:
+            expected = ('[{"word": "alpha", "count": 2, "percent": "100.00"}]\n' if percent
+                        else '[{"word": "alpha", "count": 2}]\n')
+    result = run_cli(path, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+def test_sort_percent_format_matrix(tmp_path, output_format, percent, sort):
+    path = tmp_path / "input.txt"
+    path.write_text("zebra zebra zebra beta beta alpha", encoding="utf-8")
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if sort == "word":
+        outputs = (
+            "2\tbeta\n3\tzebra\n", "2\tbeta\t33.33%\n3\tzebra\t50.00%\n",
+            '[{"word": "beta", "count": 2}, {"word": "zebra", "count": 3}]\n',
+            '[{"word": "beta", "count": 2, "percent": "33.33"}, {"word": "zebra", "count": 3, "percent": "50.00"}]\n')
+    else:
+        outputs = (
+            "3\tzebra\n2\tbeta\n", "3\tzebra\t50.00%\n2\tbeta\t33.33%\n",
+            '[{"word": "zebra", "count": 3}, {"word": "beta", "count": 2}]\n',
+            '[{"word": "zebra", "count": 3, "percent": "50.00"}, {"word": "beta", "count": 2, "percent": "33.33"}]\n')
+    expected = outputs[(2 if output_format == "json" else 0) + int(percent)]
+    result = run_cli(path, "--top", 2, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        for item in json.loads(result.stdout):
+            assert list(item) == (["word", "count", "percent"] if percent else ["word", "count"])
+            assert type(item["count"]) is int
+            if percent:
+                assert type(item["percent"]) is str and "%" not in item["percent"]
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["S10-missing", "S11-invalid-utf8"])
+def test_sort_input_errors(tmp_path, output_format, percent, invalid_utf8):
+    path = tmp_path / "input.txt"
+    if invalid_utf8:
+        path.write_bytes(b"hello\xff")
+    diagnostics = []
+    for sort in (None, "count", "word"):
+        options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+        result = run_cli(path, "--format", output_format, *options)
+        assert (result.returncode, result.stdout) == (1, "")
+        assert len(result.stderr.splitlines()) == 1
+        assert str(path) in result.stderr and "Traceback" not in result.stderr
+        diagnostics.append(result.stderr)
+    assert diagnostics[0] == diagnostics[1] == diagnostics[2]
 
 
 def test_readme_runs_as_json_from_repository_without_installation():
