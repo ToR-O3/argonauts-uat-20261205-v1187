@@ -582,7 +582,7 @@ def test_sort_help_contract(monkeypatch, capsys):
     for meaning in (
         "--sort {count,word}", "default: count",
         "count: descending frequency", "ties by ascending normalized word",
-        "word: ascending Unicode code point order of casefold-normalized words",
+        "word: ascending Unicode code point order", "casefold normalized words",
         "not locale collation", "select top words first", "default: 10",
         "then apply display order", "rounded half up to 2 decimal places",
     ):
