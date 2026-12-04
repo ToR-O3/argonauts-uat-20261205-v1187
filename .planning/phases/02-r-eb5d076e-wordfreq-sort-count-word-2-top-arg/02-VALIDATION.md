@@ -1,9 +1,9 @@
 ---
 phase: "02"
 slug: "r-eb5d076e-wordfreq-sort-count-word-2-top-arg"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-05"
 ---
 
@@ -13,70 +13,90 @@ created: "2026-12-05"
 
 | Property | Value |
 |---|---|
-| Framework | pytest 9.2.0（調査実測） |
-| Config file | pyproject.toml |
-| Quick run command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` |
-| Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q` |
-| Runtime evidence | plannerの既存baseline再実行: Quick 81 passed in 3.49s、Full 127 passed in 3.54s。sort受入は未実装・未実行、追加後の時間は未測定 |
+| Framework | pytest（既存環境、installなし） |
+| Config file | pyproject.toml（pytest専用設定なし） |
+| Quick run command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-eb5d076e-audit" -q tests/test_cli.py` |
+| Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-eb5d076e-audit" -q` |
+| Runtime evidence | 2026-12-05独立audit実行: Full **357 passed in 26.95s**, exit 0。CLIを含む全suite、skip/xfailなし。Quickの別実行は今回なし。SUMMARYの実装時最終Quickは311 passed in 26.79s、Fullは357 passed in 33.49s。 |
 
 ## Sampling Rate
 
-- 毎task commit後はQuick command。
-- 毎wave完了後はFull suite command。
-- verify-work前はfull green必須。ただし今回の工程は計画で止まり、実装・verify-workへ進まない。
-- 目安の最大feedback latency: 30秒。保証値ではなく、追加後実測する。
-- 全runnable verifyへ直後にfails_whenを付ける。非ゼロ終了または試験0件収集を失敗とする。
+- 毎task commit後はQuick、毎wave完了後とverify-work前はFull greenを要求する。
+- 目安のfeedback latencyは30秒。今回Full 26.95秒、実装時最終Full 33.49秒。最大30秒の保証ではなく、環境依存の観測値。
+- 全taskにautomated verifyとfails_whenがある。非ゼロ終了または試験0件収集を失敗とする。
+- 本監査はphase.complete/transitionを実行しない。
 
 ## Per-Task Verification Map
 
-確定planは02-01-PLAN.md（wave1、3 tasks直列）。最初のtracerがRED→GREEN→回帰を通るまでexpansionへ進まない。以下は実行設計でありsort試験は未作成・未実行。
+全PLAN/SUMMARY・実コード・canonical全25 Scenarioを照合。1 plan / wave 1 / 3 tasks。既存試験をFullで実行し、未作成・失敗の自動検証gapは0。
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 02-01-01 | 02-01 | 1 | REQ-06, REQ-07, REQ-09 | T-02-01, T-02-03, T-02-SC | choices/storeと選択済みtop2のword順をtext/JSONの実CLIまで通す | E2E tracer | Quick command → Full suite command | tests/test_cli.py既存、test_sort_selected_pairs_e2e追加予定 | pending |
-| 02-01-02 | 02-01 | 1 | REQ-05, REQ-06, REQ-07 | T-02-02, T-02-03, T-02-04, T-02-SC | 省略/count互換、Unicode、選択境界、percent全件分母、入力失敗stdout空、入力/worktree不変 | CLI integration / mutation sensitivity | Quick command → Full suite command | 同既存ファイルに6新test関数と既存隔離試験の直積拡張予定 | pending |
-| 02-01-03 | 02-01 | 1 | REQ-05, REQ-06, REQ-08, REQ-09 | T-02-01, T-02-SC | help終了0/引数エラー終了2、全表記と診断優先順、全case未read | parser boundary + CLI | Quick command → Full suite command | 同既存ファイルに4新test関数追加予定 | pending |
+| 02-01-01 | 02-01 | 1 | REQ-06, REQ-07, REQ-09 | T-02-01, T-02-03, T-02-SC | 標準choices/store、選択済みtop2だけをword順で両形式へ | E2E tracer | Full suite command | tests/test_cli.py:402 test_sort_selected_pairs_e2e | green |
+| 02-01-02 | 02-01 | 1 | REQ-05, REQ-06, REQ-07 | T-02-02, T-02-03, T-02-04, T-02-SC | 互換・Unicode・top境界・全件分母・入力失敗・入力/worktree不変 | CLI integration | Full suite command | tests/test_cli.py:354-564（6新関数と既存不変試験拡張） | green |
+| 02-01-03 | 02-01 | 1 | REQ-05, REQ-06, REQ-08, REQ-09 | T-02-01, T-02-SC | help意味要素、全表記・診断優先順・Mock未read | parser boundary + CLI | Full suite command | tests/test_cli.py:567-678（4新関数） | green（機械部分） |
+
+## Requirement Coverage
+
+| Requirement | Existing behavioral tests in tests/test_cli.py | Audit classification |
+|---|---|---|
+| REQ-05 | test_sort_default_count_compatibility、test_sort_empty_and_single、test_sort_percent_format_matrix | COVERED |
+| REQ-06 | test_sort_word_selection_boundaries、test_sort_unicode_codepoint_order、test_sort_empty_and_single、test_sort_input_errors | COVERED |
+| REQ-07 | test_sort_selected_pairs_e2e、test_sort_word_selection_boundaries、test_sort_percent_format_matrix | COVERED |
+| REQ-08 | test_sort_help_contract、test_sort_help_error_precedence（必須説明と終了/未read） | COVERED（人の明瞭性承認は別） |
+| REQ-09 | test_sort_valid_parser_variants、test_sort_argument_errors_before_read、test_sort_help_error_precedence | COVERED |
+
+自動契約5/5、Scenario 25/25を既存テストに対応付け、全体357件成功。行/分岐coverage測定は未実施。SUMMARYのRED/GREEN・mutation履歴はcommit記録として参照し、今回再mutationはしていない。
 
 ## Threat → Validation Map
 
-| Threat Ref | Task | Planned evidence | Status |
+| Threat Ref | Task | Observed evidence | Status |
 |---|---|---|---|
-| T-02-01 | 02-01-01, 02-01-03 | test_sort_argument_errors_before_read / test_sort_help_error_precedenceでchoices・全値検証・read未呼出し | pending |
-| T-02-02 | 02-01-02 | test_sort_input_errorsでmissing/invalid-UTF8×format×percent、stderr/1/stdout空 | pending |
-| T-02-03 | 02-01-01, 02-01-02 | test_sort_selected_pairs_e2e / test_sort_word_selection_boundaries / test_sort_percent_format_matrixで固定出力・集合・分母・JSON構造 | pending |
-| T-02-04 | 02-01-02 | 既存全件保持境界をaccept、新保証・再read/再計数を増やさない差分review | pending |
-| T-02-SC | 全task | installなし、pyproject/lockfile/依存変更なし、製品・試験変更2pathのみの差分review | pending |
+| T-02-01 | 01, 03 | choices/store、parser全値検証・診断優先順・Mock未read | green |
+| T-02-02 | 02 | test_sort_input_errors: missing/不正UTF-8×format×percent×sort、stderr/1/stdout空 | green |
+| T-02-03 | 01, 02 | 固定出力・選択集合・全件分母・JSON構造/escape | green |
+| T-02-04 | 02 | main:38-46、1 read/1 countのまま、選択済み列だけ追加sort | accepted at plan time; evidence confirmed |
+| T-02-SC | 全task | base9724f2f..実装HEADの製品/試験変更は指定2pathのみ。pyproject/依存/lockfile変更なし | evidence confirmed |
 
-ASVS L1選別 / block high。未解消high以上はphase通過を阻止。Web認証/session/cryptoはこのローカルCLI差分には非適用。脅威IDはphase内一意（SCのみ予約ID）。
+ASVS L1選別 / block high。セキュリティ正式判定は後続secure-phaseで記録する。
 
 ## Coverage and Unresolved Flags
 
-- 02-01-PLAN.mdのScenario表S01〜S25はcanonical spec全Scenarioを具体的test関数・入力・argv・期待値へ対応付ける（計画coverage、実行済みcoverageではない）。
-- requirements frontmatter: REQ-05, REQ-06, REQ-07, REQ-08, REQ-09。D-01〜D-12は同PLANのmust_havesとtask actionへ対応。
-- edge fallback: 17 surfaced = 16 explicit must_haves truths + 1 flagged unresolved（REQ-07/unclassified、A-02-01）。backstop/dismissedは0。通常top試験成功でも分類不能を解消しない。
-- prohibition fallback: raw50 = routine40 + canon9 + kept1。projectProhibitionsで投影したP-02-01はdescriptor-less unresolved、実dispositionはunverified/flagged=true。check_*は創作しない。kept1 = authored1 + 別掲のみ0。
-- P-02-01: 試験成功を利用者成果の実証として説明しないというtransparency制約、人の確認未実施。英語help明瞭性も未承認。新ケース追加後のlatencyと他Python/OS互換は未検証。
-- 製品・試験の新pathなし、既存wordfreq/__main__.pyとtests/test_cli.pyのみ変更予定。今の工程で受入試験を追加しない。
+- D-01〜D-12はPLANのmust_haves/taskへ追跡。変更はwordfreq/__main__.pyとtests/test_cli.pyのみ。監査で製品・試験の変更なし。
+- edge fallback: 17 surfaced = 16 explicit + 1 flagged unresolved（REQ-07/unclassified、A-02-01）。backstop/dismissed=0。機能試験成功でも分類不能は解消しない。
+- prohibition fallback: raw50 = routine40 + canon9 + kept1。P-02-01はdescriptor-less unresolved、unverified/flagged=true。kept1 = authored1 + 別掲のみ0。check_*は創作しない。
+- 他Python/OS互換（A-02-02）は未検証。latency（A-02-03）は本環境観測のみ。disabled graphへ依存しない。
 
 ## Wave 0 Requirements
 
-- [ ] tests/test_cli.py にsort受入ケースをtest-first追加し、新機能欠落でREDを観測してから実装する。
-- 既存helper/monkeypatch/tmp_pathを使う。新fixture基盤・依存・configは不要。
-- 全Scenarioとpercent×sort×formatを対応付ける。
+- [x] 既存tests/test_cli.pyへsort受入試験を先行追加。SUMMARYとtask commitのRED/GREEN記録あり。
+- [x] 既存helper/monkeypatch/tmp_pathを使用。全Scenario・percent×sort×formatを網羅。新fixture基盤・依存・config不要。
+- 追加gap用testの生成は不要。
 
 ## Manual-Only Verifications
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |---|---|---|---|
-| 英語helpの明瞭性 | REQ-08・親の既存受入待ち | 機械assertで理解しやすさを承認できない | 将来の実装後、helpだけを読みcount/word、既定count、top後整列、Unicode非localeの区別ができるか人が確認。今回は承認しない |
+| 英語help明瞭性 | REQ-08・親の既存受入待ち | 意味要素のassertでは人の理解を承認できない | helpだけを読みcount/word、既定count/10件、top後整列、Unicode非localeを区別できるか人が確認。human_needed、未実施・未承認。 |
+| 成果主張の禁止に関する記述確認 | P-02-01 / D-12 | 試験成功は利用者の効率向上・誤集計削減の実証ではない | 人がhelp/成果説明を確認。unverified/flagged=true、未実施・未承認。 |
+
+これらは既知の人の判断項目であり、新たな自動試験欠落ではない。nyquist_compliantは自動契約の網羅のみを表し、人のUAT合格を意味しない。
 
 ## Validation Sign-Off
 
-- [ ] 全taskにautomated verify
-- [ ] 連続3task無検証なし
-- [ ] Wave 0で必要試験を先に追加
-- [ ] watch-modeなし
-- [ ] feedback latency実測
-- [ ] nyquist_compliant: true は実行監査後のみ
+- [x] 全taskにautomated verify
+- [x] 連続3task無検証なし
+- [x] Wave 0に未充足の自動試験参照なし
+- [x] watch-modeなし
+- [x] feedback latency実測（今回26.95秒、過去33.49秒も保持）
+- [x] nyquist_compliant: true（自動契約5/5、gap0）
 
-**Approval:** pending
+**Approval:** automated audit validated 2026-12-05; human approval pending
+
+## Validation Audit 2026-12-04
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
