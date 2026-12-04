@@ -13,7 +13,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
-    parser.add_argument("--sort", choices=["count", "word"], default="count")
+    parser.add_argument(
+        "--sort", choices=["count", "word"], default="count",
+        help=("display order (default: count); count: descending frequency, "
+              "ties by ascending normalized word; word: ascending Unicode code point order "
+              "of casefold normalized words, not locale collation; "
+              "select top words first (--top default: 10), then apply display order"),
+    )
     parser.add_argument(
         "--percent", action="store_true", default=False,
         help=("no value; disabled by default; percentage of all counted words before top, "
