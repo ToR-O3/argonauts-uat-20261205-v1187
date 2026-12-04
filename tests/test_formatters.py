@@ -67,6 +67,54 @@ def test_percent_formatters_contract(output_format, legacy, with_percent):
         assert output.count("\n") == 1
 
 
+@pytest.mark.parametrize("output_format,legacy", [
+    ("text", "1\tz\n2\ta\n"),
+    ("json", '[{"word": "z", "count": 1}, {"word": "a", "count": 2}]\n'),
+], ids=["text", "json"])
+def test_percent_empty_and_legacy(monkeypatch, output_format, legacy):
+    from unittest.mock import Mock
+    from wordfreq import formatters
+
+    formatter = getattr(formatters, "format_" + output_format)
+    pairs = [("z", 1), ("a", 2)]
+    original = pairs.copy()
+    helper = Mock(side_effect=AssertionError("percentage calculation is forbidden"))
+    monkeypatch.setattr(formatters, "_format_percent", helper)
+    assert formatter(pairs) == legacy
+    assert formatter(pairs, total_count=None) == legacy
+    assert pairs == original
+    empty = []
+    for options in ({}, {"total_count": None}, {"total_count": 0}):
+        assert formatter(empty, **options) == ("" if output_format == "text" else "[]\n")
+        assert empty == []
+    helper.assert_not_called()
+
+
+@pytest.mark.parametrize("output_format,legacy,expected", [
+    ("text", "1\t日本語\n2\tstrasse\n", "1\t日本語\t33.33%\n2\tstrasse\t66.67%\n"),
+    ("json",
+     r'[{"word": "\u65e5\u672c\u8a9e", "count": 1}, {"word": "strasse", "count": 2}]' + "\n",
+     r'[{"word": "\u65e5\u672c\u8a9e", "count": 1, "percent": "33.33"}, {"word": "strasse", "count": 2, "percent": "66.67"}]' + "\n"),
+], ids=["text", "json"])
+def test_percent_unicode_and_pairs(output_format, legacy, expected):
+    from wordfreq import formatters
+
+    formatter = getattr(formatters, "format_" + output_format)
+    pairs = [("日本語", 1), ("strasse", 2)]  # Preserve deliberate non-ranking order.
+    original = pairs.copy()
+    assert formatter(pairs) == legacy
+    assert formatter(pairs, total_count=None) == legacy
+    output = formatter(pairs, total_count=3)
+    assert output == expected
+    assert pairs == original
+    if output_format == "json":
+        assert output.isascii() and output.count("\n") == 1
+        items = json.loads(output)
+        assert [(item["word"], item["count"]) for item in items] == original
+        assert all(type(item["count"]) is int and type(item["percent"]) is str for item in items)
+        assert all("%" not in item["percent"] for item in items)
+
+
 def test_format_text_count_tab_word_lines():
     assert importlib.util.find_spec("wordfreq.formatters") is not None, "formatting module is required"
     from wordfreq.formatters import format_text
