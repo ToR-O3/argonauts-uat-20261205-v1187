@@ -4,6 +4,28 @@ import importlib
 import importlib.util
 
 
+def test_total_words_nonmutating_full_count():
+    from wordfreq.aggregator import top_words, total_words
+
+    counts = Counter({"apple": 2, "banana": 1, "cherry": 1})
+    original = counts.copy()
+    assert total_words(counts) == 4
+    for n, expected in [(1, [("apple", 2)]), (3, [("apple", 2), ("banana", 1), ("cherry", 1)])]:
+        assert top_words(counts, n) == expected
+        assert total_words(counts) == 4
+        assert counts == original
+
+
+def test_total_words_empty_and_large():
+    from wordfreq.aggregator import total_words
+
+    assert total_words(Counter()) == 0
+    counts = Counter({"a": 10**100, "b": 2 * 10**100})
+    original = counts.copy()
+    assert total_words(counts) == 3 * 10**100
+    assert counts == original
+
+
 def test_count_words_counts_an_iterator():
     assert importlib.util.find_spec("wordfreq.aggregator") is not None, "aggregation module is required"
     from wordfreq.aggregator import count_words
