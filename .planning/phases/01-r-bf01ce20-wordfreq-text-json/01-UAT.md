@@ -1,31 +1,29 @@
 ---
-status: testing
+status: complete
 phase: 01-r-bf01ce20-wordfreq-text-json
 source: [01-VERIFICATION.md]
 started: 2026-12-04T19:41:34Z
-updated: 2026-12-04T19:41:34Z
+updated: 2026-12-04T19:46:02.264Z
 ---
 
 ## Current Test
 
-number: 1
-name: CLI利用者が現行の英語helpから割合の意味とtext/jsonの読み方を理解できるか確認する。
-expected: |
-  値なし・既定無効、top前の全単語分母、2桁half-up、textの%列、JSONの%なし文字列percentが誤解なく伝わる。分母・桁数の決定自体は再検討しない。
-awaiting: user response
+[testing complete]
 
 ## Tests
 
+> Merging this PR confirms the human verification items below.
+
 ### 1. CLI利用者が現行の英語helpから割合の意味とtext/jsonの読み方を理解できるか確認する。
 expected: 値なし・既定無効、top前の全単語分母、2桁half-up、textの%列、JSONの%なし文字列percentが誤解なく伝わる。分母・桁数の決定自体は再検討しない。
-result: [pending]
+result: pass
 
 ## Summary
 
 total: 1
-passed: 0
+passed: 1
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
