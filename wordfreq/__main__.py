@@ -13,7 +13,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
-    parser.add_argument("--percent", action="store_true", default=False)
+    parser.add_argument(
+        "--percent", action="store_true", default=False,
+        help=("no value; disabled by default; percentage of all counted words before top, "
+              "rounded half up to 2 decimal places; extra text column with %%; "
+              "JSON percent string without %%"),
+    )
     return parser
 
 
