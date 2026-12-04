@@ -1,7 +1,7 @@
 ---
 phase: 01-r-bf01ce20-wordfreq-text-json
 verified: 2026-12-04T19:38:35Z
-status: human_needed
+status: passed
 score: 7/7 must-haves verified
 covered_files: [".planning/phases/01-r-bf01ce20-wordfreq-text-json/01-01-PLAN.md", ".planning/phases/01-r-bf01ce20-wordfreq-text-json/01-01-SUMMARY.md", ".planning/phases/01-r-bf01ce20-wordfreq-text-json/01-02-PLAN.md", ".planning/phases/01-r-bf01ce20-wordfreq-text-json/01-02-SUMMARY.md", "tests/test_aggregator.py", "tests/test_cli.py", "tests/test_formatters.py", "wordfreq/__main__.py", "wordfreq/aggregator.py", "wordfreq/formatters.py"]
 covered_digest: "v4:sha256:3fc7fee11a893e29e537980641ffbe73c5eb049d148c4362e85f63cfd3f3867d"
