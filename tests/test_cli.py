@@ -66,6 +66,77 @@ def test_percent_rounding_e2e(tmp_path, output_format, content, text_expected, j
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\ta\t50.00%\n1\tb\t50.00%\n"),
+    ("json", '[{"word": "a", "count": 1, "percent": "50.00"}, {"word": "b", "count": 1, "percent": "50.00"}]\n'),
+])
+@pytest.mark.parametrize("options", [("--percent",), ("--percent", "--percent"), ("--perc",), ("--p",)])
+def test_percent_parser_variants(tmp_path, output_format, expected, options):
+    path = tmp_path / "input.txt"
+    path.write_text("a b", encoding="utf-8")
+    result = run_cli(path, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def test_percent_help_contract():
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    help_text = " ".join(result.stdout.split())
+    for meaning in (
+        "no value", "disabled by default",
+        "percentage of all counted words before top",
+        "rounded half up to 2 decimal places",
+        "extra text column with %", "JSON percent string without %",
+    ):
+        assert meaning in help_text
+    assert "%%" not in help_text
+    assert help_text.count("%") == 2  # One literal sign for each format explanation.
+    assert "[--percent]" in help_text
+    assert "--percent PERCENT" not in help_text
+
+
+@pytest.mark.parametrize("options,code", [
+    (("--percent=true", "--help"), 2),
+    (("--help", "--percent=true"), 0),
+])
+def test_percent_help_error_order(options, code):
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        normal = run_cli("--help")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        assert "argument --percent: ignored explicit argument 'true'" in result.stderr
+        assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("options,code", [
+    (("unused", "--percent=true"), 2),
+    (("--percent=true", "--help"), 2),
+    (("--help", "--percent=true"), 0),
+    (("--help",), 0),
+])
+def test_percent_invalid_before_read(monkeypatch, capsys, options, code):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exit_info:
+        main(list(options))
+    assert exit_info.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    if code == 0:
+        assert captured.out.startswith("usage:")
+        assert captured.err == ""
+    else:
+        assert captured.out == ""
+        assert "argument --percent: ignored explicit argument 'true'" in captured.err
+        assert "Traceback" not in captured.err
+
+
 def test_default_text_normalizes_sorts_and_limits_to_ten(tmp_path):
     path = tmp_path / "input.txt"
     path.write_text("Zoo APPLE apple zoo Hello hello HELLO one, two. one b c d e f g h", encoding="utf-8")
