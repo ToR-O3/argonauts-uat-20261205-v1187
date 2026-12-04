@@ -31,13 +31,22 @@ created: "2026-12-05"
 
 ## Per-Task Verification Map
 
-最終の plan/task ID と threat ID は計画担当が作成後に本表へ対応付ける。
+最終計画は2 plans / 2 waves / 5 tasks。共有ファイルのため01-02は01-01に依存する。各planの先頭tracerからRED→GREEN→REFACTORを行う。以下は実装前の対応表で、追加試験の合格を意味しない。
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| tracer | pending | 1 | REQ-01, REQ-02, REQ-04 | pending | 入力は一度計数、純粋関数、serializerを維持 | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/req01" -q tests/test_aggregator.py tests/test_formatters.py tests/test_cli.py` | 既存ファイル・追加ケースはWave 0 | pending |
-| boundaries | pending | pending | REQ-01, REQ-02, REQ-04 | pending | 空・丸め境界・既存互換を維持 | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/req02" -q tests/test_formatters.py tests/test_cli.py` | 既存ファイル・追加ケースはWave 0 | pending |
-| help/errors | pending | pending | REQ-03, REQ-04 | pending | 不正引数は入力取得前終了、入力失敗はstderr分離 | integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/req03" -q tests/test_cli.py` | 既存ファイル・追加ケースはWave 0 | pending |
+| 01-01-01 | 01-01 | 1 | REQ-01, REQ-04 | T-01-01, T-01-03, T-01-SC | 同一Counterを一度計数しtop前総数、text実E2E、CLI-only I/O | integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` | 既存、追加2 symbolsは未実装 | pending |
+| 01-01-02 | 01-01 | 1 | REQ-02, REQ-04 | T-01-01, T-01-02, T-01-SC | 共通helper/総数、ASCII serializer・型・raw JSON | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_formatters.py tests/test_cli.py` | 既存、追加2 symbolsは未実装 | pending |
+| 01-01-03 | 01-01 | 1 | REQ-01, REQ-02, REQ-04 | T-01-01, T-01-02, T-01-03, T-01-SC | 中間切上げ・全件総数・非破壊・合計非補正 | unit + integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-unit" -q tests/test_aggregator.py tests/test_formatters.py tests/test_cli.py` | 既存、追加5 symbolsは未実装 | pending |
+| 01-02-01 | 01-02 | 2 | REQ-01, REQ-02, REQ-03, REQ-04 | T-01-04, T-01-SC | 構文/help全説明・左右順・エラー前read非呼出し | integration + boundary unit | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` | 既存、追加4 symbolsは未実装 | pending |
+| 01-02-02 | 01-02 | 2 | REQ-01, REQ-02, REQ-04 | T-01-04, T-01-05, T-01-06, T-01-SC | 空/Unicode/旧raw出力、入力失敗分離・元診断・入力/worktree不変 | unit + integration + full regression | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q` | 既存、追加5 symbolsは未実装 | pending |
+
+全行共通fails_when: 非0終了（pytest exit5の0件収集を含む）、指定された新test symbolの未収集、固定期待値不一致、または既知の誤分母/桁不足/互換破壊mutationを検出できない場合。新symbol全量は01-01-PLAN.mdのArtifacts節に記載。既にGREENのケースは局所mutation→RED→復元→GREENを記録する。
+計画時再実測: unit 8 passed in 0.01s、CLI 21 passed in 0.85s、full 43 passed in 0.90s。新機能の実装合格ではない。
+
+### Flagged assumptions / probe caveats
+
+公式edge-probeのREQ-01、REQ-02、REQ-03、REQ-04は全件unclassified/unresolved（verification/resolution/reason=null）。4 applicable / 0 resolved / 4 unresolved / 4 unclassified、explicit/backstopとも0を保持する。各行のprobeは `unclassified — review manually`。正規OpenSpecで具体的試験を計画しても自動resolved/dismissedにしない。追加後feedback latencyは未実測。Prohibitionは二段階recall/precision後、routine correctnessとcanon securityへのbreadcrumbでdropしbespoke kept0（詳細01-01-PLAN.md）。未配線のcheckを捏造していない。
 
 ## Wave 0 Requirements
 
