@@ -20,5 +20,8 @@
 **Plans:** 2 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — text の縦切りから json・全件分母・整数丸めへ拡張（3 tasks、wave 1）
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — help・構文の縦切りと空・互換性・失敗境界（2 tasks、wave 2）
