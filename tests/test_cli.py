@@ -60,6 +60,97 @@ def test_exclude_tracer(tmp_path, output_format, expected):
         assert all(type(item["count"]) is int for item in json.loads(result.stdout))
 
 
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,exclusions,options,rows,equivalent", [
+    ("Apple apple banana pear", ("APPLE", "banana", "apple"), (), [("pear", 1)], ("apple", "banana")),
+    ("Straße STRASSE pear", ("STRASSE",), (), [("pear", 1)], None),
+    ("Straße STRASSE pear", ("Straße",), (), [("pear", 1)], None),
+    ("The the pear", ("The", "the", "absent"), (), [("pear", 1)], ("the",)),
+    ("apple pear", ("absent",), (), [("apple", 1), ("pear", 1)], ()),
+    ("don't apple pear", ("don't", "apple pear", "", " apple "), (),
+     [("apple", 1), ("don", 1), ("pear", 1), ("t", 1)], None),
+    ("cafe\u0301 pear", ("café",), (), [("cafe", 1), ("pear", 1)], None),
+    ("a A", ("a",), (), [], None),
+    ("b a a", (), ("--top", "2"), [("a", 2), ("b", 1)], None),
+    ("", ("a",), (), [], None),
+    ("   !!!", ("a",), (), [], None),
+    ("a a a b b c c d", ("a",), ("--top", "2"), [("b", 2), ("c", 2)], None),
+    ("apple app pear a", ("app", "a.*"), (), [("a", 1), ("apple", 1), ("pear", 1)], None),
+    ("a éclair zebra ångström Alpha", ("a",), (),
+     [("alpha", 1), ("zebra", 1), ("ångström", 1), ("éclair", 1)], None),
+], ids=["S15-multiple-duplicates", "S19-casefold", "casefold-exclusion-value",
+        "S23-duplicates-absent", "S27-absent-only", "S31-whole-values", "S35-no-nfc",
+        "S55-all", "S59-no-exclude", "empty", "punctuation", "S45-top-refill",
+        "literal-not-prefix-regex", "unicode-tie-order"])
+def test_exclude_outputs(tmp_path, output_format, content, exclusions, options, rows, equivalent):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    flags = [argument for value in exclusions for argument in ("--exclude", value)]
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows], ensure_ascii=True) + "\n")
+    result = run_cli(path, *flags, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        assert all(type(item["count"]) is int and list(item) == ["word", "count"]
+                   for item in json.loads(result.stdout))
+    if equivalent is not None:
+        equivalent_flags = [argument for value in equivalent for argument in ("--exclude", value)]
+        comparison = run_cli(path, *equivalent_flags, *options, "--format", output_format)
+        assert (comparison.returncode, comparison.stdout, comparison.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("mutation", ["lower", "split", "mutate-counter", "after-top"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_mutations(tmp_path, mutation):
+    """Prove already-green boundaries detect isolated faults, then restored code."""
+    import xml.etree.ElementTree as ET
+
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    for name in ("test_exclusion.py", "test_cli.py"):
+        shutil.copy2(ROOT / "tests" / name, repo / "tests" / name)
+    replacements = {
+        "lower": ("tokenizer.py", "value.casefold() for value in values", "value.lower() for value in values"),
+        "split": ("tokenizer.py", "value.casefold() for value in values",
+                  "token.casefold() for value in values for token in value.split()"),
+        "mutate-counter": ("aggregator.py",
+                           "    return Counter({word: count for word, count in counts.items() if word not in excluded})",
+                           "    for word in excluded:\n        counts.pop(word, None)\n    return counts"),
+        "after-top": ("__main__.py", "remaining_counts = exclude_counts(counts, excluded)",
+                      "remaining_counts = exclude_counts(Counter(top_words(counts, args.top)), excluded)"),
+    }
+    filename, old, new = replacements[mutation]
+    path = repo / "wordfreq" / filename
+    original = path.read_text(encoding="utf-8")
+    assert original.count(old) == 1
+    faulty = original.replace(old, new)
+    if mutation == "after-top":
+        faulty = faulty.replace("import argparse\n", "import argparse\nfrom collections import Counter\n")
+    path.write_text(faulty, encoding="utf-8")
+    report = tmp_path / "mutation.xml"
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
+               "--basetemp=" + str(tmp_path / "nested-pytest"), "--junitxml=" + str(report), "-q",
+               "tests/test_exclusion.py::test_exclusion_core_boundaries",
+               "tests/test_cli.py::test_exclude_outputs", "tests/test_cli.py::test_exclude_tracer"]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    fault = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    evidence = ET.parse(report).getroot()
+    assert fault.returncode == 1, fault.stdout + fault.stderr
+    assert evidence.findall(".//failure"), fault.stdout
+    assert not evidence.findall(".//error"), fault.stdout
+    assert all("AssertionError" in (failure.text or "") or "assert " in (failure.text or "")
+               for failure in evidence.findall(".//failure"))
+    # Keep unmodified reports under the pytest scratch directory only.
+    shutil.copy2(report, tmp_path / "fault.xml")
+    path.write_text(original, encoding="utf-8")
+    restored = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert not ET.parse(report).getroot().findall(".//failure")
+
+
 @pytest.mark.parametrize("output_format,expected", [
     ("text", "2\ta\t66.67%\n1\tb\t33.33%\n"),
     ("json", '[{"word": "a", "count": 2, "percent": "66.67"}, {"word": "b", "count": 1, "percent": "33.33"}]\n'),
