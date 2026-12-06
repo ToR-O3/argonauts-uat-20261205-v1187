@@ -1,15 +1,15 @@
 ---
 phase: "06"
 slug: "r-4cbf5335-wordfreq-min-length-n-n-n-1"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-06"
 ---
 
 # Phase 06 — Validation Strategy
 
-計画段階の検証契約。基線の成功と未実装の新機能の合格を区別する。
+実装後のNyquist監査（入力State A）。3 PLAN・3 SUMMARY・実ソース・実試験を照合し、全suiteを再実行した。自動契約はCOVERED、coverage gapは0。人の明瞭性・受入・利用者成果・2 prohibitionsはhuman_needed / flagged-unverifiedのまま。nyquist_compliantは自動検証網の充足だけを意味し、phase verifierや人の受入の合格ではない。
 
 ## Test Infrastructure
 
@@ -19,7 +19,7 @@ created: "2026-12-06"
 | Config file | pyproject.toml（既存dev依存、追加設定不要） |
 | Quick run command | 下記Command Registry C（成功済みprior commandを逐語再利用） |
 | Full suite command | 下記Command Registry F（成功済みprior commandを逐語再利用） |
-| Estimated runtime | 基線の全体18.39秒。新規試験追加後は再計測 |
+| Estimated runtime | 実行後監査の全suite101.11秒。焦点実行と全体実行を分離 |
 
 ## Sampling Rate
 
@@ -30,17 +30,25 @@ created: "2026-12-06"
 
 ## Per-Task Verification Map
 
-3 plans / 3 waves / 7 tasks。06-01 → 06-02 → 06-03（共有CLI/testファイルのため並列不可）。文書先行はD-07の明示指定で、最初の製品変更は06-01-02のtracer。GREEN後に拡張する。全て未実行pendingであり、新機能合格の主張ではない。
+3 plans / 3 waves / 7 tasks。06-01-01はframework-answers I1で明示skip、実装6 tasksは完了。以下の実在試験をFの全suite実行で再検証。承認済みspecの元81–94行との相違は06-01-SUMMARYに記録済みで、訂正Dは実行しない。
 
-| Task | Wave | Requirement | Threat Ref | Secure Behavior | Type | Command | File Exists | Status |
-|---|---|---|---|---|---|---|---|---|
-| 06-01-01 | 1 | REQ-12 | T-06-01 | G2許可のdelta省略形要件・2場面のみ訂正 | doc diff + review | D | 既存spec、製品未変更 | pending |
-| 06-01-02 | 1 | REQ-12 | T-06-01,T-06-02 | 実CLI両形式tracer、局所候補制限、read前下限、両filter identity | e2e + unit + mock | C,U | 両試験ファイル既存、新試験W0 | pending |
-| 06-01-03 | 1 | REQ-12 | T-06-02 | N-1/N/N+1、ß、NFCなし、top前除外、元Counter非破壊 | unit + e2e | F | ファイル既存、新試験W0 | pending |
-| 06-02-01 | 2 | REQ-13 | T-06-04 | help説明とfilename/read不要 | e2e + mock | C | ファイル既存、新help試験W0 | pending |
-| 06-02-02 | 2 | REQ-12 | T-06-03 | int全表記、重複、途中不正/欠落、完全形限定、既存文法維持 | e2e + mock | C,F | ファイル既存、新試験W0 | pending |
-| 06-03-01 | 3 | REQ-12 | T-06-05 | 既定1互換/全直積、両filter前分母、top後sort、half-up | e2e matrix | C | ファイル既存、新試験W0 | pending |
-| 06-03-02 | 3 | REQ-12,REQ-13 | T-06-05,T-06-06,T-06-07 | 空/単一/全除外、入力失敗、default10、full pipeline、入力/作業ツリー不変、help全回帰 | integration + mock | F | ファイル既存、新試験W0 | pending |
+| Task | Wave | Requirement | Tests (existing files) | Command | Status |
+|---|---|---|---|---|---|
+| 06-01-01 | 1 | REQ-12 | 文書訂正なし、I1/06-01-SUMMARY参照 | D非適用 | SKIP (explicit I1) |
+| 06-01-02 | 1 | REQ-12 | tests/test_cli.py: MinLengthTracerTests, MinLengthGuardTests, MinCountPipelineTests; tests/test_aggregator.py: MinLengthContractTests | F | COVERED / green |
+| 06-01-03 | 1 | REQ-12 | test_min_length_outputs; test_filter_by_length_boundaries | F | COVERED / green |
+| 06-02-01 | 2 | REQ-13 | tests/test_cli.py: test_min_length_help_contract (説明要素/未読) | F | COVERED / green; 人明瞭性human_needed |
+| 06-02-02 | 2 | REQ-12 | test_min_length_syntax, usage_errors, exact_option_names, existing_grammar, help_error_order（全てmin_length接頭） | F | COVERED / green |
+| 06-03-01 | 3 | REQ-12 | test_min_length_combined_tracer, default_compatibility, default_compatibility_canonical, combination_matrix, percent_half_up | F | COVERED / green |
+| 06-03-02 | 3 | REQ-12,REQ-13 | test_min_length_empty_single, default_ten, input_errors, full_pipeline, leaves_input_and_git_worktree_unchanged; help全回帰 | F | COVERED / green; 人判断human_needed |
+
+### 実行後監査証拠
+
+- 再実行: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/phase06-gates-nyquist-full" -q .`
+- 実結果: **1551 passed, 10 subtests passed in 101.11s、exit0**。PARTIAL/MISSING自動契約0、COVERED要件REQ-12/REQ-13。
+- ソース: __main__.py:24の候補制限、37の通常int/default1、64–65のread前下限、71–79のfull分母/両選別/top/sort/formatter。aggregator.py:21–23の包含境界・別Counter。固定oracleと実subprocess/直接main read guardの双方を照合。
+- 初回RED/隔離mutation証拠は各SUMMARYにあり、本監査では再実行したGREENと区別する。gapなしのためStep4/5の質問・gap-filling auditor spawnは非適用。試験・製品の追加変更なし。
+- 導入済みsort/percentに関する「未導入時」シナリオは非適用（06-03-SUMMARY）。他OS/Python・大容量性能は保証しない。
 
 ### Command Registry（全てcheckout rootで実行）
 
@@ -73,12 +81,12 @@ F — [VALIDATED: prior_verify_commands]。waveごと・phase gateに使用。
 
 ## Wave 0 Requirements
 
-- [ ] 既存 tests/test_aggregator.py に長さ部品の境界、一致、既定1、非破壊、Unicode・空結果試験を追加。
-- [ ] 既存 tests/test_cli.py にtracer、Unicode、引数全表記・欠落・重複、完全名限定、help、未読ガード、既存機能直積回帰を追加。
-- [ ] 既存pipeline identity試験を両選別段階へ拡張する。元counts・回数選別の保証を弱めない。
-- [ ] 各機能のREDを確認してから最小実装しGREENを確認する。試験未実装・未実行を合格としない。
+- [x] tests/test_aggregator.pyの長さ境界、一致、既定1、非破壊、Unicode・空結果を実試験で確認。
+- [x] tests/test_cli.pyのtracer、Unicode、整数/欠落/重複、完全名限定、help、未読、直積を確認。
+- [x] 既存pipeline試験の両選別identity・元counts・回数選別保証を確認。
+- [x] 各SUMMARYの自然RED/GREENと初回GREEN時の隔離mutationを区別。本監査は全suite GREENを再実測。
 
-依存・framework・fixtureファイルの新設不要。scratchは `$TMPDIR`、又は `.planning/tmp/`。実装前に許可されたOpenSpec delta箇所のみ方針Eへ最小訂正する。
+依存・framework・fixtureファイルの新設なし。scratchは `$TMPDIR`。I1により仕様訂正タスクはskipし、承認済みOpenSpecは変更しない。上のPlan-time audit evidenceは計画時点の履歴であり、当該訂正の許可/実行を現在の主張にしない。
 
 ## Manual-Only Verifications
 
@@ -86,11 +94,19 @@ F — [VALIDATED: prior_verify_commands]。waveごと・phase gateに使用。
 
 ## Validation Sign-Off
 
-- [ ] 全タスクにautomated verifyかWave0依存がある。
-- [ ] 3タスク連続で自動検証が抜けない。
-- [ ] MISSING参照をWave0で解消する。
-- [ ] watch-modeなし。
-- [ ] feedback latencyを実装後に測定。
-- [ ] nyquist_compliantは実装・監査後のみtrueにする。
+- [x] 適用される全実装タスクに実在するautomated verifyがある。文書タスクのI1 skipを明示。
+- [x] 3タスク連続で自動検証が抜けない。
+- [x] MISSING自動契約0、PARTIAL自動契約0。
+- [x] watch-modeなし。
+- [x] 全suite101.11秒、焦点実行との分離を維持。
+- [x] 実装・実試験監査後に限りnyquist_compliant=true。
 
-**Approval:** pending（計画用draft、受入ではない）
+**Approval:** 自動検証網のみvalidated。help/通知明瞭性・受入・成果・2 prohibitionsはhuman_needed / flagged-unverified。phase verifier本体は未実行。
+
+## Validation Audit 2026-12-06
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
