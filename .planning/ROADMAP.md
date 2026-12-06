@@ -46,5 +46,8 @@ Plans:
 **Plans:** 2 plans
 
 Plans:
+**Wave 1**
 - [ ] 04-01-PLAN.md — 下限選別の実CLI両形式tracer、非破壊Counter・順序・空・既定互換（2 tasks、wave 1、REQ-10）
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 04-02-PLAN.md — 新option完全形tracer、ASCII・重複・エラー優先順・入力失敗・help（2 tasks、wave 2、depends_on: 04-01、REQ-10/REQ-11）

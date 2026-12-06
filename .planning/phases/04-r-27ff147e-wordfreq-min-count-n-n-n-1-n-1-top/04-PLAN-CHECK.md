@@ -1,6 +1,18 @@
 # Phase 04 — 計画検証の引継ぎ
 
-## 状態
+## 最新状態（G2回答反映後）
+
+`8b7eadb` の2計画・2波・4taskを、独立した gsd-plan-checker が再検証し **VERIFICATION PASSED: BLOCKER 0 / WARNING 0 / INFO 0** と判定した。REQ-10/REQ-11、差分仕様23シナリオ、RULE-101〜105、D-01〜14を追跡した。旧A1はframework-answersのG2回答とCONTEXT D-13により解消した。既定intを使用し、極端桁数の受理保証・新桁数仕様・独自巨大整数parser・制限解除・この点の追加試験は設けない。D-14に従い既存2計画を再利用し、新計画は追加していない。
+
+両PLANのfrontmatter/structureはvalid、8件のfailure-direction probeはok、bash構文も8件終了0。path probeのnot_applicableはPython対象の解決保証とは扱わない。見積りは32,000/28,000 tokensで予算100,000以内だが、標本0・confidence lowで精密な較正値ではない。U1/U2の分類不能flagとP1の成果・人の受入未確認flagは期末確認へ保持する。実装を止める未決の研究判断や欠落要求とは独立checkerが区別した。
+
+計画担当の既存基線再実行はCLI311 passed in 20.29s、Full357 passed in 14.27s。新機能の動作成功ではない。VALIDATIONはdraft、各実装taskは未実行のまま。製品・試験コードは変更せず、実装・push・PR公開へ進まない。
+
+post-planning gap-analysisはREQ-10/11の2/2を網羅。ただしCONTEXTの決定抽出は `extracted 0 of N — possible format mismatch` の注意となったため、D-01〜14の網羅は独立checkerによる内容照合を根拠とする。decision-coverage-planは設定falseによるskipであり、自動判定成功とは扱わない。STATEとROADMAPに計画完了・波依存を記録した。
+
+以下は回答前の履歴であり、旧BLOCKER・Q-1の回答待ちは上記で解消済み。
+
+## 前回状態（履歴）
 
 計画は2本・2波・4taskを作成済みだが、独立した gsd-plan-checker の判定は **ISSUES FOUND: BLOCKER 1 / WARNING 0 / INFO 0**。公式ゲート未通過のため、STATEを計画完了へ更新せず実装も開始しない。
 
