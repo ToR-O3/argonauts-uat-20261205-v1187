@@ -22,6 +22,30 @@ class MinLengthContractTests(unittest.TestCase):
         self.assertEqual(counts, original)
 
 
+def test_filter_by_length_boundaries():
+    from wordfreq.aggregator import filter_by_length
+
+    huge = 10**100
+    for values, minimum, expected in (
+        ({"a": 7, "bb": 2, "ccc": 1}, 2, {"bb": 2, "ccc": 1}),
+        ({}, 2, {}),
+        ({"a": 7, "bb": 2}, 1, {"a": 7, "bb": 2}),
+        ({"a": 7, "bb": 2}, 3, {}),
+        ({"ss": 2, "s": 1}, 2, {"ss": 2}),
+        ({"e": 1, "é": 1}, 1, {"e": 1, "é": 1}),
+        ({"e": 1, "é": 1}, 2, {}),
+        ({"a": huge + 1, "bb": huge, "ccc": 1}, 2, {"bb": huge, "ccc": 1}),
+    ):
+        counts = Counter(values)
+        original = counts.copy()
+        result = filter_by_length(counts, minimum)
+        assert isinstance(result, Counter)
+        assert result is not counts
+        assert dict(result) == expected
+        assert all(type(count) is int for count in result.values())
+        assert dict(counts) == dict(original)
+
+
 class MinCountContractTests(unittest.TestCase):
     def test_filter_min_count_contract(self):
         aggregator = importlib.import_module("wordfreq.aggregator")

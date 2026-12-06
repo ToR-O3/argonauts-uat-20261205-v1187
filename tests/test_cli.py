@@ -967,6 +967,28 @@ def test_min_count_existing_grammar(tmp_path):
         0, '[{"word": "a", "count": 2, "percent": "33.33"}, {"word": "b", "count": 3, "percent": "50.00"}]\n', "")
 
 
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,minimum,options,rows", [
+    ("a bb ccc bb", 2, (), [("bb", 2), ("ccc", 1)]),
+    ("ß s SS", 2, (), [("ss", 2)]),
+    ("é e\u0301", 1, (), [("e", 1), ("é", 1)]),
+    ("é e\u0301", 2, (), []),
+    ("a a a bb bb ccc", 2, ("--top", "2"), [("bb", 2), ("ccc", 1)]),
+    ("cc bb a", 2, ("--top", "1"), [("bb", 1)]),
+], ids=["boundary", "casefold-growth", "no-nfc", "unicode-excluded", "filter-before-top", "ties"])
+def test_min_length_outputs(tmp_path, output_format, content, minimum, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows], ensure_ascii=True) + "\n")
+    result = run_cli(path, "--min-length", minimum, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        assert all(type(item["count"]) is int and list(item) == ["word", "count"]
+                   for item in json.loads(result.stdout))
+
+
 class MinLengthGuardTests(unittest.TestCase):
     def test_min_length_tracer_guard(self):
         from contextlib import redirect_stdout, redirect_stderr
