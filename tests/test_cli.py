@@ -1255,6 +1255,200 @@ def test_min_length_percent_half_up(tmp_path, output_format, count, short_count,
     assert_min_length_rows(result, output_format, True, [("bb", count, share)])
 
 
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 1, 2])
+@pytest.mark.parametrize("content,minimum_length,rows", [
+    ("", 2, []), ("!!!", 2, []), ("a a", 2, []),
+    ("bb BB", 2, [("bb", 2, "100.00")]),
+    ("bb", 2, [("bb", 1, "100.00")]), ("bb", 3, []),
+], ids=["empty", "punctuation", "short", "single-casefold", "single-once", "longer-bound"])
+def test_min_length_empty_single(tmp_path, output_format, percent, sort, minimum_count, content, minimum_length, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    if content == "bb" and minimum_count == 2:
+        rows = []
+    options = ["--min-length", minimum_length]
+    if minimum_count is not None:
+        options.extend(("--min-count", minimum_count))
+    if sort is not None:
+        options.extend(("--sort", sort))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("top,words", [
+    (None, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj"]),
+    (20, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj", "kk", "ll"]),
+    (1, ["aa"]),
+])
+def test_min_length_default_ten(tmp_path, output_format, sort, top, words):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a ll kk jj ii hh gg ff ee dd cc bb aa", encoding="utf-8")
+    options = ["--min-length", 2]
+    if sort is not None:
+        options.extend(("--sort", sort))
+    if top is not None:
+        options.extend(("--top", top))
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options),
+                           output_format, False, [(word, 1, "6.67") for word in words])
+
+
+@pytest.mark.parametrize("minimum_length", [1, 2])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 2])
+@pytest.mark.parametrize("failure", ["missing", "invalid-utf8", "directory"])
+def test_min_length_input_errors(tmp_path, minimum_length, output_format, percent, sort, minimum_count, failure):
+    path = tmp_path / "input"
+    if failure == "invalid-utf8":
+        path.write_bytes(b"hello\xff")
+    elif failure == "directory":
+        path.mkdir()
+    options = ["--format", output_format]
+    if sort is not None:
+        options.extend(("--sort", sort))
+    if minimum_count is not None:
+        options.extend(("--min-count", minimum_count))
+    if percent:
+        options.append("--percent")
+    baseline = run_cli(path, *options)
+    result = run_cli(path, *options, "--min-length", minimum_length)
+    for observed in (baseline, result):
+        assert (observed.returncode, observed.stdout) == (1, "")
+        assert len(observed.stderr.splitlines()) == 1
+        assert str(path) in observed.stderr and "Traceback" not in observed.stderr
+    assert result.stderr == baseline.stderr
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
+    from collections import Counter
+    import builtins
+    import wordfreq.__main__ as cli
+
+    calls, values = [], {}
+    count_real, total_real = cli.count_words, cli.total_words
+    min_count_real, length_real, top_real = cli.filter_min_count, cli.filter_by_length, cli.top_words
+    formatter_name = "format_json" if output_format == "json" else "format_text"
+    formatter_real = getattr(cli, formatter_name)
+    full = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2, "d": 1})
+    by_count = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2})
+    by_length = Counter({"zebra": 3, "beta": 2})
+
+    def count(tokens):
+        calls.append("count")
+        values["full"] = count_real(tokens)
+        assert values["full"] == full
+        return values["full"]
+
+    def total(counts):
+        calls.append("total")
+        assert calls == ["count", "total"]
+        assert counts is values["full"] and counts == full
+        result = total_real(counts)
+        assert result == 12
+        return result
+
+    def select_count(counts, minimum):
+        calls.append("min-count")
+        assert counts is values["full"] and minimum == 2
+        values["by-count"] = min_count_real(counts, minimum)
+        assert type(values["by-count"]) is Counter
+        assert values["by-count"] is not counts and values["by-count"] == by_count
+        assert counts == full
+        return values["by-count"]
+
+    def select_length(counts, minimum):
+        calls.append("min-length")
+        assert counts is values["by-count"] and minimum == 3
+        values["by-length"] = length_real(counts, minimum)
+        assert type(values["by-length"]) is Counter
+        assert values["by-length"] is not counts and values["by-length"] == by_length
+        assert counts == by_count and values["full"] == full
+        return values["by-length"]
+
+    def top(counts, limit):
+        calls.append("top")
+        assert calls == ["count", "total", "min-count", "min-length", "top"]
+        assert counts is values["by-length"] and limit == 2
+        values["top"] = top_real(counts, limit)
+        assert values["top"] == [("zebra", 3), ("beta", 2)]
+        return values["top"]
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert pairs is values["top"]
+        values["display"] = builtins.sorted(pairs, key=key)
+        assert values["display"] == [("beta", 2), ("zebra", 3)]
+        assert values["display"] is not pairs
+        return values["display"]
+
+    def formatter(pairs, *, total_count):
+        calls.append("formatter")
+        assert pairs is values["display"] and total_count == 12
+        return formatter_real(pairs, total_count=total_count)
+
+    for name, function in (("count_words", count), ("total_words", total),
+                           ("filter_min_count", select_count), ("filter_by_length", select_length),
+                           ("top_words", top), (formatter_name, formatter)):
+        monkeypatch.setattr(cli, name, function)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    with pytest.raises(SystemExit) as exited:
+        cli.main([str(path), "--min-count", "2", "--min-length", "3", "--top", "2",
+                  "--sort", "word", "--percent", "--format", output_format])
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
+                           output_format, True, [("beta", 2, "16.67"), ("zebra", 3, "25.00")])
+    assert calls == ["count", "total", "min-count", "min-length", "top", "sort", "formatter"]
+    assert values["full"] == full and values["by-count"] == by_count and values["by-length"] == by_length
+    assert values["top"] == [("zebra", 3), ("beta", 2)]
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+def test_min_length_leaves_input_and_git_worktree_unchanged(tmp_path, output_format, percent, sort):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if (ROOT / ".gitignore").exists():
+        shutil.copy2(ROOT / ".gitignore", repo / ".gitignore")
+    subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    path = inputs / "input.txt"
+    content = b"a a a a zebra zebra zebra beta beta cc cc d"
+    path.write_bytes(content)
+    env = os.environ.copy()
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    before = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"],
+                            cwd=repo, capture_output=True, check=True).stdout
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    result = subprocess.run(
+        [sys.executable, "-m", "wordfreq", str(path), "--min-length", "2", "--min-count", "2",
+         "--top", "2", "--format", output_format, *options],
+        cwd=repo, env=env, capture_output=True, text=True, timeout=10,
+    )
+    after = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"],
+                           cwd=repo, capture_output=True, check=True).stdout
+    rows = ([("beta", 2, "16.67"), ("zebra", 3, "25.00")] if sort == "word"
+            else [("zebra", 3, "25.00"), ("beta", 2, "16.67")])
+    assert_min_length_rows(result, output_format, percent, rows)
+    assert path.read_bytes() == content and list(inputs.iterdir()) == [path]
+    assert after == before
+
+
 class MinCountValidationContractTests(unittest.TestCase):
     def test_min_count_validation_contract(self):
         from contextlib import redirect_stdout, redirect_stderr
