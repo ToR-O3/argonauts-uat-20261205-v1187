@@ -406,6 +406,50 @@ def test_exclude_parser_tracer(tmp_path, value, code, expected):
         assert result.stderr.splitlines()[-1] == "wordfreq: error: argument --exclude: expected one argument"
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\tpear\n1\tword\n"),
+    ("json", '[{"word": "pear", "count": 1}, {"word": "word", "count": 1}]\n'),
+], ids=["text", "json"])
+def test_exclude_equals_hyphen_preserves_word(tmp_path, output_format, expected):
+    """REQ-14 / spec S87: accepting -word must not turn it into word."""
+    path = tmp_path / "input.txt"
+    path.write_text("word pear", encoding="utf-8")
+
+    result = run_cli(path, "--exclude=-word", "--format", output_format)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("flag", ["--ex", "--e"])
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\tpear\n"),
+    ("json", '[{"word": "pear", "count": 1}]\n'),
+], ids=["text", "json"])
+def test_exclude_abbreviation_removes_matching_word(tmp_path, flag, output_format, expected):
+    """REQ-14 / spec S131: both accepted prefixes must actually exclude apple."""
+    path = tmp_path / "input.txt"
+    path.write_text("apple pear", encoding="utf-8")
+
+    result = run_cli(path, flag, "apple", "--format", output_format)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("mutation", ["strip-hyphen", "ignore-ex", "ignore-e"],
+                         ids=lambda value: "wave_terminal-nyquist-" + value)
+def test_exclude_nyquist_gap_mutations(tmp_path, mutation):
+    """Require assertion RED and restored GREEN, modifying scratch copies only."""
+    original = "excluded = normalize_exclusions(args.exclude)"
+    if mutation == "strip-hyphen":
+        faulty = 'excluded = normalize_exclusions(value.lstrip("-") for value in args.exclude)'
+        target = "test_exclude_equals_hyphen_preserves_word"
+    else:
+        flag = "--ex" if mutation == "ignore-ex" else "--e"
+        faulty = f'excluded = normalize_exclusions([] if {flag!r} in sys.argv else args.exclude)'
+        target = "test_exclude_abbreviation_removes_matching_word"
+    assert_exclude_fault_copy(tmp_path, (original, faulty), target)
+
+
 EXCLUDE_ACCEPTED_NEGATIVES = ("-5", "-0", "-12", "-.5", "-0.5")
 EXCLUDE_REJECTED_NEGATIVES = ("-word", "-1e3", "-1_000", "-0x5", "-inf", "-1.", "-５")
 
