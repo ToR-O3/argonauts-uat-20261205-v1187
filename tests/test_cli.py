@@ -355,7 +355,7 @@ def test_exclude_help(monkeypatch, capsys, columns):
     assert re.search(r"--\s+exclude|--exclude=\s+-word|--exclude=-\s+word", section) is None
 
 
-@pytest.mark.parametrize("mutation", ["runtime-exclusion", "global-negative"],
+@pytest.mark.parametrize("mutation", ["runtime-exclusion", "global-negative", "help-hyphens"],
                          ids=lambda value: "wave_terminal-" + value)
 def test_exclude_parser_mutations(tmp_path, mutation):
     """An already-green legacy boundary must reject the tempting global fix."""
@@ -374,13 +374,15 @@ def test_exclude_parser_mutations(tmp_path, mutation):
         "global-negative": ('    parser.add_argument("filename")',
                             '    parser._negative_number_matcher = re.compile(r"-(?:[0-9]+|[0-9]*\\.[0-9]+)\\Z")\n'
                             '    parser.add_argument("filename")'),
+        "help-hyphens": ('break_on_hyphens=False', 'break_on_hyphens=True'),
     }
     old, new = replacements[mutation]
     assert original.count(old) == 1
     path.write_text(original.replace(old, new), encoding="utf-8")
     report = tmp_path / "result.xml"
-    target = ("test_exclude_parser_tracer" if mutation == "runtime-exclusion"
-              else "test_exclude_legacy_parser_boundaries")
+    target = {"runtime-exclusion": "test_exclude_parser_tracer",
+              "global-negative": "test_exclude_legacy_parser_boundaries",
+              "help-hyphens": "test_exclude_help"}[mutation]
     command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q",
                "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(report),
                "tests/test_cli.py::" + target]

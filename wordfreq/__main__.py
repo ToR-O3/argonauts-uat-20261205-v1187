@@ -2,6 +2,7 @@
 import argparse
 import re
 import sys
+import textwrap
 
 from .aggregator import count_words, exclude_counts, filter_by_length, filter_min_count, top_words, total_words
 from .formatters import format_json, format_text
@@ -14,6 +15,14 @@ def ascii_integer(value: str) -> int:
     if re.fullmatch(r"[0-9]+|-[0-9]+", value) is None:
         raise argparse.ArgumentTypeError("expected an ASCII integer")
     return int(value)
+
+
+class ExclusionHelpFormatter(argparse.HelpFormatter):
+    """Wrap descriptions only at whitespace, never inside CLI tokens."""
+
+    def _split_lines(self, text, width):
+        text = self._whitespace_matcher.sub(" ", text).strip()
+        return textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False)
 
 
 class WordfreqParser(argparse.ArgumentParser):
@@ -55,11 +64,23 @@ class WordfreqParser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = WordfreqParser(prog="wordfreq")
+    parser = WordfreqParser(prog="wordfreq", formatter_class=ExclusionHelpFormatter)
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
-    parser.add_argument("--exclude", action="append", default=[], metavar="WORD")
+    parser.add_argument(
+        "--exclude", action="append", default=[], metavar="WORD",
+        help=("repeat to exclude words by whole-value casefold exact match; "
+              "values are not split or trimmed; no NFC/NFD equivalence; "
+              "combining marks follow existing word boundaries; "
+              "leading '-' values: --exclude=VALUE (accepted does not mean matched); "
+              "--exclude=-word is accepted but does not match word; "
+              "space-separated -word is a missing-value error, -5 is accepted; "
+              r"space-separated negatives must match ASCII -(?:[0-9]+|[0-9]*\.[0-9]+) "
+              "(integers or decimals only); unique prefixes --e and --ex are accepted; "
+              "future options may make abbreviations ambiguous; prefer full --exclude; "
+              "example: --exclude the --exclude a"),
+    )
     parser.add_argument(
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
