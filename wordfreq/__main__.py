@@ -29,7 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
-    parser.add_argument("--min-count", type=ascii_integer, default=1, metavar="N")
+    parser.add_argument(
+        "--min-count", type=ascii_integer, default=1, metavar="N",
+        help="keep words with count >= N (default: 1)",
+    )
     parser.add_argument(
         "--sort", choices=["count", "word"], default="count",
         help=("display order (default: count); count: descending frequency, "
