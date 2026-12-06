@@ -2,11 +2,12 @@
 import argparse
 import re
 import sys
+import textwrap
 
-from .aggregator import count_words, filter_by_length, filter_min_count, top_words, total_words
+from .aggregator import count_words, exclude_counts, filter_by_length, filter_min_count, top_words, total_words
 from .formatters import format_json, format_text
 from .sources import FileSource, InputError
-from .tokenizer import iter_tokens
+from .tokenizer import iter_tokens, normalize_exclusions
 
 
 def ascii_integer(value: str) -> int:
@@ -16,8 +17,46 @@ def ascii_integer(value: str) -> int:
     return int(value)
 
 
+class ExclusionHelpFormatter(argparse.HelpFormatter):
+    """Wrap descriptions only at whitespace, never inside CLI tokens."""
+
+    def _split_lines(self, text, width):
+        text = self._whitespace_matcher.sub(" ", text).strip()
+        return textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False)
+
+
 class WordfreqParser(argparse.ArgumentParser):
     """Keep existing abbreviations, but require the full new option name."""
+
+    def _parse_known_args(self, arg_strings, namespace, *args, **kwargs):
+        previous = getattr(self, "_pending_exclusion", False)
+        self._pending_exclusion = False
+        try:
+            return super()._parse_known_args(arg_strings, namespace, *args, **kwargs)
+        finally:
+            self._pending_exclusion = previous
+
+    def _parse_optional(self, arg_string) -> list[tuple[argparse.Action | None, str, str | None, str | None]] | None:
+        pending = getattr(self, "_pending_exclusion", False)
+        self._pending_exclusion = False
+        candidates = super()._parse_optional(arg_string)
+        # Classify only the next exclusion value in argparse's existing scan.
+        # Real options and ambiguous candidates keep their original resolution;
+        # action consumption, not this hook, owns missing-value diagnostics.
+        if pending and arg_string.startswith("-") and (
+            candidates is None or all(item[0] is None for item in candidates)
+        ):
+            if re.fullmatch(r"-(?:[0-9]+|[0-9]*\.[0-9]+)", arg_string):
+                return None
+            return [(None, arg_string, None, None)]
+        if candidates and len(candidates) == 1:
+            action, _, _, explicit = candidates[0]
+            self._pending_exclusion = (
+                action is not None
+                and action is self._option_string_actions.get("--exclude")
+                and explicit is None
+            )
+        return candidates
 
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
@@ -25,10 +64,23 @@ class WordfreqParser(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = WordfreqParser(prog="wordfreq")
+    parser = WordfreqParser(prog="wordfreq", formatter_class=ExclusionHelpFormatter)
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument(
+        "--exclude", action="append", default=[], metavar="WORD",
+        help=("repeat to exclude words by whole-value casefold exact match; "
+              "values are not split or trimmed; no NFC/NFD equivalence; "
+              "combining marks follow existing word boundaries; "
+              "leading '-' values: --exclude=VALUE (accepted does not mean matched); "
+              "--exclude=-word is accepted but does not match word; "
+              "space-separated -word is a missing-value error, -5 is accepted; "
+              r"space-separated negatives must match ASCII -(?:[0-9]+|[0-9]*\.[0-9]+) "
+              "(integers or decimals only); unique prefixes --e and --ex are accepted; "
+              "future options may make abbreviations ambiguous; prefer full --exclude; "
+              "example: --exclude the --exclude a"),
+    )
     parser.add_argument(
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
@@ -63,14 +115,16 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--min-count must be >= 1")
     if args.min_length < 1:
         parser.error("--min-length must be >= 1")
+    excluded = normalize_exclusions(args.exclude)
     try:
         text = FileSource(args.filename).read_text()
     except InputError as error:
         print(error, file=sys.stderr)
         sys.exit(1)
     counts = count_words(iter_tokens(text))
-    total_count = total_words(counts) if args.percent else None
-    filtered_counts = filter_min_count(counts, args.min_count)
+    remaining_counts = exclude_counts(counts, excluded)
+    total_count = total_words(remaining_counts) if args.percent else None
+    filtered_counts = filter_min_count(remaining_counts, args.min_count)
     length_filtered_counts = filter_by_length(filtered_counts, args.min_length)
     pairs = top_words(length_filtered_counts, args.top)
     if args.sort == "word":

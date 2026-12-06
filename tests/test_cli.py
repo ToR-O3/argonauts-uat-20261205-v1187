@@ -48,6 +48,746 @@ def run_cli(*args):
 
 
 @pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tb\n2\tc\n"),
+    ("json", '[{"word": "b", "count": 2}, {"word": "c", "count": 2}]\n'),
+], ids=["text", "json"])
+def test_exclude_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a b b c c d", encoding="utf-8")
+    result = run_cli(path, "--exclude", "a", "--top", "2", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert all(type(item["count"]) is int for item in json.loads(result.stdout))
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,exclusions,options,rows,equivalent", [
+    ("Apple apple banana pear", ("APPLE", "banana", "apple"), (), [("pear", 1)], ("apple", "banana")),
+    ("Straße STRASSE pear", ("STRASSE",), (), [("pear", 1)], None),
+    ("Straße STRASSE pear", ("Straße",), (), [("pear", 1)], None),
+    ("The the pear", ("The", "the", "absent"), (), [("pear", 1)], ("the",)),
+    ("apple pear", ("absent",), (), [("apple", 1), ("pear", 1)], ()),
+    ("don't apple pear", ("don't", "apple pear", "", " apple "), (),
+     [("apple", 1), ("don", 1), ("pear", 1), ("t", 1)], None),
+    ("cafe\u0301 pear", ("café",), (), [("cafe", 1), ("pear", 1)], None),
+    ("a A", ("a",), (), [], None),
+    ("b a a", (), ("--top", "2"), [("a", 2), ("b", 1)], None),
+    ("", ("a",), (), [], None),
+    ("   !!!", ("a",), (), [], None),
+    ("a a a b b c c d", ("a",), ("--top", "2"), [("b", 2), ("c", 2)], None),
+    ("apple app pear a", ("app", "a.*"), (), [("a", 1), ("apple", 1), ("pear", 1)], None),
+    ("a éclair zebra ångström Alpha", ("a",), (),
+     [("alpha", 1), ("zebra", 1), ("ångström", 1), ("éclair", 1)], None),
+], ids=["S15-multiple-duplicates", "S19-casefold", "casefold-exclusion-value",
+        "S23-duplicates-absent", "S27-absent-only", "S31-whole-values", "S35-no-nfc",
+        "S55-all", "S59-no-exclude", "empty", "punctuation", "S45-top-refill",
+        "literal-not-prefix-regex", "unicode-tie-order"])
+def test_exclude_outputs(tmp_path, output_format, content, exclusions, options, rows, equivalent):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    flags = [argument for value in exclusions for argument in ("--exclude", value)]
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows], ensure_ascii=True) + "\n")
+    result = run_cli(path, *flags, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        assert all(type(item["count"]) is int and list(item) == ["word", "count"]
+                   for item in json.loads(result.stdout))
+    if equivalent is not None:
+        equivalent_flags = [argument for value in equivalent for argument in ("--exclude", value)]
+        comparison = run_cli(path, *equivalent_flags, *options, "--format", output_format)
+        assert (comparison.returncode, comparison.stdout, comparison.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tb\t66.67%\n"),
+    ("json", '[{"word": "b", "count": 2, "percent": "66.67"}]\n'),
+])
+def test_exclude_integration_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a b b c", encoding="utf-8")
+    result = run_cli(path, "--exclude", "a", "--top", "1", "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,rows", [
+    ("a a a z z z z b b c", ("--top", "2", "--sort", "word"),
+     [("b", 2, "28.57"), ("z", 4, "57.14")]),
+    ("a a a a zebra zebra zebra beta beta cc cc d",
+     ("--min-count", "2", "--min-length", "3", "--top", "1", "--percent"),
+     [("zebra", 3, "37.50")]),
+], ids=["S149-top-before-display", "minima-denominator-eight"])
+def test_exclude_integration(tmp_path, output_format, content, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    assert_min_length_rows(run_cli(path, "--exclude", "a", "--format", output_format, *options),
+                           output_format, "--percent" in options, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent):
+    from collections import Counter
+    import builtins
+    import wordfreq.__main__ as cli
+
+    calls, values = [], {}
+    full = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2, "d": 1})
+    expected = {
+        "count_words": full,
+        "exclude_counts": Counter({"zebra": 3, "beta": 2, "cc": 2, "d": 1}),
+        "filter_min_count": Counter({"zebra": 3, "beta": 2, "cc": 2}),
+        "filter_by_length": Counter({"zebra": 3, "beta": 2}),
+        "top_words": [("zebra", 3), ("beta", 2)],
+    }
+    originals = {name: getattr(cli, name) for name in expected}
+    normalize_real = cli.normalize_exclusions
+    total_real = cli.total_words
+    formatter_name = "format_json" if output_format == "json" else "format_text"
+    formatter_real = getattr(cli, formatter_name)
+
+    def normalize(raw):
+        calls.append("normalize")
+        assert raw == ["A", "a"]
+        values["excluded"] = normalize_real(raw)
+        assert values["excluded"] == frozenset({"a"})
+        return values["excluded"]
+
+    predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
+                    "filter_by_length": "filter_min_count", "top_words": "filter_by_length"}
+
+    def wrap(name):
+        def spy(*args):
+            calls.append(name)
+            if name in predecessors:
+                assert args[0] is values[predecessors[name]]
+            if name == "exclude_counts":
+                assert args[1] is values["excluded"]
+            elif name in ("filter_min_count", "top_words"):
+                assert args[1] == 2
+            elif name == "filter_by_length":
+                assert args[1] == 3
+            result = originals[name](*args)
+            assert result == expected[name]
+            if name != "count_words":
+                assert result is not args[0]
+            values[name] = result
+            return result
+        return spy
+
+    def total(counts):
+        calls.append("total")
+        assert percent and counts is values["exclude_counts"]
+        assert total_real(counts) == 8
+        return 8
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert pairs is values["top_words"]
+        values["display"] = builtins.sorted(pairs, key=key)
+        assert values["display"] == [("beta", 2), ("zebra", 3)]
+        return values["display"]
+
+    def formatter(pairs, **kwargs):
+        calls.append("formatter")
+        assert pairs is values["display"]
+        assert kwargs == ({"total_count": 8} if percent else {})
+        return formatter_real(pairs, **kwargs)
+
+    for name in expected:
+        monkeypatch.setattr(cli, name, wrap(name))
+    monkeypatch.setattr(cli, "normalize_exclusions", normalize)
+    monkeypatch.setattr(cli, "total_words", total)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    monkeypatch.setattr(cli, formatter_name, formatter)
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    options = [str(path), "--exclude", "A", "--exclude", "a", "--min-count", "2",
+               "--min-length", "3", "--top", "2", "--sort", "word", "--format", output_format]
+    with pytest.raises(SystemExit) as exited:
+        cli.main(options + (["--percent"] if percent else []))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
+                           output_format, percent, [("beta", 2, "25.00"), ("zebra", 3, "37.50")])
+    assert calls == (["normalize", "count_words", "exclude_counts"] + (["total"] if percent else [])
+                     + ["filter_min_count", "filter_by_length", "top_words", "sort", "formatter"])
+    assert all(values[name] == result for name, result in expected.items())
+
+
+@pytest.mark.parametrize("mutation", ["before-exclusion", "after-minima", "word-first"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_integration_mutations(tmp_path, mutation):
+    replacements = {
+        "before-exclusion": ("total_words(remaining_counts)", "total_words(counts)"),
+        "after-minima": ("total_words(remaining_counts)",
+                         "total_words(filter_by_length(filter_min_count(remaining_counts, args.min_count), args.min_length))"),
+        "word-first": ("pairs = top_words(length_filtered_counts, args.top)",
+                       "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+    }
+    target = "test_exclude_integration_tracer" if mutation == "before-exclusion" else "test_exclude_integration"
+    assert_exclude_fault_copy(tmp_path, replacements[mutation], target)
+
+
+def assert_exclude_fault_copy(tmp_path, replacement, target):
+    """Require real assertion RED and restored GREEN in a disposable product copy."""
+    import xml.etree.ElementTree as ET
+
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    shutil.copy2(ROOT / "tests/test_cli.py", repo / "tests/test_cli.py")
+    path = repo / "wordfreq/__main__.py"
+    original = path.read_text(encoding="utf-8")
+    old, new = replacement
+    assert original.count(old) == 1
+    path.write_text(original.replace(old, new), encoding="utf-8")
+    report = tmp_path / "result.xml"
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q",
+               "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(report),
+               "tests/test_cli.py::" + target, "-k", "not wave_terminal"]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    fault = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    evidence = ET.parse(report).getroot()
+    assert fault.returncode == 1, fault.stdout + fault.stderr
+    assert evidence.findall(".//failure") and not evidence.findall(".//error"), fault.stdout
+    assert all("AssertionError" in (failure.text or "") for failure in evidence.findall(".//failure"))
+    shutil.copy2(report, tmp_path / "fault.xml")
+    (tmp_path / "fault.log").write_text(fault.stdout + fault.stderr, encoding="utf-8")
+    path.write_text(original, encoding="utf-8")
+    restored = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    (tmp_path / "restored.log").write_text(restored.stdout + restored.stderr, encoding="utf-8")
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert not ET.parse(report).getroot().findall(".//failure")
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param((content, output_format, percent, sort),
+                 id=("representative" if sort is None else "wave_terminal")
+                 + f"-{reason}-{output_format}-{percent}-{sort}")
+    for reason, content in (("S165-all", "a a"), ("S170-empty", ""), ("S170-symbols", "   !!!"))
+    for output_format in ("text", "json") for percent in (False, True)
+    for sort in (None, "count", "word")
+])
+def test_exclude_percent(tmp_path, case):
+    content, output_format, percent, sort = case
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    options = ([] if sort is None else ["--sort", sort]) + (["--percent"] if percent else [])
+    result = run_cli(path, "--exclude", "a", "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "" if output_format == "text" else "[]\n", "")
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param((exclusions, top, minimum_count, minimum_length, sort, percent, output_format),
+                 id=("representative" if (top, minimum_count, minimum_length, sort, percent) ==
+                     (None, None, None, None, False) else "wave_terminal")
+                 + f"-{exclusions}-{top}-{minimum_count}-{minimum_length}-{sort}-{percent}-{output_format}")
+    for exclusions in ((), ("absent",), ("absent", "absent"))
+    for top in (None, 1, 2, 20) for minimum_count in (None, 1, 2)
+    for minimum_length in (None, 1, 3) for sort in (None, "count", "word")
+    for percent in (False, True) for output_format in ("text", "json")
+])
+def test_exclude_compatibility(tmp_path, case):
+    exclusions, top, minimum_count, minimum_length, sort, percent, output_format = case
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    # Fixed candidate tables, not product selection/percentage/formatter functions.
+    tables = {
+        (False, False): [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67"), ("d", 1, "8.33")],
+        (True, False): [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        (False, True): [("zebra", 3, "25.00"), ("beta", 2, "16.67")],
+        (True, True): [("zebra", 3, "25.00"), ("beta", 2, "16.67")],
+    }
+    rows = tables[minimum_count == 2, minimum_length == 3][:10 if top is None else top]
+    if sort == "word":
+        rows = sorted(rows, key=lambda row: row[0])
+    options = [arg for value in exclusions for arg in ("--exclude", value)]
+    for flag, value in (("--top", top), ("--min-count", minimum_count),
+                        ("--min-length", minimum_length), ("--sort", sort)):
+        if value is not None:
+            options.extend((flag, value))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("exclusions", [(), ("absent",), ("absent", "absent")])
+@pytest.mark.parametrize("top,words", [
+    pytest.param(None, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj"], id="wave_terminal-default-ten"),
+    pytest.param(20, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj", "kk", "ll"], id="wave_terminal-top-twenty"),
+])
+def test_exclude_compatibility_large(tmp_path, output_format, exclusions, top, words):
+    path = tmp_path / "input.txt"
+    path.write_text("ll kk jj ii hh gg ff ee dd cc bb aa", encoding="utf-8")
+    options = [arg for value in exclusions for arg in ("--exclude", value)]
+    if top is not None:
+        options.extend(("--top", top))
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options),
+                           output_format, False, [(word, 1, "8.33") for word in words])
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param((output_format, percent, sort),
+                 id=("representative" if sort is None else "wave_terminal")
+                 + f"-{output_format}-{percent}-{sort}")
+    for output_format in ("text", "json") for percent in (False, True) for sort in (None, "count", "word")
+])
+def test_exclude_read_only(tmp_path, case):
+    output_format, percent, sort = case
+    repo = tmp_path / "cold-repo"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if (ROOT / ".gitignore").exists():
+        shutil.copy2(ROOT / ".gitignore", repo / ".gitignore")
+    subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+    subprocess.run(["git", "add", "wordfreq"], cwd=repo, check=True)
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    path, neighbor = inputs / "input.txt", inputs / "neighbor.bin"
+    content, adjacent = b"a a a a zebra zebra zebra beta beta cc cc d", b"\x00unchanged\xff"
+    path.write_bytes(content)
+    neighbor.write_bytes(adjacent)
+    before_files = {item.relative_to(repo): item.read_bytes() for item in repo.rglob("*")
+                    if item.is_file() and ".git" not in item.relative_to(repo).parts}
+    status_command = ["git", "status", "--porcelain", "--untracked-files=all"]
+    before = subprocess.run(status_command, cwd=repo, capture_output=True, check=True).stdout
+    options = ([] if sort is None else ["--sort", sort]) + (["--percent"] if percent else [])
+    env = os.environ.copy()
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    result = subprocess.run([sys.executable, "-m", "wordfreq", str(path), "--exclude", "a",
+                             "--min-count", "2", "--min-length", "3", "--top", "2",
+                             "--format", output_format, *options],
+                            cwd=repo, env=env, capture_output=True, text=True, timeout=10)
+    rows = ([("beta", 2, "25.00"), ("zebra", 3, "37.50")] if sort == "word"
+            else [("zebra", 3, "37.50"), ("beta", 2, "25.00")])
+    assert_min_length_rows(result, output_format, percent, rows)
+    after = subprocess.run(status_command, cwd=repo, capture_output=True, check=True).stdout
+    assert after == before
+    assert path.read_bytes() == content and neighbor.read_bytes() == adjacent
+    assert set(inputs.iterdir()) == {path, neighbor}
+    # Bytecode is runtime scratch in this cold copy, never a tracked product change.
+    after_files = {item.relative_to(repo): item.read_bytes() for item in repo.rglob("*")
+                   if item.is_file() and ".git" not in item.relative_to(repo).parts
+                   and "__pycache__" not in item.parts}
+    assert after_files == before_files
+
+
+@pytest.mark.parametrize("mutation", ["zero-division", "default-exclusion"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_regression_mutations(tmp_path, mutation):
+    replacements = {
+        "zero-division": ('    formatter = format_json if args.format == "json" else format_text',
+                          '    if args.percent:\n        _ = 100 / total_count\n'
+                          '    formatter = format_json if args.format == "json" else format_text'),
+        "default-exclusion": ('excluded = normalize_exclusions(args.exclude)',
+                              'excluded = normalize_exclusions(["a"] if not args.exclude or "absent" in args.exclude else args.exclude)'),
+    }
+    target = "test_exclude_percent" if mutation == "zero-division" else "test_exclude_compatibility"
+    assert_exclude_fault_copy(tmp_path, replacements[mutation], target)
+
+
+@pytest.mark.parametrize("value,code,expected", [
+    ("-5", 0, "1\t5\n1\tpear\n"),
+    ("-1e3", 2, ""),
+], ids=["ascii-negative", "reject-scientific"])
+def test_exclude_parser_tracer(tmp_path, value, code, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("5 pear", encoding="utf-8")
+    result = run_cli(path, "--exclude", value)
+    assert (result.returncode, result.stdout) == (code, expected)
+    if code == 0:
+        assert result.stderr == ""
+    else:
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: argument --exclude: expected one argument"
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\tpear\n1\tword\n"),
+    ("json", '[{"word": "pear", "count": 1}, {"word": "word", "count": 1}]\n'),
+], ids=["text", "json"])
+def test_exclude_equals_hyphen_preserves_word(tmp_path, output_format, expected):
+    """REQ-14 / spec S87: accepting -word must not turn it into word."""
+    path = tmp_path / "input.txt"
+    path.write_text("word pear", encoding="utf-8")
+
+    result = run_cli(path, "--exclude=-word", "--format", output_format)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("flag", ["--ex", "--e"])
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\tpear\n"),
+    ("json", '[{"word": "pear", "count": 1}]\n'),
+], ids=["text", "json"])
+def test_exclude_abbreviation_removes_matching_word(tmp_path, flag, output_format, expected):
+    """REQ-14 / spec S131: both accepted prefixes must actually exclude apple."""
+    path = tmp_path / "input.txt"
+    path.write_text("apple pear", encoding="utf-8")
+
+    result = run_cli(path, flag, "apple", "--format", output_format)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("mutation", ["strip-hyphen", "ignore-ex", "ignore-e"],
+                         ids=lambda value: "wave_terminal-nyquist-" + value)
+def test_exclude_nyquist_gap_mutations(tmp_path, mutation):
+    """Require assertion RED and restored GREEN, modifying scratch copies only."""
+    original = "excluded = normalize_exclusions(args.exclude)"
+    if mutation == "strip-hyphen":
+        faulty = 'excluded = normalize_exclusions(value.lstrip("-") for value in args.exclude)'
+        target = "test_exclude_equals_hyphen_preserves_word"
+    else:
+        flag = "--ex" if mutation == "ignore-ex" else "--e"
+        faulty = f'excluded = normalize_exclusions([] if {flag!r} in sys.argv else args.exclude)'
+        target = "test_exclude_abbreviation_removes_matching_word"
+    assert_exclude_fault_copy(tmp_path, (original, faulty), target)
+
+
+EXCLUDE_ACCEPTED_NEGATIVES = ("-5", "-0", "-12", "-.5", "-0.5")
+EXCLUDE_REJECTED_NEGATIVES = ("-word", "-1e3", "-1_000", "-0x5", "-inf", "-1.", "-５")
+
+
+@pytest.mark.parametrize("flag", ["--exclude", "--e", "--ex"])
+@pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
+@pytest.mark.parametrize("value", EXCLUDE_ACCEPTED_NEGATIVES + EXCLUDE_REJECTED_NEGATIVES)
+def test_exclude_parser(tmp_path, monkeypatch, capsys, flag, equals, value):
+    from wordfreq.__main__ import build_parser
+
+    path = tmp_path / "input.txt"
+    path.write_text("5 pear", encoding="utf-8")
+    options = [flag + "=" + value] if equals else [flag, value]
+    if not equals and value in EXCLUDE_REJECTED_NEGATIVES:
+        assert_min_count_no_read([str(path), *options], 2,
+                                 "argument --exclude: expected one argument", monkeypatch, capsys)
+    else:
+        parsed = build_parser().parse_args([str(path), *options])
+        assert parsed.exclude == [value]  # Raw value, not evaluated or rewritten.
+        result = run_cli(path, *options)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "1\t5\n1\tpear\n", "")
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("unused", "--exclude"), 2, "argument --exclude: expected one argument"),
+    (("--exclude",), 2, "argument --exclude: expected one argument"),
+    (("--exclude", "in.txt"), 2, "the following arguments are required: filename"),
+    (("--help", "--exclude", "-1e3"), 0, None),
+    (("--exclude", "-1e3", "--help"), 2, "argument --exclude: expected one argument"),
+    (("--help", "--exclude"), 0, None),
+    (("--exclude", "--help"), 2, "argument --exclude: expected one argument"),
+    (("--exclude", "--"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "--top", "1"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "--exclude", "a"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "-1e3", "--min-count", "abc"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--min-count", "abc", "--exclude", "-1e3"), 2, "argument --min-count: expected an ASCII integer"),
+    (("unused", "--top", "x", "--exclude", "-1e3"), 2, "argument --top: invalid int value: 'x'"),
+    (("unused", "--exclude", "-1e3", "--top", "x"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--top", "0", "--exclude", "-1e3"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "-1e3", "--top", "0"), 2, "argument --exclude: expected one argument"),
+])
+def test_exclude_diagnostic_order(monkeypatch, capsys, options, code, diagnostic):
+    assert_min_count_no_read(options, code, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("exclusion", [(), ("--exclude", "apple")], ids=["none", "exclude"])
+@pytest.mark.parametrize("case", ["top-zero", "top-negative", "missing", "invalid-utf8", "directory"])
+def test_exclude_errors(tmp_path, monkeypatch, capsys, exclusion, case):
+    path = tmp_path / "input.txt"
+    if case.startswith("top"):
+        value = "0" if case == "top-zero" else "-1"
+        assert_min_count_no_read([str(path), "--top", value, *exclusion], 2,
+                                 "--top must be >= 1", monkeypatch, capsys)
+    else:
+        if case == "invalid-utf8":
+            path.write_bytes(b"hello\xff")
+        elif case == "directory":
+            path.mkdir()
+        baseline = run_cli(path)
+        result = run_cli(path, *exclusion)
+        assert (result.returncode, result.stdout) == (1, "")
+        assert result.stderr == baseline.stderr
+        assert len(result.stderr.splitlines()) == 1
+        assert str(path) in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("flag", ["--e", "--ex"])
+def test_exclude_ambiguous_fixture(capsys, flag):
+    from wordfreq.__main__ import build_parser
+
+    parser = build_parser()
+    parser.add_argument("--extra")  # Test-local only; production options stay unchanged.
+    with pytest.raises(SystemExit) as exited:
+        parser.parse_args(["unused", flag, "apple"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out) == (2, "")
+    assert "ambiguous option: " + flag in captured.err
+    assert "--exclude" in captured.err and "--extra" in captured.err
+
+
+@pytest.mark.parametrize("exclusion", [(), ("--exclude", "absent"), ("--e", "absent"), ("--ex", "absent")])
+def test_exclude_legacy_parser_boundaries(tmp_path, monkeypatch, capsys, exclusion):
+    from wordfreq.__main__ import build_parser
+
+    path = tmp_path / "input.txt"
+    path.write_text("a a b", encoding="utf-8")
+    result = run_cli(path, "--t", "1", "--f", "json", *exclusion)
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0, '[{"word": "a", "count": 2}]\n', "")
+    for flag, value, diagnostic in (("--top", "-５", "--top must be >= 1"),
+                                     ("--min-length", "-1_0", "--min-length must be >= 1")):
+        assert_min_count_no_read([str(path), *exclusion, flag, value], 2, diagnostic, monkeypatch, capsys)
+    parser = build_parser()
+    parsed = parser.parse_args([*exclusion, "--", "-filename"])
+    assert parsed.filename == "-filename" and parsed.exclude == list(exclusion[1:])
+    # -- terminates classification even if a prior exclusion was consumed.
+    hyphen_file = tmp_path / "-filename"
+    hyphen_file.write_text("pear", encoding="utf-8")
+    result = subprocess.run([sys.executable, "-m", "wordfreq", *exclusion, "--", "-filename"],
+                            cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)},
+                            capture_output=True, text=True, timeout=10)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "1\tpear\n", "")
+
+
+@pytest.mark.parametrize("flag", sorted({
+    name[:end] for name in ("--min-count", "--min-length") for end in range(3, len(name))
+}))
+@pytest.mark.parametrize("equals", [False, True])
+def test_exclude_min_exact_names(monkeypatch, capsys, flag, equals):
+    options = [flag + "=2"] if equals else [flag, "2"]
+    assert_min_count_no_read(["unused", "--e", "absent", *options], 2,
+                             "unrecognized arguments: " + " ".join(options), monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("equals", [False, True])
+@pytest.mark.parametrize("value", ["don't", "apple pear", "", " apple ", "café", "cafe\u0301", "Straße"])
+def test_exclude_raw_and_reuse(capsys, monkeypatch, equals, value):
+    from wordfreq.__main__ import build_parser
+
+    parser = build_parser()
+    seen = []
+    original = parser._get_values
+
+    def values(action, strings):
+        seen.append((action.dest, list(strings)))
+        return original(action, strings)
+
+    monkeypatch.setattr(parser, "_get_values", values)
+    options = ["--exclude=" + value] if equals else ["--exclude", value]
+    parsed = parser.parse_args(["unused", *options, "--ex=-5", "--e", "-.5"])
+    assert parsed.exclude == [value, "-5", "-.5"]
+    assert [strings for dest, strings in seen if dest == "exclude"] == [[value], ["-5"], ["-.5"]]
+    with pytest.raises(SystemExit) as exited:
+        parser.parse_args(["unused", "--exclude", "-1e3"])
+    assert exited.value.code == 2
+    capsys.readouterr()
+    # Last scanned token can leave pending true unless finally restores scope.
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--exclude"])
+    capsys.readouterr()
+    assert parser.parse_args(["-５"]).filename == "-５"
+    assert parser.parse_args(["unused", "--top", "-５"]).top == -5
+    assert parser.parse_args(["unused", "--exclude", "-5"]).exclude == ["-5"]
+
+
+@pytest.mark.parametrize("flag", ["--top", "--min-count", "--min-length"])
+@pytest.mark.parametrize("equals", [False, True])
+@pytest.mark.parametrize("value", ["-5", "-0", "-12", "-.5", "-0.5", "-1e3", "-1_000", "-0x5", "-inf", "-1.", "-５",
+                                  "２", " 2", "2 ", "+2", "0_2", "02", "abc", ""])
+def test_exclude_legacy_raw_numbers(capsys, monkeypatch, flag, equals, value):
+    from wordfreq.__main__ import build_parser
+
+    def parse(extra):
+        parser = build_parser()
+        seen = []
+        original = parser._get_values
+
+        def values(action, strings):
+            seen.append((action.dest, list(strings)))
+            return original(action, strings)
+
+        monkeypatch.setattr(parser, "_get_values", values)
+        options = [flag + "=" + value] if equals else [flag, value]
+        try:
+            parsed = parser.parse_args(["unused", *extra, *options])
+            outcome = (0, getattr(parsed, flag[2:].replace("-", "_")))
+        except SystemExit as error:
+            outcome = (error.code, capsys.readouterr().err.splitlines()[-1])
+        return outcome, [item for item in seen if item[0] != "exclude"]
+
+    assert parse(["--e", "-5"]) == parse([])
+
+
+_EXCLUDE_LEGACY_PRIORITY = (
+    ("--top", "x"), ("--min-count", "abc"), ("--min-length", "abc"),
+    ("--sort", "bad"), ("--percent=true",), ("--top", "0"),
+    ("--min-length", "0"), ("--help",),
+)
+
+
+@pytest.mark.parametrize("left", _EXCLUDE_LEGACY_PRIORITY, ids=lambda value: "wave_terminal-left-" + "-".join(value))
+@pytest.mark.parametrize("right", _EXCLUDE_LEGACY_PRIORITY)
+@pytest.mark.parametrize("exclusion", [("--exclude", "absent"), ("--exclude=-1e3",), ("--ex", "-.5")])
+def test_exclude_priority_pairs(monkeypatch, capsys, left, right, exclusion):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    baseline = run_cli("unused", *left, *right)
+    options = ["unused", *exclusion, *left, *right]
+    result = run_cli(*options)
+    assert (result.returncode, result.stdout, result.stderr) == (
+        baseline.returncode, baseline.stdout, baseline.stderr)
+    with pytest.raises(SystemExit) as exited:
+        main(options)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (result.returncode, result.stdout, result.stderr)
+    read.assert_not_called()
+
+
+@pytest.mark.parametrize("columns", [20, 40, 80])
+def test_exclude_help(monkeypatch, capsys, columns):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    env = os.environ.copy()
+    env["COLUMNS"] = str(columns)
+    result = subprocess.run([sys.executable, "-m", "wordfreq", "--help"],
+                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
+    assert (result.returncode, result.stderr) == (0, "")
+    read = Mock(side_effect=AssertionError("help must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    monkeypatch.setenv("COLUMNS", str(columns))
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
+    read.assert_not_called()
+    # Exclude usage and all other options: count examples in the description only.
+    section = result.stdout.split("\n  --exclude WORD", 1)[1].split("\n  --min-count N", 1)[0]
+    help_text = " ".join(section.split())
+    assert help_text.count("--exclude the --exclude a") == 1
+    assert "--exclude=-word" in help_text
+    for meaning in (
+        "repeat", "whole-value casefold exact match", "not split or trimmed",
+        "no NFC/NFD equivalence", "combining marks", "existing word boundaries",
+        "--exclude=VALUE", "accepted does not mean matched",
+        "does not match word", "space-separated -word is a missing-value error",
+        "-5 is accepted", "ASCII", r"-(?:[0-9]+|[0-9]*\.[0-9]+)",
+        "integers or decimals only", "--e", "--ex", "unique prefixes",
+        "future options", "ambiguous", "prefer full --exclude",
+    ):
+        assert meaning in help_text
+    for token in ("--exclude=-word", "--exclude=VALUE", r"-(?:[0-9]+|[0-9]*\.[0-9]+)"):
+        assert token in section  # Not reconstructed by whitespace normalization.
+    import re
+    assert re.search(r"--\s+exclude|--exclude=\s+-word|--exclude=-\s+word", section) is None
+
+
+@pytest.mark.parametrize("mutation", ["runtime-exclusion", "global-negative", "help-hyphens"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_parser_mutations(tmp_path, mutation):
+    """An already-green legacy boundary must reject the tempting global fix."""
+    import xml.etree.ElementTree as ET
+
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    shutil.copy2(ROOT / "tests/test_cli.py", repo / "tests/test_cli.py")
+    path = repo / "wordfreq/__main__.py"
+    original = path.read_text(encoding="utf-8")
+    replacements = {
+        "runtime-exclusion": ('if pending and arg_string.startswith("-") and (',
+                              'if False and arg_string.startswith("-") and ('),
+        "global-negative": ('    parser.add_argument("filename")',
+                            '    parser._negative_number_matcher = re.compile(r"-(?:[0-9]+|[0-9]*\\.[0-9]+)\\Z")\n'
+                            '    parser.add_argument("filename")'),
+        "help-hyphens": ('break_on_hyphens=False', 'break_on_hyphens=True'),
+    }
+    old, new = replacements[mutation]
+    assert original.count(old) == 1
+    path.write_text(original.replace(old, new), encoding="utf-8")
+    report = tmp_path / "result.xml"
+    target = {"runtime-exclusion": "test_exclude_parser_tracer",
+              "global-negative": "test_exclude_legacy_parser_boundaries",
+              "help-hyphens": "test_exclude_help"}[mutation]
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q",
+               "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(report),
+               "tests/test_cli.py::" + target]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    fault = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    evidence = ET.parse(report).getroot()
+    assert fault.returncode == 1, fault.stdout + fault.stderr
+    assert evidence.findall(".//failure") and not evidence.findall(".//error"), fault.stdout
+    assert all("AssertionError" in (failure.text or "") for failure in evidence.findall(".//failure"))
+    shutil.copy2(report, tmp_path / "fault.xml")
+    (tmp_path / "fault.log").write_text(fault.stdout + fault.stderr, encoding="utf-8")
+    path.write_text(original, encoding="utf-8")
+    restored = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    (tmp_path / "restored.log").write_text(restored.stdout + restored.stderr, encoding="utf-8")
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert not ET.parse(report).getroot().findall(".//failure")
+
+
+@pytest.mark.parametrize("mutation", ["lower", "split", "mutate-counter", "after-top"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_mutations(tmp_path, mutation):
+    """Prove already-green boundaries detect isolated faults, then restored code."""
+    import xml.etree.ElementTree as ET
+
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    for name in ("test_exclusion.py", "test_cli.py"):
+        shutil.copy2(ROOT / "tests" / name, repo / "tests" / name)
+    replacements = {
+        "lower": ("tokenizer.py", "value.casefold() for value in values", "value.lower() for value in values"),
+        "split": ("tokenizer.py", "value.casefold() for value in values",
+                  "token.casefold() for value in values for token in value.split()"),
+        "mutate-counter": ("aggregator.py",
+                           "    return Counter({word: count for word, count in counts.items() if word not in excluded})",
+                           "    for word in excluded:\n        counts.pop(word, None)\n    return counts"),
+        "after-top": ("__main__.py", "remaining_counts = exclude_counts(counts, excluded)",
+                      "remaining_counts = exclude_counts(Counter(top_words(counts, args.top)), excluded)"),
+    }
+    filename, old, new = replacements[mutation]
+    path = repo / "wordfreq" / filename
+    original = path.read_text(encoding="utf-8")
+    assert original.count(old) == 1
+    faulty = original.replace(old, new)
+    if mutation == "after-top":
+        faulty = faulty.replace("import argparse\n", "import argparse\nfrom collections import Counter\n")
+    path.write_text(faulty, encoding="utf-8")
+    report = tmp_path / "mutation.xml"
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
+               "--basetemp=" + str(tmp_path / "nested-pytest"), "--junitxml=" + str(report), "-q",
+               "tests/test_exclusion.py::test_exclusion_core_boundaries",
+               "tests/test_cli.py::test_exclude_outputs", "tests/test_cli.py::test_exclude_tracer"]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    fault = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    evidence = ET.parse(report).getroot()
+    assert fault.returncode == 1, fault.stdout + fault.stderr
+    assert evidence.findall(".//failure"), fault.stdout
+    assert not evidence.findall(".//error"), fault.stdout
+    assert all("AssertionError" in (failure.text or "") or "assert " in (failure.text or "")
+               for failure in evidence.findall(".//failure"))
+    # Keep unmodified reports under the pytest scratch directory only.
+    shutil.copy2(report, tmp_path / "fault.xml")
+    path.write_text(original, encoding="utf-8")
+    restored = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert not ET.parse(report).getroot().findall(".//failure")
+
+
+@pytest.mark.parametrize("output_format,expected", [
     ("text", "2\ta\t66.67%\n1\tb\t33.33%\n"),
     ("json", '[{"word": "a", "count": 2, "percent": "66.67"}, {"word": "b", "count": 1, "percent": "33.33"}]\n'),
 ], ids=["text", "json"])
@@ -810,15 +1550,31 @@ class MinCountPipelineTests(unittest.TestCase):
         count_words, filter_min_count, top_words = cli.count_words, cli.filter_min_count, cli.top_words
         filter_by_length = getattr(cli, "filter_by_length", None)
         assert callable(filter_by_length), "length selection must be wired before top"
+        normalize_real, exclude_real = cli.normalize_exclusions, cli.exclude_counts
+
+        def normalize(raw):
+            calls.append("normalize")
+            self.assertEqual(raw, [])
+            values["excluded"] = normalize_real(raw)
+            return values["excluded"]
 
         def count(tokens):
             calls.append("count")
             values["counts"] = count_words(tokens)
             return values["counts"]
 
+        def exclude(counts, excluded):
+            calls.append("exclude")
+            self.assertIs(counts, values["counts"])
+            self.assertIs(excluded, values["excluded"])
+            values["remaining"] = exclude_real(counts, excluded)
+            self.assertIsNot(values["remaining"], counts)
+            self.assertEqual(values["remaining"], counts)
+            return values["remaining"]
+
         def select(counts, minimum):
             calls.append("filter")
-            self.assertIs(counts, values["counts"])
+            self.assertIs(counts, values["remaining"])
             self.assertEqual(minimum, 2)
             values["filtered"] = filter_min_count(counts, minimum)
             return values["filtered"]
@@ -834,7 +1590,7 @@ class MinCountPipelineTests(unittest.TestCase):
 
         def top(counts, limit):
             calls.append("top")
-            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "length", "top"])
             self.assertIs(counts, values["length_filtered"])
             self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
             self.assertEqual(limit, 1)
@@ -845,13 +1601,15 @@ class MinCountPipelineTests(unittest.TestCase):
             path.write_text("Apple apple APPLE banana banana cherry", encoding="utf-8")
             stdout, stderr = StringIO(), StringIO()
             with patch.object(cli, "count_words", side_effect=count), \
+                 patch.object(cli, "normalize_exclusions", side_effect=normalize), \
+                 patch.object(cli, "exclude_counts", side_effect=exclude), \
                  patch.object(cli, "filter_min_count", side_effect=select), \
                  patch.object(cli, "filter_by_length", side_effect=select_length), \
                  patch.object(cli, "top_words", side_effect=top), \
                  redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
                 cli.main([str(path), "--min-count", "2", "--top", "1"])
             self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
-            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "length", "top"])
             self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
             self.assertIsNot(values["counts"], values["filtered"])
 
@@ -1334,6 +2092,7 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
 
     calls, values = [], {}
     count_real, total_real = cli.count_words, cli.total_words
+    normalize_real, exclude_real = cli.normalize_exclusions, cli.exclude_counts
     min_count_real, length_real, top_real = cli.filter_min_count, cli.filter_by_length, cli.top_words
     formatter_name = "format_json" if output_format == "json" else "format_text"
     formatter_real = getattr(cli, formatter_name)
@@ -1341,23 +2100,40 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
     by_count = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2})
     by_length = Counter({"zebra": 3, "beta": 2})
 
+    def normalize(raw):
+        calls.append("normalize")
+        assert raw == []
+        values["excluded"] = normalize_real(raw)
+        assert values["excluded"] == frozenset()
+        return values["excluded"]
+
     def count(tokens):
         calls.append("count")
         values["full"] = count_real(tokens)
         assert values["full"] == full
         return values["full"]
 
+    def exclude(counts, excluded):
+        calls.append("exclude")
+        assert counts is values["full"] and counts == full
+        assert excluded is values["excluded"]
+        values["remaining"] = exclude_real(counts, excluded)
+        assert type(values["remaining"]) is Counter
+        assert values["remaining"] is not counts and values["remaining"] == full
+        assert counts == full
+        return values["remaining"]
+
     def total(counts):
         calls.append("total")
-        assert calls == ["count", "total"]
-        assert counts is values["full"] and counts == full
+        assert calls == ["normalize", "count", "exclude", "total"]
+        assert counts is values["remaining"] and counts == full
         result = total_real(counts)
         assert result == 12
         return result
 
     def select_count(counts, minimum):
         calls.append("min-count")
-        assert counts is values["full"] and minimum == 2
+        assert counts is values["remaining"] and minimum == 2
         values["by-count"] = min_count_real(counts, minimum)
         assert type(values["by-count"]) is Counter
         assert values["by-count"] is not counts and values["by-count"] == by_count
@@ -1375,7 +2151,7 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
 
     def top(counts, limit):
         calls.append("top")
-        assert calls == ["count", "total", "min-count", "min-length", "top"]
+        assert calls == ["normalize", "count", "exclude", "total", "min-count", "min-length", "top"]
         assert counts is values["by-length"] and limit == 2
         values["top"] = top_real(counts, limit)
         assert values["top"] == [("zebra", 3), ("beta", 2)]
@@ -1394,7 +2170,8 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
         assert pairs is values["display"] and total_count == 12
         return formatter_real(pairs, total_count=total_count)
 
-    for name, function in (("count_words", count), ("total_words", total),
+    for name, function in (("normalize_exclusions", normalize), ("exclude_counts", exclude),
+                           ("count_words", count), ("total_words", total),
                            ("filter_min_count", select_count), ("filter_by_length", select_length),
                            ("top_words", top), (formatter_name, formatter)):
         monkeypatch.setattr(cli, name, function)
@@ -1408,7 +2185,7 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
     assert type(exited.value.code) is int
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, True, [("beta", 2, "16.67"), ("zebra", 3, "25.00")])
-    assert calls == ["count", "total", "min-count", "min-length", "top", "sort", "formatter"]
+    assert calls == ["normalize", "count", "exclude", "total", "min-count", "min-length", "top", "sort", "formatter"]
     assert values["full"] == full and values["by-count"] == by_count and values["by-length"] == by_length
     assert values["top"] == [("zebra", 3), ("beta", 2)]
 

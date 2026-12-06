@@ -8,6 +8,11 @@ def count_words(tokens: Iterable[str]) -> Counter[str]:
     return Counter(tokens)
 
 
+def exclude_counts(counts: Counter[str], excluded: frozenset[str]) -> Counter[str]:
+    """Copy nonexcluded normalized keys and their counts without mutation."""
+    return Counter({word: count for word, count in counts.items() if word not in excluded})
+
+
 def total_words(counts: Counter[str]) -> int:
     """Return the full count sum without modifying counts."""
     return sum(counts.values())

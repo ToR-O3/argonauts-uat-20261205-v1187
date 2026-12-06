@@ -1,15 +1,15 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 06
+current_phase: 07
 status: completed
-stopped_at: Phase 06 complete — all phases complete
-last_updated: "2026-12-06T14:42:33.774Z"
-state_head: 5a3a8592e2df42047f920d823b721e119313e647
+stopped_at: Phase 07 complete — all phases complete
+last_updated: "2026-12-06T18:48:04.478Z"
+state_head: dd23c1062f66f1bf7dd2d6237cc8ada83e12d4a1
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 8
-  completed_plans: 8
+  total_phases: 5
+  completed_phases: 5
+  total_plans: 11
+  completed_plans: 11
   percent: 100
 ---
 
@@ -21,7 +21,7 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 06
+Phase: 07
 Plan: Not started
 Status: All phases complete
 
@@ -38,15 +38,24 @@ Progress: [██████████] 100%
 | Phase 02 P01 | 11min 43s | 3 tasks | 2 files |
 | Phase 04 P02 | 7min 42s | 2 tasks | 2 files |
 | Phase 04 P01 | 10min 5s | 2 tasks | 4 files |
+| Phase 07 P01 | 9min 4s | 2 tasks | 5 files |
+| Phase 07 P02 | 11min 33s | 2 tasks | 2 files |
+| Phase 07 P03 | 13min 30s | 2 tasks | 1 files |
 
 ## Session
 
-**Last session:** 2026-12-06T14:35:53.458Z
-**Stopped at:** Phase 06 complete — all phases complete
-**Resume file:** .planning/phases/06-r-4cbf5335-wordfreq-min-length-n-n-n-1/06-UAT.md
+**Last session:** 2026-12-06T17:33:05.680Z
+**Stopped at:** Phase 07 complete — all phases complete
+**Resume file:** .planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-UAT.md
 
 ### Blockers
 
 - 以前の06-01-01権限制限はI1回答で仕様訂正タスクを明示skipして解消。承認済みOpenSpecは無変更、差は06-01-SUMMARYに記録。
 - Phase06は実装3/3、技術truth15/15、自動全suite1551 passed / 10 subtests。独立verifierはhuman_needed。06-UAT.mdの3項目はpendingであり、人の受入・利用者成果・2 prohibitionsの判断は未実施。Argonautsのマージ時案内へ引継ぎ、このパートは停止。
 - SECURITYはblocking OPEN0、non-blocking low OPEN2（T-06-04/07）。独断の受容は行っていない。
+
+## Decisions
+
+- [Phase 07]: 07-01はD-17〜19に従い除外後Counterを既存総数・両下限前へ接続。REQ-14/16は部分coverageでPending維持、既存本体・承認文書・人判断は変更なし。
+- [Phase 07]: 07-02はA1の除外action限定分類hookと幅20/40/80の非分割helpを実装。REQ-14/15の共有残作業・人の明瞭性判断は未完了のまま保持。
+- [Phase 07]: 07-03は既実現の接合を固定oracle・全互換直積1296件・隔離5故障で検証。製品と承認文書無変更、requirements完了・人の受入・prohibitions解除は行わない。

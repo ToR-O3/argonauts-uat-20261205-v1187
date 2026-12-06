@@ -14,6 +14,7 @@
 | 2. r-eb5d076e wordfreq に --sort の選択肢を足す。値は count（既定。今と同じ並び）と word（単語の辞書順）の2つ。--top と一緒に指定された時は、先に今と同じ方法で上位を選んでから、その中を並べ替える。それ以外の値は arg | 1/1 | Complete    | 2026-12-05 |
 | 4. r-27ff147e wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく | 2/2 | Complete    | 2026-12-06 |
 | 6. r-4cbf5335 wordfreq に --min-length N の選択肢を足す。文字数が N より少ない単語を結果から外す（ちょうど N 文字の単語は残す）。文字数は、今の数え方で大文字小文字をそろえた後の単語の文字数で数える。既定は 1 で、指定しな | 3/3 | Complete    | 2026-12-06 |
+| 7. r-b97b2e06 wordfreq に --exclude WORD の選択肢を足す。何回でも指定でき、指定した単語を結果から外す。大文字小文字は区別しない（今の数え方と同じく、そろえてから比べる）。指定しない時の結果は今と同じ。--top と一緒に指定され | 3/3 | Complete    | 2026-12-07 |
 
 ### Phase 1: r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち
 
@@ -69,3 +70,22 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 06-03-PLAN.md — 併用tracer・全互換直積→空・失敗・既定10・全計数経路（2 tasks、wave 3、depends_on 06-02、REQ-12/REQ-13）
+
+### Phase 7: r-b97b2e06 wordfreq に --exclude WORD の選択肢を足す。何回でも指定でき、指定した単語を結果から外す。大文字小文字は区別しない（今の数え方と同じく、そろえてから比べる）。指定しない時の結果は今と同じ。--top と一緒に指定され
+
+**Goal:** wordfreq に --exclude WORD の選択肢を足す。何回でも指定でき、指定した単語を結果から外す。大文字小文字は区別しない（今の数え方と同じく、そろえてから比べる）。指定しない時の結果は今と同じ。--top と一緒に指定され
+**Requirements**: REQ-14, REQ-15, REQ-16
+**Depends on:** Phase 6
+**Plans:** 3/3 plans complete
+
+Plans:
+**Wave 1**
+- [x] 07-01-PLAN.md — 除外の両形式tracer→Unicode・非分割・非破壊・top補充（2 tasks、REQ-14/16）
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 07-02-PLAN.md — 除外限定ASCII負数文法tracer→既存parser境界・幅別help（2 tasks、depends_on 07-01、REQ-14/15）
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 07-03-PLAN.md — D-17/18承認済みsort/percent併用tracer→分母0・無除外互換・入力不変（2 tasks、depends_on 07-02、REQ-14/16）
+
+Planning audit: `.planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-SOURCE-AUDIT.md`。D-17〜19を旧条件付き記述より優先し、承認済み製品文書・既存両下限/sort/percent本体は無変更。実装・受入は未実施。
