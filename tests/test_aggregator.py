@@ -2,6 +2,21 @@
 from collections import Counter
 import importlib
 import importlib.util
+import unittest
+
+
+class MinCountContractTests(unittest.TestCase):
+    def test_filter_min_count_contract(self):
+        aggregator = importlib.import_module("wordfreq.aggregator")
+        function = getattr(aggregator, "filter_min_count", None)
+        self.assertTrue(callable(function), "filter_min_count must provide nonmutating selection")
+        counts = Counter({"apple": 3, "banana": 2, "cherry": 1})
+        original = counts.copy()
+        result = function(counts, 2)
+        self.assertIsInstance(result, Counter)
+        self.assertIsNot(result, counts)
+        self.assertEqual(result, Counter({"apple": 3, "banana": 2}))
+        self.assertEqual(counts, original)
 
 
 def test_total_words_nonmutating_full_count():

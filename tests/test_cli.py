@@ -6,6 +6,21 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import tempfile
+import unittest
+
+
+class MinCountTracerTests(unittest.TestCase):
+    def test_min_count_tracer(self):
+        with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as directory:
+            path = Path(directory) / "input.txt"
+            path.write_text("apple apple apple banana banana cherry", encoding="utf-8")
+            for output_format, expected in (
+                ("text", "3\tapple\n2\tbanana\n"),
+                ("json", '[{"word": "apple", "count": 3}, {"word": "banana", "count": 2}]\n'),
+            ):
+                result = run_cli(path, "--min-count", "2", "--format", output_format)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, expected, ""))
 
 import pytest
 
