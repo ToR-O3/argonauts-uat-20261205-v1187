@@ -1,7 +1,7 @@
 ---
 phase: 07-r-b97b2e06-wordfreq-exclude-word-top
 verified: 2026-12-06T18:15:57Z
-status: human_needed
+status: passed
 score: 12/12 must-haves verified
 covered_files:
   - .planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-01-PLAN.md
