@@ -1,11 +1,11 @@
 ---
 gsd_state_version: "1.0"
 current_phase: 04
-current_phase_name: 最小出現回数 --min-count
+current_phase_name: 最小出現回数
 status: ready_to_execute
 stopped_at: Phase 04 planned — implementation not started
-last_updated: "2026-12-06T10:05:30.926Z"
-state_head: 8b7eadb95e0d243f1a38acf6eaf7dc3ce1ead043
+last_updated: "2026-12-06T10:50:18.876Z"
+state_head: c65c87dce7ace67345f7dba7c29bd89431e448fe
 progress:
   total_phases: 3
   completed_phases: 2
@@ -22,7 +22,7 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 04 (最小出現回数 --min-count) — READY TO EXECUTE
+Phase: 04 (最小出現回数) — READY TO EXECUTE
 Plan: Not started
 Status: Ready to execute — planning complete; implementation not started
 
