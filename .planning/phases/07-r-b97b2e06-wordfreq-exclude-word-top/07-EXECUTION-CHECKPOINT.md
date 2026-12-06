@@ -1,5 +1,7 @@
 # Phase07 実行停止点 — Nyquist対応の人選択待ち
 
+> 更新：この停止点はI1の「Fix all gaps」回答で解消済み。直接CLI試験はce0c822、VALIDATIONは164e037へ記録。独立最終検証は技術truth12/12、full3437 passed/10 subtestsでhuman_needed。現在の停止点は07-VERIFICATION.mdと07-UAT.md（7項目pending）。以下は前回停止時の履歴であり、現在の未完了工程一覧ではない。人の確認はArgonautsマージ工程へ引き継ぎ、本パートでphase.completeや次工程へ進まない。
+
 ## 実行結果と未完了工程
 
 - 実装3/3 PLAN・6/6 tasks、作業枝 `argonauts/line/r-b97b2e06` にコミット済み。製品変更3ファイル、試験変更2ファイル。承認済みPRD/spec/design、既存formatters/sources/pyprojectは無変更。
