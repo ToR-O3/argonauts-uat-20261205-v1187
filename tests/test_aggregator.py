@@ -3,6 +3,8 @@ from collections import Counter
 import importlib
 import importlib.util
 import unittest
+from collections.abc import Callable
+from typing import cast
 
 
 class MinCountContractTests(unittest.TestCase):
@@ -10,6 +12,7 @@ class MinCountContractTests(unittest.TestCase):
         aggregator = importlib.import_module("wordfreq.aggregator")
         function = getattr(aggregator, "filter_min_count", None)
         self.assertTrue(callable(function), "filter_min_count must provide nonmutating selection")
+        function = cast(Callable[[Counter[str], int], Counter[str]], function)
         counts = Counter({"apple": 3, "banana": 2, "cherry": 1})
         original = counts.copy()
         result = function(counts, 2)
@@ -17,6 +20,23 @@ class MinCountContractTests(unittest.TestCase):
         self.assertIsNot(result, counts)
         self.assertEqual(result, Counter({"apple": 3, "banana": 2}))
         self.assertEqual(counts, original)
+        huge = 10**100
+        for values, minimum, expected in (
+            ({}, 1, {}),
+            ({"a": 1, "b": 2}, 1, {"a": 1, "b": 2}),
+            ({"a": 1, "b": 2}, 3, {}),
+            ({"below": huge - 1, "equal": huge, "above": huge + 1}, huge,
+             {"equal": huge, "above": huge + 1}),
+        ):
+            with self.subTest(values=values, minimum=minimum):
+                counts = Counter(values)
+                original = counts.copy()
+                result = function(counts, minimum)
+                self.assertIsInstance(result, Counter)
+                self.assertIsNot(result, counts)
+                self.assertEqual(dict(result), expected)
+                self.assertTrue(all(type(count) is int for count in result.values()))
+                self.assertEqual(dict(counts), dict(original))
 
 
 def test_total_words_nonmutating_full_count():

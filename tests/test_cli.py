@@ -698,3 +698,112 @@ def test_readme_runs_as_json_from_repository_without_installation():
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""
     assert isinstance(json.loads(result.stdout), list)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,minimum,options,rows", [
+    ("Apple apple BANANA", 2, (), [("apple", 2)]),
+    ("apple apple apple banana banana cherry", 2, ("--top", "1"), [("apple", 3)]),
+    ("banana banana apple apple cherry", 2, ("--top", "10"), [("apple", 2), ("banana", 2)]),
+    ("apple apple banana", 2, (), [("apple", 2)]),
+    ("apple banana", 2, (), []),
+    ("", 1, (), []),
+    ("zoo zoo 日本語 日本語 éclair éclair Alpha ALPHA rare", 2, (),
+     [("alpha", 2), ("zoo", 2), ("éclair", 2), ("日本語", 2)]),
+    ("rare " + " ".join(word for word in "lkjihgfedcba" for _ in range(2)), 2, (),
+     [(word, 2) for word in "abcdefghij"]),
+], ids=["casefold", "top1", "ties-no-refill", "normal", "all-excluded", "empty", "unicode", "default-ten"])
+def test_min_count_outputs(tmp_path, output_format, content, minimum, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows], ensure_ascii=True) + "\n")
+    result = run_cli(path, "--min-count", minimum, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        assert all(type(item["count"]) is int and list(item) == ["word", "count"]
+                   for item in json.loads(result.stdout))
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,text_expected,json_expected", [
+    ("apple apple banana", (), "2\tapple\n1\tbanana\n",
+     '[{"word": "apple", "count": 2}, {"word": "banana", "count": 1}]\n'),
+    ("", (), "", "[]\n"),
+    ("Straße STRASSE 日本語", (), "2\tstrasse\n1\t日本語\n",
+     r'[{"word": "strasse", "count": 2}, {"word": "\u65e5\u672c\u8a9e", "count": 1}]' + "\n"),
+    ("Banana APPLE apple banana cherry", ("--top", "2"), "2\tapple\n2\tbanana\n",
+     '[{"word": "apple", "count": 2}, {"word": "banana", "count": 2}]\n'),
+    ("zebra zebra zebra beta beta alpha", ("--top", "2", "--sort", "word", "--percent"),
+     "2\tbeta\t33.33%\n3\tzebra\t50.00%\n",
+     '[{"word": "beta", "count": 2, "percent": "33.33"}, {"word": "zebra", "count": 3, "percent": "50.00"}]\n'),
+], ids=["normal", "empty", "unicode", "ties-top", "sort-percent"])
+def test_min_count_compatibility(tmp_path, output_format, content, options, text_expected, json_expected):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = text_expected if output_format == "text" else json_expected
+    for flag in ((), ("--min-count", "1")):
+        result = run_cli(path, "--format", output_format, *options, *flag)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def test_min_count_percent_denominator(tmp_path):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a b b c", encoding="utf-8")
+    result = run_cli(path, "--min-count", "2", "--percent")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "3\ta\t50.00%\n2\tb\t33.33%\n", "")
+
+
+def test_min_count_sort_word(tmp_path):
+    path = tmp_path / "input.txt"
+    path.write_text("b b b a a c", encoding="utf-8")
+    result = run_cli(path, "--min-count", "2", "--sort", "word")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "2\ta\n3\tb\n", "")
+
+
+class MinCountPipelineTests(unittest.TestCase):
+    def test_min_count_pipeline(self):
+        from collections import Counter
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        import wordfreq.__main__ as cli
+
+        calls = []
+        values = {}
+        count_words, filter_min_count, top_words = cli.count_words, cli.filter_min_count, cli.top_words
+
+        def count(tokens):
+            calls.append("count")
+            values["counts"] = count_words(tokens)
+            return values["counts"]
+
+        def select(counts, minimum):
+            calls.append("filter")
+            self.assertIs(counts, values["counts"])
+            self.assertEqual(minimum, 2)
+            values["filtered"] = filter_min_count(counts, minimum)
+            return values["filtered"]
+
+        def top(counts, limit):
+            calls.append("top")
+            self.assertEqual(calls, ["count", "filter", "top"])
+            self.assertIs(counts, values["filtered"])
+            self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
+            self.assertEqual(limit, 1)
+            return top_words(counts, limit)
+
+        with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as directory:
+            path = Path(directory) / "input.txt"
+            path.write_text("Apple apple APPLE banana banana cherry", encoding="utf-8")
+            stdout, stderr = StringIO(), StringIO()
+            with patch.object(cli, "count_words", side_effect=count), \
+                 patch.object(cli, "filter_min_count", side_effect=select), \
+                 patch.object(cli, "top_words", side_effect=top), \
+                 redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+                cli.main([str(path), "--min-count", "2", "--top", "1"])
+            self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
+            self.assertEqual(calls, ["count", "filter", "top"])
+            self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
+            self.assertIsNot(values["counts"], values["filtered"])
