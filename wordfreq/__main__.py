@@ -1,18 +1,35 @@
 """Command-line argument parsing and component composition."""
 import argparse
+import re
 import sys
 
-from .aggregator import count_words, top_words, total_words
+from .aggregator import count_words, filter_min_count, top_words, total_words
 from .formatters import format_json, format_text
 from .sources import FileSource, InputError
 from .tokenizer import iter_tokens
 
 
+def ascii_integer(value: str) -> int:
+    """Parse an ASCII integer spelling without imposing a lower bound."""
+    if re.fullmatch(r"[0-9]+|-[0-9]+", value) is None:
+        raise argparse.ArgumentTypeError("expected an ASCII integer")
+    return int(value)
+
+
+class WordfreqParser(argparse.ArgumentParser):
+    """Keep existing abbreviations, but require the full new option name."""
+
+    def _get_option_tuples(self, option_string):
+        candidates = super()._get_option_tuples(option_string)
+        return [item for item in candidates if item[1] != "--min-count"]
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="wordfreq")
+    parser = WordfreqParser(prog="wordfreq")
     parser.add_argument("filename")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--format", choices=["text", "json"], default="text")
+    parser.add_argument("--min-count", type=ascii_integer, default=1, metavar="N")
     parser.add_argument(
         "--sort", choices=["count", "word"], default="count",
         help=("display order (default: count); count: descending frequency, "
@@ -34,6 +51,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.top < 1:
         parser.error("--top must be >= 1")
+    if args.min_count < 1:
+        parser.error("--min-count must be >= 1")
     try:
         text = FileSource(args.filename).read_text()
     except InputError as error:
@@ -41,7 +60,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
     counts = count_words(iter_tokens(text))
     total_count = total_words(counts) if args.percent else None
-    pairs = top_words(counts, args.top)
+    filtered_counts = filter_min_count(counts, args.min_count)
+    pairs = top_words(filtered_counts, args.top)
     if args.sort == "word":
         pairs = sorted(pairs, key=lambda wc: wc[0])
     formatter = format_json if args.format == "json" else format_text
