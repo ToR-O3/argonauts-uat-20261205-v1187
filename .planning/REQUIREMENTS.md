@@ -16,6 +16,9 @@
 - [x] **REQ-10**: r-27ff147e/FR-101（_bmad-output/initiative-r-27ff147e/prd/prd-r-27ff147e.md）
 - [x] **REQ-11**: r-27ff147e/FR-102（_bmad-output/initiative-r-27ff147e/prd/prd-r-27ff147e.md）
 
+- [x] **REQ-12**: r-4cbf5335/FR-101（_bmad-output/initiative-r-4cbf5335/prd/prd-r-4cbf5335.md）
+- [x] **REQ-13**: r-4cbf5335/FR-102（_bmad-output/initiative-r-4cbf5335/prd/prd-r-4cbf5335.md）
+
 ## Traceability
 
 | Requirement | Phase | Status |
@@ -31,3 +34,5 @@
 | REQ-09 | Phase 02 | Complete |
 | REQ-10 | Phase 04 | Complete |
 | REQ-11 | Phase 04 | Complete |
+| REQ-12 | Phase 06 | Complete |
+| REQ-13 | Phase 06 | Complete |

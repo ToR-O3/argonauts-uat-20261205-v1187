@@ -17,6 +17,11 @@
       "number": "4",
       "name": "r-27ff147e wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく",
       "status": "complete"
+    },
+    {
+      "number": "6",
+      "name": "r-4cbf5335 wordfreq に --min-length N の選択肢を足す。文字数が N より少ない単語を結果から外す（ちょうど N 文字の単語は残す）。文字数は、今の数え方で大文字小文字をそろえた後の単語の文字数で数える。既定は 1 で、指定しな",
+      "status": "complete"
     }
   ],
   "next": {
@@ -24,5 +29,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-06T11:47:57.422Z"
+  "updated_at": "2026-12-06T14:42:33.786Z"
 }
