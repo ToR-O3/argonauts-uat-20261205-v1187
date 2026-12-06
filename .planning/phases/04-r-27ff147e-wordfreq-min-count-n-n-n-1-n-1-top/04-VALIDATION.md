@@ -9,7 +9,7 @@ created: "2026-12-06"
 
 # Phase 04 — Validation Strategy
 
-本書は実装時の検証契約であり、新機能の試験成功を表すものではない。RESEARCH.md の Validation Architecture と確定PLAN2本・4tasksを対応付ける。statusはdraft、全taskはpending/unexecuted、nyquist_compliantとwave_0_completeはfalseを維持する。計画時の既存基線はCLI311 passed / Full357 passedであり、新機能の検証結果ではない。
+本書は最新CONTEXT D-14/D-15とPRD末尾から最初から作り直したPLAN2本・4tasksの検証契約。既存RESEARCHは再利用するが古い計画再利用・組合せ試験追加禁止・旧probe分類は採用しない。新機能の試験成功を表すものではない。statusはdraft、全taskはpending/unexecuted、nyquist_compliantとwave_0_completeはfalse。今回のexact command実基線はCLI311 passed in 21.75s / Full357 passed in 22.51sであり、新機能検証結果ではない。
 
 ## Test Infrastructure
 
@@ -19,7 +19,7 @@ created: "2026-12-06"
 | Config file | pyproject.toml の既存dev宣言。新基盤なし |
 | Quick run command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` |
 | Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q .` |
-| Estimated runtime | 更新RESEARCHはCLI 37.08s / Full 27.29s。今回上記exact commandを再実行: CLI 311 passed in 20.29s / Full 357 passed in 14.27s（いずれもexit0）。既存基線のみ、新機能成功・性能保証ではない |
+| Estimated runtime | 今回exact commandを再実行: CLI 311 passed in 21.75s / Full 357 passed in 22.51s（いずれもexit0）。既存基線のみ、新機能成功・性能保証ではない |
 
 ## Sampling Rate
 
@@ -33,10 +33,10 @@ created: "2026-12-06"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 04-01-01 | 04-01 | 1 | REQ-10 | T-04-01, T-04-02, T-04-SC | 正常経路・元Counter不変・境界一致 | unit/実subprocess E2E | Quick + Full（下記verifyペア） | tests/test_cli.py, tests/test_aggregator.pyは既存、新試験未作成 | pending / unexecuted |
-| 04-01-02 | 04-01 | 1 | REQ-10 | T-04-01, T-04-SC | top前の選別・非破壊・空・固定互換 | unit/E2E/composition spy | Quick + Full（下記verifyペア） | 既存ファイルあり、新試験未作成 | pending / unexecuted |
-| 04-02-01 | 04-02 | 2 | REQ-10 | T-04-03, T-04-05, T-04-SC | exact-only・ASCII全出現解析・最後値・読取なし | parser/実subprocess E2E/mock | Quick + Full（下記verifyペア） | tests/test_cli.pyは既存、新試験未作成 | pending / unexecuted |
-| 04-02-02 | 04-02 | 2 | REQ-10, REQ-11 | T-04-04, T-04-05, T-04-SC | エラー優先順・InputError・入力なしhelp | E2E/mock | Quick + Full（下記verifyペア） | 既存ファイルあり、新試験未作成 | pending / unexecuted |
+| 04-01-01 | 04-01 | 1 | REQ-10 | T-04-06, T-04-SC | 実選別tracer・非破壊Counter・厳密parser | unit/実subprocess E2E | Quick + Full（下記verifyペア） | tests/test_cli.py, tests/test_aggregator.pyは既存、新試験未作成 | pending / unexecuted |
+| 04-01-02 | 04-01 | 1 | REQ-10 | T-04-06, T-04-07, T-04-SC | 選別前の全件分母・既存word順・互換・順序 | unit/E2E/composition spy | Quick + Full（下記verifyペア） | 既存ファイルあり、新試験未作成 | pending / unexecuted |
+| 04-02-01 | 04-02 | 2 | REQ-11 | T-04-09, T-04-SC | 入力なしhelp tracer・包含整数下限説明 | 実subprocess E2E/read禁止Mock | Quick + Full（下記verifyペア） | tests/test_cli.pyは既存、新試験未作成 | pending / unexecuted |
+| 04-02-02 | 04-02 | 2 | REQ-10, REQ-11 | T-04-08, T-04-09, T-04-10, T-04-SC | exact-only/全値解析・検査優先順・InputError | parser/E2E/read禁止Mock | Quick + Full（下記verifyペア） | 既存ファイルあり、新試験未作成 | pending / unexecuted |
 
 全taskのコマンド契約（checkout root、各automated直後のfails_whenが拘束）:
 <verify>
@@ -46,15 +46,17 @@ created: "2026-12-06"
 <fails_when>非0終了、収集0件、FAILED/ERROR、新機能または既存回帰の失敗、mutation復元後も残るassertion不一致。</fails_when>
 </verify>
 
-全23シナリオの原文見出しと具体的期待値は04-01-PLAN.mdの全シナリオ表で一元管理する。task mapは次のとおり（この番号は表の順であり新しい仕様IDではない）:
+全23シナリオと最新PRD指定の追加2件は04-01-PLAN.mdの表で一元管理する。番号は表の順であり新しい仕様IDではない:
 | Task ID | Spec scenarios | 主な追加試験symbol |
 |---|---|---|
-| 04-01-01 | 1 | test_min_count_threshold_e2e / test_filter_min_count_threshold_nonmutating |
-| 04-01-02 | 2〜9 | test_min_count_output_boundaries / test_min_count_default_compatibility / test_min_count_composition_order / test_filter_min_count_empty_and_large |
-| 04-02-01 | 10〜15 | test_min_count_exact_option_e2e / test_min_count_valid_syntax / test_min_count_invalid_syntax_before_read |
-| 04-02-02 | 16〜23 | test_min_count_error_precedence / test_min_count_input_errors / test_min_count_help_contract |
+| 04-01-01 | 1 | test_min_count_tracer / test_filter_min_count_contract |
+| 04-01-02 | 2〜9、指定追加2件 | test_min_count_outputs / test_min_count_compatibility / test_min_count_pipeline / test_min_count_percent_denominator / test_min_count_sort_word |
+| 04-02-01 | 23 | test_min_count_help_tracer |
+| 04-02-02 | 10〜22 | test_min_count_syntax / test_min_count_usage_errors / test_min_count_input_errors |
 
-REQ-10は1〜22、REQ-11は23。D-01〜D-14とRULE-101〜105の四源監査は04-01-PLAN.md、fallbackと仮定は04-02-PLAN.mdを参照。shared CLI/test_cliのため04-02 depends_on:[04-01]、waveは1→2で同wave並行競合なし。T-04-SCは各plan予約の共通ID、通常threatは01〜05で重複なし。
+REQ-10は1〜22と追加2件、REQ-11は23と説明/実境界の照合。D-01〜D-15とRULE-101〜105の四源監査は04-01-PLAN.md、fallbackは04-02-PLAN.md。shared CLI/test_cliのため04-02 depends_on:[04-01]、wave1→2。旧最大T-04-05の後を使い通常threat06〜10に重複なし、T-04-SCは予約共通ID。ASVS1/high blocking。
+
+追加2件の必須実出力: a a a b b c / --min-count 2 --percentはa50.00/b33.33/cなし。b b b a a c / --min-count 2 --sort wordはa,b順。既存sort/percentは現checkoutのコードと実subprocessで終了0を確認済み。新min-countは終了2/unrecognized arguments。機能消失時にskip/xfail/mock/延期で隠さず依存衝突として停止する。既存sort/percent実装は変更しない。
 
 ## Wave 0 Requirements
 
@@ -62,7 +64,7 @@ REQ-10は1〜22、REQ-11は23。D-01〜D-14とRULE-101〜105の四源監査は04
 
 ## Manual-Only Verifications
 
-通常の契約はすべて自動試験可能。旧A1はD-13/G2回答で解消済み。ASCII fullmatch後は既定intを使い変換不能は引数エラー・終了2可、新桁数仕様・無制限保証・独自巨大整数parser・guard解除・この点の追加試験はなし。precisionは04-02のexplicit string truthへ更新し、通常の整数精度・同数順の既存予定検証は維持する。旧A1の再質問・human_needed gateはない。公式REQ-11 unclassified edge（U1）はunresolved/flaggedのまま期末verification checkpointへ渡す。証拠/回答なしならhuman_needed(reason=insufficient_spec)を残す。P1の透明性prohibitionは公式projectProhibitionsのdescriptor-less射影でありunverified/flagged:true、人の受入や利用者成果と自動試験成功を同一視しない。計画担当は人の回答・公式選択肢を創作していない。
+通常契約はすべて自動試験可能。D-13は回答済み: ASCII fullmatch後は既定int、変換不能は引数2可。新桁数仕様/無制限保証/独自巨大整数parser/guard解除/その追加試験はなし。今回の提供edge reportはapplicable4/resolved0/unresolved4/unclassified0で、REQ-10/11各boundary/precisionをlocked決定からexplicit truths4へ解決した。旧reportのunclassifiedや旧A1を混入・再質問しない。REQ-11も包含整数下限・既定1・02→2の実境界とhelpを照合する。4=authored4、棄却/未分類0。透明性prohibition1件はrecall→precision→canon referral後に公式projectProhibitionsでdescriptorなし射影し、dispositionはunverified/flagged:true。期末へ可視化し、人の受入/成果実証と自動試験を混同しない。新しい人の回答が公式gateで必要になればyoloでも停止し問い/選択肢原文を返す。
 
 ## Validation Sign-Off
 
