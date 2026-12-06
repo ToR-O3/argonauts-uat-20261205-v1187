@@ -22,7 +22,7 @@ REQ-12（FR-101）と REQ-13（FR-102）として `--min-length N` とヘルプ�
 ### 引数とヘルプ
 - D-05: 既存 argparse に `--min-length`, `type=int`, `default=1`, `metavar="N"` の store 引数を追加。最後の有効値が1未満ならファイル取得前に `parser.error("--min-length must be >= 1")`。非整数 abc/2.5/2e0/0x2・欠落は引数エラー、stdout 空、stderr 通知、終了2。既存引数との複合エラー優先順は規定しない。
 - D-06: Python 十進 int の規則で全角２、単一引数の空白付き ' 2'、+2、0_2 を受理する。重複時は各値を変換し、最後の値だけ下限検査。0→3 は3、3→0 は終了2、abc→3 は救済しない。途中欠落も救済しない。
-- D-07: 差分仕様は一意な長い引数前方一致を受理し、本件のみなら `--min` と `--min-l` は `--min-length` 相当、別途 `--min-count` 導入済みなら `--min` は曖昧で終了2と規定している。完全名だけ永続互換を保証。現行 WordfreqParser が min-count の前方一致候補を除外する事実との整合は研究で確認する。仕様の上書きや既存機能の破壊を独断で決めない。
+- D-07: 方針E（`.argonauts-line/framework-answers.json` の G2 回答・notes）を最優先する。マージ済み `--min-count`（PR #3、main a7cea12）の契約とコードを変更しない。`--min-length` も完全名だけを受理し、`--min 2`・`--min-c 2`・`--min-l 2` は stdout 空、stderr に `unrecognized arguments`、終了2とする。既存のその他のオプションの省略受理は維持する。前回の一意前方一致・曖昧エラーという差分仕様の記述はこの回答で置換された。正本変更の許可は `openspec/changes/r-4cbf5335` の該当場面だけで、マージ済み `openspec/specs`、機能骨格、親文書を変更しない。今の計画工程は `.planning` だけを変更し、正本の最小訂正は実装計画の最初に明記して後続工程へ渡す。AD-101 の前方一致記述もこの回答に反する部分のみ適用しない。
 - D-08: ファイル名なし `--help` は用途・`--min-length N`・1以上の整数・既定1・casefold後の Unicode 符号位置数を stdout に説明し、stderr 空、終了0。
 
 ### 所有責務・既存機能
