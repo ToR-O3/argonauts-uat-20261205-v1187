@@ -1,15 +1,15 @@
 ---
 phase: "07"
 slug: "r-b97b2e06-wordfreq-exclude-word-top"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-07"
 ---
 
 # Phase 07 — Validation Strategy
 
-> 実行時の検証契約。計画時baselineは除外実装の合格を意味しない。前回接合checkpointはG2回答で解決済み（CONTEXT D-17〜19）。既存sort/percentとの併用を今回検証し、承認済み仕様は編集しない。新たな未決があれば人のcheckpointで停止する。
+> validate-phase Step5–6による自動coverage監査。I1の人回答「Fix all gaps」を適用し、REQ-14 / 07-02-01の直接CLI oracle不足2件を解消した。`validated` / `nyquist_compliant` は自動検証の充足を表す。人のhelp明瞭性・受入・利用者成果、未確認assumption/prohibition、phase完了の宣言ではない。07-EXECUTION-CHECKPOINT.mdは回答前の停止記録として変更しない。
 
 ## Test Infrastructure
 
@@ -23,57 +23,89 @@ created: "2026-12-07"
 | Focused pipeline command (P) | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-revision-pipeline" -q tests/test_cli.py::MinCountPipelineTests::test_min_count_pipeline tests/test_cli.py::test_min_length_full_pipeline tests/test_cli.py::test_percent_two_thirds_e2e tests/test_cli.py::test_sort_selected_pairs_e2e` |
 | Focused parser/help command (H) | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-revision-parser" -q tests/test_cli.py -k 'usage_errors or help_error_order or exact_option_names or existing_grammar or help_error_precedence or argument_diagnostics or help_contract'` |
 | Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q .` |
-| Observed baseline only | 今回CLI 1502 passed / 6 subtests・69.05秒、aggregator 9 passed / 4 subtests・0.01秒、quick unit 15 passed / 4 subtests・0.01秒。更新RESEARCHのfullは1551 passed / 10 subtests・66.65秒。本plannerはfullを再実行していない。除外試験は未作成・未実行 |
+| Fresh Nyquist focused | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-nyquist-focused" --junitxml="$TMPDIR/07-nyquist-focused.xml" -q tests/test_cli.py::test_exclude_equals_hyphen_preserves_word tests/test_cli.py::test_exclude_abbreviation_removes_matching_word tests/test_cli.py::test_exclude_nyquist_gap_mutations` — 9 passed / 7.85s |
+| Fresh CLI gate | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-nyquist-cli" --junitxml="$TMPDIR/07-nyquist-cli.xml" -q tests/test_cli.py` — 3374 passed、6 subtests passed / 261.51s、exit0 |
+| Fresh full gate | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-nyquist-full" --junitxml="$TMPDIR/07-nyquist-full.xml" -q .` — 3437 passed、10 subtests passed / 244.09s、exit0 |
+
+計画時baseline（CLI1502/full1551）は除外実装の合格証拠ではない。上のfresh gatesは2026-12-07 JSTに実行し、-k/skipなしで全件を検査した。JUnitにfailure/error/skippedなし。既存test function/classのASTは監査前HEADと同一。製品・承認済み仕様設計・pyprojectは監査で変更していない。
 
 ## Sampling Rate
 
-- taskごと：新規targeted（direct node ID + -k 'not wave_terminal'、pending_creation表のminimumは実行件数にも適用）→短い既存focused回帰。07-01-01/07-03-01/02はP、07-02-01/02はH、07-01-02は継承aggregator command。初回REDは実装前、既実現GREENは隔離故障REDと区別する。
-- plan wave終端ごと：Existing CLI commandとFull suite commandを両方必須実行。-k/skipなしでwave_terminalを含む全件・全直積・既存全oracleと指定故障RED/復元GREENを保持。長時間gateはtask feedbackから分離し、未完了なら次wave/phase完了へ進まない。
-- verify-work前：full suite green。ただし本カードでは実装・verify-workへ進まない。
-- task feedbackは新規targeted（予算20秒）+短い回帰の合計30秒以内。今回Pは7 passed / 0.28s、Hは111 passed / 1391 deselected / 6.29s、aggregatorは9 passed / 4 subtests / 0.01sを実測。新規試験は未作成のため時間/成功は実行時測定。20秒超なら代表の両形式tracer・各selector minimum・help3幅を残して追加直積をparameter id wave_terminalへ分離し再測定する。全直積を単一テスト内ループへ隠さずwave終端で同じassertionを全実行する。CLI69.05秒/full66.65秒を短時間と主張しない。
+- taskごと：新規targeted（direct node ID + `-k 'not wave_terminal'`）→短い既存focused回帰。07-01-01/07-03-01/02はP、07-02-01/02はH、07-01-02はaggregator。minimum collectedを実行件数にも適用する。
+- task新規予算20秒、合計30秒。SUMMARYの実測で全6 taskが充足。重い直積・故障コピーはwave_terminalとしてtaskだけ除外、wave終端CLI/fullでは全実行。全直積を単一試験内へ隠さない。
+- wave終端ごと：CLI/fullの両方を必須実行。非0、0 collected、selector欠落、minimum未達、意図しないdeselection/skipを失敗とする。長時間gateを短時間feedbackと呼ばない。
+- 今回の追加focusedは故障3件込み7.85秒。CLI261.51秒/full244.09秒はwave終端の長時間gateとして分離する。
+- verify-work前はfull greenが必要。親の独立phase検証・人の受入・phase.completeは本監査の範囲外。
 
 ## Per-Task Verification Map
 
-下記は最終PLANのtask IDs・wave・固有threat refsに同期済みの実行契約。全てdraft/pendingであり実行合格ではない。コマンド全文・新規selectorのpending_creation対応・minimum collectedは各PLANのverifyと表を正とする。
+全6 taskの既存selectorは実在し、今回のfullでも全実行してgreen。task単位の短時間実行は各SUMMARY、fresh全件実行は上のJUnitに基づく。コマンド全文は下表と各PLANのverifyを参照する。
 
-| Task ID | Wave | Requirement | Threat Ref | Secure Behavior / Test | Automated Command | New selector producer | Status |
+| Task ID | Wave | Requirement | Threat Ref | Secure Behavior / Test Type | Automated Command | File Exists / 実行件数 | Status |
 |---|---|---|---|---|---|---|---|
-| 07-01-01 | 1 | REQ-14/16 | T-07-01, T-07-02, T-07-SC | API2件+両形式tracer2件、元不変、単一除外後接合 | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-01-tracer" -q tests/test_exclusion.py::test_normalize_exclusions_contract tests/test_exclusion.py::test_exclude_counts_contract tests/test_cli.py::test_exclude_tracer -k 'not wave_terminal'` | 同task pending_creation、min 1/1/2 | pending |
-| 07-01-02 | 1 | REQ-14 | T-07-01 | Unicode/NFD/非分割・重複不一致・top/空 | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-01-boundaries" -q tests/test_exclusion.py::test_exclusion_core_boundaries tests/test_cli.py::test_exclude_outputs -k 'not wave_terminal'` | 同task pending_creation、min各1 | pending |
-| 07-02-01 | 2 | REQ-14 | T-07-03, T-07-04, T-07-SC | 除外局所負数・等号/省略/欠落・既存文法・no-read/入力失敗 | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-02-parser" -q tests/test_cli.py::test_exclude_parser_tracer tests/test_cli.py::test_exclude_parser tests/test_cli.py::test_exclude_errors tests/test_cli.py::test_exclude_legacy_parser_boundaries -k 'not wave_terminal'` | 同task pending_creation、min 2/1/1/1 | pending |
-| 07-02-02 | 2 | REQ-15 | T-07-05 | help全意味・説明欄例1・3幅・env継承・入力不要 | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-02-help" -q tests/test_cli.py::test_exclude_help -k 'not wave_terminal'` | 同task pending_creation、min3（20/40/80） | pending |
-| 07-03-01 | 3 | REQ-14/16 | T-07-06, T-07-SC | 除外後/両下限前分母66.67/37.50・top後sort・pipeline identity | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-03-integration" -q tests/test_cli.py::test_exclude_integration_tracer tests/test_cli.py::test_exclude_integration tests/test_cli.py::test_exclude_pipeline -k 'not wave_terminal'` | 同task pending_creation、min2/1/1 | pending |
-| 07-03-02 | 3 | REQ-14/16 | T-07-07, T-07-08, T-07-09 | 全理由の分母0・無除外全直積・入力bytes/隣接/隔離repo不変 | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-03-regression" -q tests/test_cli.py::test_exclude_percent tests/test_cli.py::test_exclude_compatibility tests/test_cli.py::test_exclude_read_only -k 'not wave_terminal'` | 同task pending_creation、min各1 | pending |
+| 07-01-01 | 1 | REQ-14/16 | T-07-01, T-07-02, T-07-SC | API2件+両形式tracer、元不変、単一除外後接合 / unit・smoke | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-01-tracer" -q tests/test_exclusion.py::test_normalize_exclusions_contract tests/test_exclusion.py::test_exclude_counts_contract tests/test_cli.py::test_exclude_tracer -k 'not wave_terminal'` | tests/test_exclusion.py・tests/test_cli.py / 1+1+2 | green |
+| 07-01-02 | 1 | REQ-14 | T-07-01 | Unicode/NFD/非分割・重複不一致・top/空 / unit・smoke | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-01-boundaries" -q tests/test_exclusion.py::test_exclusion_core_boundaries tests/test_cli.py::test_exclude_outputs -k 'not wave_terminal'` | 同上 / 12+28 | green |
+| 07-02-01 | 2 | REQ-14 | T-07-03, T-07-04, T-07-SC | 除外局所負数・等号/省略/欠落・既存文法・no-read/入力失敗 / smoke・integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-02-parser" -q tests/test_cli.py::test_exclude_parser_tracer tests/test_cli.py::test_exclude_parser tests/test_cli.py::test_exclude_errors tests/test_cli.py::test_exclude_legacy_parser_boundaries -k 'not wave_terminal'` | tests/test_cli.py / 2+72+10+4、追加gap2行は下記 | green |
+| 07-02-02 | 2 | REQ-15 | T-07-05 | help全意味・説明欄例1・3幅・env継承・入力不要 / smoke・integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-02-help" -q tests/test_cli.py::test_exclude_help -k 'not wave_terminal'` | tests/test_cli.py / 3（20/40/80） | green（人の明瞭性は未確認） |
+| 07-03-01 | 3 | REQ-14/16 | T-07-06, T-07-SC | 除外後/両下限前分母66.67/37.50・top後sort・pipeline identity / smoke・integration | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-03-integration" -q tests/test_cli.py::test_exclude_integration_tracer tests/test_cli.py::test_exclude_integration tests/test_cli.py::test_exclude_pipeline -k 'not wave_terminal'` | tests/test_cli.py / 2+4+4 | green |
+| 07-03-02 | 3 | REQ-14/16 | T-07-07, T-07-08, T-07-09 | 全理由の分母0・無除外全直積・入力bytes/隣接/隔離repo不変 / smoke | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-03-regression" -q tests/test_cli.py::test_exclude_percent tests/test_cli.py::test_exclude_compatibility tests/test_cli.py::test_exclude_read_only -k 'not wave_terminal'` | tests/test_cli.py / task代表12+6+4、fresh全件36+1296+12（large別12） | green |
 
-全automated commandはnon-zero exit、0 collected（pytest終了5）、selector欠落（終了4）、全deselected、表のminimum collected/実行件数未達を失敗とする。意図したwave_terminalのdeselected以外の欠落を許さない。直接node IDの各selector件数を照合して不足なら停止する。現時点で新規symbolはsearch結果0件、test_exclusion.pyは未作成。新規試験のない現在のfilter実行を合格証拠にしない。task focusedとwave CLI/fullのbasetempは別でTMPDIR配下を使う。
+### Nyquist gap closures — REQ-14 / 07-02-01
+
+共通runnerは `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/07-nyquist-gaps" -q`。下記nodeを続けると各gapを独立再実行できる。両形式ともexit0・固定stdout・空stderrを直接assertし、期待値に製品関数を使わない。
+
+| Gap | 規範Scenario / Observable behavior | Type | Node / file | Fresh実行 | Status |
+|---|---|---|---|---|---|
+| 1 | spec:87–89、`word pear` + `--exclude=-word` はwordを残す。text `1\tpear\n1\tword\n`、JSON `[{"word": "pear", "count": 1}, {"word": "word", "count": 1}]\n` | smoke | `tests/test_cli.py::test_exclude_equals_hyphen_preserves_word` | text/json 2件 | FILLED / green |
+| 2 | spec:131–133、`apple pear` + `--ex apple` / `--e apple` はappleを除く。text `1\tpear\n`、JSON `[{"word": "pear", "count": 1}]\n` | smoke | `tests/test_cli.py::test_exclude_abbreviation_removes_matching_word` | 2省略形×text/json 4件 | FILLED / green |
+
+`tests/test_cli.py::test_exclude_nyquist_gap_mutations`は3件。scratchコピーだけで(1)除外値の先頭ハイフン除去、(2)--exの除外無視、(3)--eの除外無視を個別投入する。focused/CLI/fullの各実行で各故障がassertion RED **2件**、JUnit errorなし、exit1を示し、復元後同じselectorがそれぞれ **2/4/4件green**・exit0となった。fault.xml/result.xml/logは各basetemp内だけに保存。実装前REDではなく既実現GREENの感度検証である。debug修正0回、ESCALATED0、SKIP0。
+
+## SUMMARY Evidence Reconciliation
+
+| Evidence | task focused / wave gates | 監査との整合 |
+|---|---|---|
+| 07-01-SUMMARY.md | RED4件→GREEN4件、境界40件、旧focused7件、aggregator9件。CLI1536/full1599、隔離故障4件 | 当時の段階的coverage。REQ-14/16は部分coverage、完了要求更新なし |
+| 07-02-SUMMARY.md | parser88+追加172件、H111件、help3件。CLI1994/full2057、隔離故障3件 | 負数形入力`5 pear`中心の72件は今回もgreenだが、S87/S131の直接oracleは不足していた。今回追加6件で補完。旧「全Scenarioを覆う」は直接coverageとして不足があった |
+| 07-03-SUMMARY.md | integration10件、回帰代表22件、互換全1296件。CLI3365/full3428、追加隔離故障5件 | 当時のsuite greenは事実でもS87/S131直接coverageの十分条件ではない。「27 Scenarioすべて」は今回の補完を含めて成立する。承認済み接合は既実現、製品変更なし |
+| 07-EXECUTION-CHECKPOINT.md | 親fresh full3428、10 subtests。gap2件でStep4停止、VALIDATION未更新 | 回答前の記録。今回I1承認に従いStep5再開、9件追加してfresh CLI3374/full3437 |
+
+fresh fullで旧全selector・旧12故障と新3故障を含め再実行した。既存境界の追加実行数はparser72、priority192、help3、outputs28、core12、compatibility1296等をJUnitから照合。先行SUMMARYを書き換えず、coverage過大記載への補正をこの監査記録で明示する。
 
 ## Wave 0 Requirements
 
-- [x] G2回答をD-17〜19へ記録し旧接合checkpointを解決。承認済み仕様は訂正しない。
-- [ ] tokenizer/aggregatorのplanned API試験とRED。
-- [ ] CLI tracer、27 Scenarioの対象／条件付きdisposition、引数行列、help幅試験。
-- [x] A1研究解消：07-RESEARCH.md A1 Resolutionの852 checks / 0 failuresと既存111 passed / 7.72s。WordfreqParserの既存走査内_parse_optional分類・_parse_known_args状態復元を採用。全体matcher変更/後段一括検証は禁止。probe本体/jsonは.planning/tmpの一時証拠、実行時存在を前提にせず恒久RESEARCHの手順・oracleへ依拠する。
-- [ ] 採用済みA1方式の恒久的な製品実装・parser再利用/診断優先順/全境界のRED/GREEN（研究成功とは別）。
-- [ ] pipeline identity試験を必要な差分のみ更新し、既存回数・分母assertionを弱めない。
-- [ ] framework install、新規依存、pyproject編集は不要。
+- [x] G2回答D-17〜19により既存sort/percentとの接合条件は成立、承認済み仕様は訂正しない。
+- [x] tokenizer/aggregatorのAPI試験・実装前RED/GREEN（07-01-SUMMARY）。
+- [x] CLI tracer・規範27 Scenario・引数行列・help3幅。S87/S131は今回の固定stdout試験で補完。
+- [x] A1研究852 checksと恒久製品試験を区別。局所hook方式を実装・parser再利用/診断優先順/全境界RED/GREEN・故障感度確認済み（07-02-SUMMARY）。
+- [x] pipeline identity・既存回数・分母のassertionを保持し検査済み（全SUMMARYとfresh full）。
+- [x] framework install・新規依存・pyproject編集は不要、実施なし。
 
 ## Manual-Only Verifications
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |---|---|---|---|
-| 除外helpの明瞭性・値の受理と一致の区別・エラー通知の理解 | REQ-14/15 | 意味要素の自動検査は読み手の判断ではない | 07-03のhuman-checkとして人へ案内、未確認ならhuman_needed/flagged-unverifiedを保持 |
-| 先行Phase06人受入・利用者成果・prohibitions | 継承 | 技術greenでは人の判断にならない | 既存06-UATの未確認状態を保持。本phaseで解除しない |
+| 除外helpの明瞭性・値の受理と一致の区別・エラー通知の理解 | REQ-14/15 | 意味要素の自動検査は読み手の判断ではない | 人が`python3 -m wordfreq --help`を読み、`--exclude=-word`は受理されてもwordに一致しないこと、空白区切り`-word`の修正方法、casefoldとNFC/NFDの違いを理解できるか確認。未確認のためhuman_needed/flagged-unverifiedを保持 |
+| 先行Phase01/02/04/06の人受入・利用者成果・prohibitions | 継承 | 技術greenでは人の判断にならない | 既存未確認状態を保持。06-UATの本文と機械状態の不整合を承認扱いにしない。本phaseで解除しない |
 
-既存sort/percentの併用と分母はG2回答・D-17〜19で承認済みであり、上記のmanual-only判断ではない。07-03-01/02の自動実行対象。親AD-5の記述反映は製品設計更新パートに委任し、承認済み文書を編集しない。
+07-01/02/03の分類不能assumption3件・descriptor-less prohibition3件はunresolved/unverifiedのまま。既存low security2件の判断も変更しない。別OS/Python・性能・stdout失敗保証は未検証。これらを自動coverage不足2件のFILLEDと混同しない。sort/percent併用と分母はD-17〜19で承認済みの自動対象でありmanual-onlyへ移していない。
 
 ## Validation Sign-Off
 
-- [x] 最終task IDsとthreat refsを計画に同期（実行合格ではない）
-- [x] 全6 taskにautomated verifyと直後fails_whenを記載（実行はpending）
-- [ ] 3 task連続の自動検証空白なし（人checkpointは明示）
-- [ ] 新挙動は実装前RED、既実現の初回GREENは隔離故障RED→復元GREENと分けて記録
-- [ ] watch-modeなし
-- [ ] quick feedback目標30秒以内
-- [ ] nyquist_compliant: true（実検証後のみ）
+- [x] 全6 taskにautomated verifyとfails_whenが存在し、対応する実在試験がgreen。
+- [x] Sampling continuity：3 task連続の自動検証空白なし。
+- [x] Wave 0のMISSING参照なし。追加gap2件は6件の直接CLI試験と3件の故障試験で解消。
+- [x] 実装前REDと、既実現GREENの隔離故障RED→復元GREENを区別して記録。
+- [x] watch-modeなし、skip/未実行をgreen扱いしない。
+- [x] task feedback30秒以内（各SUMMARY）、今回focused7.85秒。全suiteの長時間gateは別計測。
+- [x] nyquist_compliant: true（自動coverageに限定、人の判断は上のmanual-onlyで未確認と明記）。
 
-**Approval:** pending
+**Approval:** I1「Fix all gaps」承認に基づく自動coverage監査完了（2026-12-07 JST）。人の最終受入は未確認。親のSTATE/ROADMAP、要求完了、独立phase検証、board lifecycleは変更しない。
+
+## Validation Audit 2026-12-06
+
+| Metric | Count |
+|---|---|
+| Gaps found | 2 |
+| Resolved | 2 |
+| Escalated | 0 |
