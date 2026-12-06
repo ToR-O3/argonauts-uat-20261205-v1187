@@ -2,7 +2,7 @@
 phase: 04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top
 plan: "01"
 subsystem: cli
- tags: []
+tags: [python, argparse, Counter, min-count, tdd]
 requires:
   - phase: "02"
     provides: existing sort and percent CLI composition
