@@ -19,7 +19,7 @@ created: "2026-12-06"
 | Config file | pyproject.toml の既存dev宣言。新基盤なし |
 | Quick run command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` |
 | Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q .` |
-| Estimated runtime | 調査観測CLI約14秒・全体約20秒。保証値ではない |
+| Estimated runtime | 更新RESEARCHはCLI 37.08s / Full 27.29s。今回上記exact commandを再実行: CLI 311 passed in 20.29s / Full 357 passed in 14.27s（いずれもexit0）。既存基線のみ、新機能成功・性能保証ではない |
 
 ## Sampling Rate
 
@@ -54,7 +54,7 @@ created: "2026-12-06"
 | 04-02-01 | 10〜15 | test_min_count_exact_option_e2e / test_min_count_valid_syntax / test_min_count_invalid_syntax_before_read |
 | 04-02-02 | 16〜23 | test_min_count_error_precedence / test_min_count_input_errors / test_min_count_help_contract |
 
-REQ-10は1〜22、REQ-11は23。D-01〜D-12とRULE-101〜105の四源監査は04-01-PLAN.md、fallbackと仮定は04-02-PLAN.mdを参照。shared CLI/test_cliのため04-02 depends_on:[04-01]、waveは1→2で同wave並行競合なし。T-04-SCは各plan予約の共通ID、通常threatは01〜05で重複なし。
+REQ-10は1〜22、REQ-11は23。D-01〜D-14とRULE-101〜105の四源監査は04-01-PLAN.md、fallbackと仮定は04-02-PLAN.mdを参照。shared CLI/test_cliのため04-02 depends_on:[04-01]、waveは1→2で同wave並行競合なし。T-04-SCは各plan予約の共通ID、通常threatは01〜05で重複なし。
 
 ## Wave 0 Requirements
 
@@ -62,7 +62,7 @@ REQ-10は1〜22、REQ-11は23。D-01〜D-12とRULE-101〜105の四源監査は04
 
 ## Manual-Only Verifications
 
-通常の契約はすべて自動試験可能。調査A1（極端桁数の受入意図）は未承認で、新上限・無制限保証を固定せず04-02のprecision backstopへ保持する。公式REQ-11 unclassified edge（U1）はunresolved/flaggedのまま期末verification checkpointへ渡す。証拠/回答なしならhuman_needed(reason=insufficient_spec)を残す。P1の透明性prohibitionは公式projectProhibitionsのdescriptor-less射影でありunverified/flagged:true、人の受入や利用者成果と自動試験成功を同一視しない。計画担当は人の回答・公式選択肢を創作していない。
+通常の契約はすべて自動試験可能。旧A1はD-13/G2回答で解消済み。ASCII fullmatch後は既定intを使い変換不能は引数エラー・終了2可、新桁数仕様・無制限保証・独自巨大整数parser・guard解除・この点の追加試験はなし。precisionは04-02のexplicit string truthへ更新し、通常の整数精度・同数順の既存予定検証は維持する。旧A1の再質問・human_needed gateはない。公式REQ-11 unclassified edge（U1）はunresolved/flaggedのまま期末verification checkpointへ渡す。証拠/回答なしならhuman_needed(reason=insufficient_spec)を残す。P1の透明性prohibitionは公式projectProhibitionsのdescriptor-less射影でありunverified/flagged:true、人の受入や利用者成果と自動試験成功を同一視しない。計画担当は人の回答・公式選択肢を創作していない。
 
 ## Validation Sign-Off
 
