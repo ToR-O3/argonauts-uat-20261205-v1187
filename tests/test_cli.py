@@ -823,15 +823,31 @@ class MinCountPipelineTests(unittest.TestCase):
         count_words, filter_min_count, top_words = cli.count_words, cli.filter_min_count, cli.top_words
         filter_by_length = getattr(cli, "filter_by_length", None)
         assert callable(filter_by_length), "length selection must be wired before top"
+        normalize_real, exclude_real = cli.normalize_exclusions, cli.exclude_counts
+
+        def normalize(raw):
+            calls.append("normalize")
+            self.assertEqual(raw, [])
+            values["excluded"] = normalize_real(raw)
+            return values["excluded"]
 
         def count(tokens):
             calls.append("count")
             values["counts"] = count_words(tokens)
             return values["counts"]
 
+        def exclude(counts, excluded):
+            calls.append("exclude")
+            self.assertIs(counts, values["counts"])
+            self.assertIs(excluded, values["excluded"])
+            values["remaining"] = exclude_real(counts, excluded)
+            self.assertIsNot(values["remaining"], counts)
+            self.assertEqual(values["remaining"], counts)
+            return values["remaining"]
+
         def select(counts, minimum):
             calls.append("filter")
-            self.assertIs(counts, values["counts"])
+            self.assertIs(counts, values["remaining"])
             self.assertEqual(minimum, 2)
             values["filtered"] = filter_min_count(counts, minimum)
             return values["filtered"]
@@ -847,7 +863,7 @@ class MinCountPipelineTests(unittest.TestCase):
 
         def top(counts, limit):
             calls.append("top")
-            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "length", "top"])
             self.assertIs(counts, values["length_filtered"])
             self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
             self.assertEqual(limit, 1)
@@ -858,13 +874,15 @@ class MinCountPipelineTests(unittest.TestCase):
             path.write_text("Apple apple APPLE banana banana cherry", encoding="utf-8")
             stdout, stderr = StringIO(), StringIO()
             with patch.object(cli, "count_words", side_effect=count), \
+                 patch.object(cli, "normalize_exclusions", side_effect=normalize), \
+                 patch.object(cli, "exclude_counts", side_effect=exclude), \
                  patch.object(cli, "filter_min_count", side_effect=select), \
                  patch.object(cli, "filter_by_length", side_effect=select_length), \
                  patch.object(cli, "top_words", side_effect=top), \
                  redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
                 cli.main([str(path), "--min-count", "2", "--top", "1"])
             self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
-            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "length", "top"])
             self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
             self.assertIsNot(values["counts"], values["filtered"])
 
@@ -1347,6 +1365,7 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
 
     calls, values = [], {}
     count_real, total_real = cli.count_words, cli.total_words
+    normalize_real, exclude_real = cli.normalize_exclusions, cli.exclude_counts
     min_count_real, length_real, top_real = cli.filter_min_count, cli.filter_by_length, cli.top_words
     formatter_name = "format_json" if output_format == "json" else "format_text"
     formatter_real = getattr(cli, formatter_name)
@@ -1354,23 +1373,40 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
     by_count = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2})
     by_length = Counter({"zebra": 3, "beta": 2})
 
+    def normalize(raw):
+        calls.append("normalize")
+        assert raw == []
+        values["excluded"] = normalize_real(raw)
+        assert values["excluded"] == frozenset()
+        return values["excluded"]
+
     def count(tokens):
         calls.append("count")
         values["full"] = count_real(tokens)
         assert values["full"] == full
         return values["full"]
 
+    def exclude(counts, excluded):
+        calls.append("exclude")
+        assert counts is values["full"] and counts == full
+        assert excluded is values["excluded"]
+        values["remaining"] = exclude_real(counts, excluded)
+        assert type(values["remaining"]) is Counter
+        assert values["remaining"] is not counts and values["remaining"] == full
+        assert counts == full
+        return values["remaining"]
+
     def total(counts):
         calls.append("total")
-        assert calls == ["count", "total"]
-        assert counts is values["full"] and counts == full
+        assert calls == ["normalize", "count", "exclude", "total"]
+        assert counts is values["remaining"] and counts == full
         result = total_real(counts)
         assert result == 12
         return result
 
     def select_count(counts, minimum):
         calls.append("min-count")
-        assert counts is values["full"] and minimum == 2
+        assert counts is values["remaining"] and minimum == 2
         values["by-count"] = min_count_real(counts, minimum)
         assert type(values["by-count"]) is Counter
         assert values["by-count"] is not counts and values["by-count"] == by_count
@@ -1388,7 +1424,7 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
 
     def top(counts, limit):
         calls.append("top")
-        assert calls == ["count", "total", "min-count", "min-length", "top"]
+        assert calls == ["normalize", "count", "exclude", "total", "min-count", "min-length", "top"]
         assert counts is values["by-length"] and limit == 2
         values["top"] = top_real(counts, limit)
         assert values["top"] == [("zebra", 3), ("beta", 2)]
@@ -1407,7 +1443,8 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
         assert pairs is values["display"] and total_count == 12
         return formatter_real(pairs, total_count=total_count)
 
-    for name, function in (("count_words", count), ("total_words", total),
+    for name, function in (("normalize_exclusions", normalize), ("exclude_counts", exclude),
+                           ("count_words", count), ("total_words", total),
                            ("filter_min_count", select_count), ("filter_by_length", select_length),
                            ("top_words", top), (formatter_name, formatter)):
         monkeypatch.setattr(cli, name, function)
@@ -1421,7 +1458,7 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
     assert type(exited.value.code) is int
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, True, [("beta", 2, "16.67"), ("zebra", 3, "25.00")])
-    assert calls == ["count", "total", "min-count", "min-length", "top", "sort", "formatter"]
+    assert calls == ["normalize", "count", "exclude", "total", "min-count", "min-length", "top", "sort", "formatter"]
     assert values["full"] == full and values["by-count"] == by_count and values["by-length"] == by_length
     assert values["top"] == [("zebra", 3), ("beta", 2)]
 

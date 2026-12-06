@@ -1,9 +1,14 @@
 """Token extraction and case-insensitive normalization."""
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 _WORD_RE = re.compile(r"\w+", re.UNICODE)
+
+
+def normalize_exclusions(values: Iterable[str]) -> frozenset[str]:
+    """Casefold whole exclusion values without splitting or trimming them."""
+    return frozenset(value.casefold() for value in values)
 
 
 def default_tokenizer(text: str) -> list[str]:
