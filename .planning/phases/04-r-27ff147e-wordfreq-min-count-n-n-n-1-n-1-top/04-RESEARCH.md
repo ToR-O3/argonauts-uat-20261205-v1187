@@ -233,9 +233,12 @@ def filter_min_count(counts: Counter[str], minimum: int) -> Counter[str]:
 
 ## Open Questions
 
-- **G2/旧A1:** 解決済み。D-13を再質問しない。既存計画に残るA1未承認・precision backstopの待ち条件だけを必要最小限で更新する。[VERIFIED: CONTEXT.md:36-38 — 冒頭引用; .argonauts-line/framework-answers.json:14]
-- **U1/P1:** 既存04-02のhelp分類不能flagと利用者成果未検証のprohibitionは、G2の回答対象ではない。新たな仕様を発明せず期末verificationで別扱いする。これを旧A1の再質問へ結び付けない。[VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-02-PLAN.md:99-108 — `U1 [unresolved/flagged]`、`P1 [unresolved/flagged-unverified]`; _bmad-output/product/prd/prd-product.md:90-102 — `利用者成果は未検証`]
-- **文書とコードの能力差:** 観測差は Summary に記録済み。既存経路を削除しない・今回新実装/新試験を追加しない方針は D-07/D-12 と整合する。今回、親文書修正や sort/percent 再設計の承認を求める必要はない。[VERIFIED: CONTEXT.md:25,34; wordfreq/__main__.py:16-28,42-48]
+研究上の未解決事項はない。以下はrevision時点の解消・適用済み処置であり、旧調査本文のU1/P1・旧report分類・旧D-14再利用方針・組合せ試験禁止の記述より、最新CONTEXTと現行PLANの処置を優先する。
+
+- **G2/旧A1（解決済み）:** D-13回答は現行両PLANへ反映済み。ASCII fullmatch後の既定int、変換不能は引数エラー2可。新桁数仕様・独自巨大整数parser・制限解除・この点の追加試験は設けず、再質問しない。[VERIFIED: 04-CONTEXT.md D-13; 04-01-PLAN.md 04-01-01; 04-02-PLAN.md 04-02-02]
+- **旧U1（技術的解消）:** 古いhelp分類不能flagは今回の未決ではない。現行04-02が扱う提供reportはapplicable4/resolved0/unresolved4/unclassified0で、REQ-10/REQ-11のboundary/precision計4件すべてをlocked決定からresolved / explicit truthsへ処置済み。REQ-11もhelpの包含整数下限・既定1と実境界/02→2を照合する具体的taskへ割当済みで、未分類edge・追加の人の仕様回答待ちは残らない。これは計画上の処置であり実装後の検証成功ではない。[VERIFIED: 04-02-PLAN.md「Spec-less probe fallback」表とNo-silent-drop、must_haves.truths、04-02-01/02; 04-VALIDATION.md「Manual-Only Verifications」]
+- **旧P1（期末への処置適用済み）:** transparency禁止はmust_haves.prohibitionsへdescriptorなしで射影済み。status: unresolvedを保持し、公式dispositionはunverified / flagged:trueのまま期末verificationへ渡す。04-02-02のhuman-check/doneは人の受入・利用者成果実証を未実施として記録させる。研究上の技術的未決ではなく、未実施の人の受入を自動試験の成功で承認済みにしないための明示的な検証状態である。D-13再質問や禁止の解決済み化はしない。[VERIFIED: 04-02-PLAN.md must_haves.prohibitions、「Prohibition recall → precision → canon referral」、04-02-02 verify/done; 04-VALIDATION.md「Manual-Only Verifications」]
+- **文書とコードの能力差（処置済み）:** 現行PLANは既存sort/percentのコードと実subprocessでの実在を確認済み。最新D-14/D-15に従う2plans/4tasksを維持し、指定percent分母・sort word組合せ試験2件を04-01-02へ割当済み。両既存機能の実装は変更せず、消失時は依存衝突として停止する。親文書変更やsort/percent再設計を求める未決はない。[VERIFIED: 04-CONTEXT.md D-12/D-14/D-15; 04-01-PLAN.md「発見と依存の実証」、全23+2シナリオ表、04-01-02]
 
 <phase_requirements>
 ## Phase Requirements
@@ -387,7 +390,7 @@ research-plan JSONは `$TMPDIR/r-27ff147e-refresh-questions.json` に作成し�
 - **Overall confidence:** MEDIUM。外部取得の tier は seam の出力を使用し、ローカルの直接観測と区別する。
 - **Runtime inventory:** rename/refactor/migration ではなく機能追加のため対象外。状態移行タスクは作らない。
 - **Valid until:** 次の planning まで。同じ branch の parser/依存/仕様が変更されたら再確認する。
-- **Quality check:** 字面/重複/優先順は差分仕様・公式docs・scratchを照合、exact-onlyはinstalled sourceも確認。欠落metadataから対応Python範囲を推測していない。G2回答で解消したA1と未回答U1/P1、調査probeと新製品試験成功を区別した。基盤/性能/対応環境保証へのscope creepを追加しない。[VERIFIED: 上記Sources、本セッションRead/probe/pytest]
+- **Quality check:** 字面/重複/優先順は差分仕様・公式docs・scratchを照合、exact-onlyはinstalled sourceも確認。欠落metadataから対応Python範囲を推測していない。revisionのOpen QuestionsでA1回答済み・旧U1技術的解消・P1期末unverified/flaggedの処置を区別し同期した。調査probeと新製品試験成功を混同しない。基盤/性能/対応環境保証へのscope creepを追加しない。[VERIFIED: 上記Sources、現行04-02-PLAN.md fallback/prohibition/04-02-02 verify/done]
 
 | 領域 | Confidence | 根拠・残る制約 |
 |---|---|---|
