@@ -3,9 +3,9 @@
 <user_constraints>
 ## User Constraints (from CONTEXT.md)
 
-以下は CONTEXT.md の決定・裁量・延期事項の原文。出典: [VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-CONTEXT.md:16-37,61-64]
+以下は CONTEXT.md の決定・裁量・延期事項の原文。G2回答を含め本セッションで再読した。出典: [VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-CONTEXT.md:16-41,65-68]
 
-<!-- DATA_b502084e_START -->
+<!-- DATA_183ae648_START -->
 ### 最小出現回数・順序・互換性
 - D-01: REQ-10 / FR-101 / RULE-101〜102: `--min-count N` は既定1。抽出と casefold 合算後の回数が N 以上の語を残す。境界と一致する語は残す。省略時と明示1は追加前の stdout・stderr・終了コードを維持する。
 - D-02: RULE-103: 回数選別を既存 `top_words` より先に行う。`--top` の既定10件、頻度降順・同数時の casefold 後の語の Unicode 符号位置昇順を維持する。候補不足を除外語で補わない。
@@ -26,13 +26,17 @@
 - D-11: 新依存・starter・基盤を導入せず標準ライブラリの argparse を維持する。PRDの全規則と差分仕様の全シナリオを試験計画へ対応付け、既存試験の成功を新機能の確認済みと扱わない。
 - D-12: RULE-104: 未実装の `--sort` と `--percent` は追加も試験追加もしない。将来 percent を追加する際の分母は絞り込み前の全語の出現回数合計であり、合計0時の出力もその別依頼で定める。今回の元計数保持を割合機能実装済み保証としない。
 
+### 記録済みの回答（G2）
+- D-13: `.argonauts-line/framework-answers.json` の極端な桁数への回答に従い、4300桁を超える N を必ず受理する契約は作らない。値は既存 `--top` と同じ Python の `int` の既定の扱いに従い、変換できない値は引数エラー・終了2でよい。新しい桁数制限の仕様化、独自の巨大整数パーサ、全体の制限解除、この点の試験追加は行わない。
+- D-14: 同ファイルの既存計画への回答に従い、現行コード向けの既存2計画を再利用する。D-13で変わる箇所だけ直し、足りない計画がなければ新しい計画は追加しない。
+
 ### Claude's Discretion
 - 純粋な回数選別関数の名前、既存引数文法を保って新オプションだけ完全形に制限する方法、具体的エラー・ヘルプ文面、試験名と配置は実装詳細として下位で決める。上記契約に反する裁量はない。
 
 ## Deferred Ideas
 
 `--sort`・`--percent`、別の絞り込み、新たな入力方式、配布・運用・対応環境保証、出力書込失敗、大容量・性能保証、利用者成果測定は対象外。親文書の番号・履歴は変更しない。新たな事業目標・実績・期限を補わない。
-<!-- DATA_b502084e_END -->
+<!-- DATA_183ae648_END -->
 </user_constraints>
 
 ## Summary
@@ -41,7 +45,9 @@
 
 **重要な現況差分:** 固定された文書の「未実装」という説明に対し、今回読んだ実コードには既に `"--sort", choices=["count", "word"], default="count"` と `"--percent", action="store_true", default=False` がある。配線も `total_count = total_words(counts) if args.percent else None`、`if args.sort == "word":` を含む。削除・再実装・新規の組合せ試験追加はせず、これらの既存経路と既存試験をそのまま保つ。これはコード上の観測を記録するもので、D-12 の変更ではない。[VERIFIED: wordfreq/__main__.py:16-28,42-48]
 
-実行した既存フル試験は `357 passed in 19.73s`、CLI 試験は `311 passed in 13.94s`。一方、現行 CLI への新指定は実際に `wordfreq: error: unrecognized arguments: --min-count 2`、終了2だった。既存成功を新機能の確認済みと扱わない。[VERIFIED: 本セッション terminal — pytest フル/CLI、および python3 -m wordfreq unused --min-count 2]
+今回再実行した既存フル試験は `357 passed in 27.29s`、CLI 試験は `311 passed in 37.08s`。一方、現行 CLI への新指定は実際に `wordfreq: error: unrecognized arguments: --min-count 2`、終了2だった。既存成功を新機能の確認済みと扱わない。[VERIFIED: 本セッション terminal — refresh-full / refresh-cli、および python3 -m wordfreq unused --min-count 2]
+
+**G2解決:** 旧A1はD-13により回答済みであり、未承認・追加質問・precision human_neededの根拠として残さない。D-14により既存2計画を再利用し、この回答に必要な参照修正だけをplannerへ渡す。調査段階でPLAN自体は変更しない。[VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-CONTEXT.md:36-41 — 冒頭引用; .argonauts-line/framework-answers.json:14,56]
 
 ## Architectural Responsibility Map
 
@@ -55,7 +61,7 @@
 | 全件計数・回数選別・順位 | 集計の純粋な層 | CLI が段階を配線 | 新 Counter を返し元計数を保つ |
 | 出力文字列化 | 表示境界 | CLI が stdout に書く | 再選別・再順位付けしない |
 
-## Research Constraints
+## Project Constraints / Research Constraints
 
 - 本調査は文書のみ。製品・試験コードの変更、実装開始、push/PR、Kanban 遷移をしない。既存 dirty files を保持し、コミット対象をこの RESEARCH.md だけに限定する。[VERIFIED: 今回のユーザー指示]
 - 設定の原文は `"commit_docs": true`、`"nyquist_validation": true`、`"security_enforcement": true`、`"security_asvs_level": 1`、`"security_block_on": "high"`。検証設計・局所セキュリティを省略しない。[VERIFIED: .planning/config.json:3,21-25,50-52]
@@ -64,17 +70,29 @@
 
 ## Standard Stack
 
+### Core / Supporting
+
 | 使用対象 | 版・宣言 | 用途・指示 | 根拠 |
 |---|---|---|---|
 | Python 標準ライブラリ argparse | 実測 Python 3.14.9 に同梱 | 既存 parser、type、ArgumentTypeError、store、metavar | [CITED: https://docs.python.org/3.14/library/argparse.html] / [VERIFIED: terminal python3 --version]
 | 標準ライブラリ re | 同じランタイム | `fullmatch` と ASCII 範囲による字面制約 | [CITED: https://docs.python.org/3.14/library/re.html#re.fullmatch]
 | 標準ライブラリ collections.Counter | 同じランタイム | mapping から非破壊選別結果を作る | [CITED: https://docs.python.org/3.14/library/collections.html#collections.Counter]
 | 既存テストランナー | 実測 pytest 9.2.0 | 既存環境を使用、再インストール・再固定しない | [VERIFIED: terminal python3 -m pytest --version]
-| 既存製品/build 宣言 | `name = "wordfreq"`、`version = "0.1.0"`、`dependencies = []`、`dev = ["pytest"]`、`requires = ["setuptools>=61"]`、`build-backend = "setuptools.build_meta"` | 変更しない | [VERIFIED: pyproject.toml:1-14]
+| 既存製品/build 宣言 | `name = "wordfreq"`、`version = "0.1.0"`、`dependencies = []`、`dev = ["pytest"]`、`requires = ["setuptools>=61"]`、`build-backend = "setuptools.build_meta"` | 変更しない | [VERIFIED: pyproject.toml:1-14] |
+
+Coreは標準argparse/re/Counter、Supportingは既存pytestとunittest.mock。代替CLI framework・starter・独自lexerへの置換はD-11に反するため比較導入しない。新規installも最新版への更新も計画しない。[VERIFIED: CONTEXT.md:31-33 — 冒頭引用; tests/test_cli.py:628-643 — `from unittest.mock import Mock`]
+
+### Alternatives Considered
+
+新flagだけのexact-onlyには局所候補除外を採用する。parser全体の `allow_abbrev=False` は既存省略を失うため不採用、raw argv先読みはterminator/help/値の区別を二重所有するため不採用。これらは裁量内の設計判断であり、標準argparseを置き換える選択肢ではない。[VERIFIED: installed argparse.py:2434-2522; refresh-probeの既存省略/terminator/help結果; CONTEXT.md:22,40-41]
 
 **Package Legitimacy Audit / Environment Availability:** Step 2.6: SKIPPED (no external dependencies identified)。新規外部 package の推薦・install はゼロ。上表は現在の使用対象と宣言の観測であり、レジストリ審査済み package の推薦、最新版保証、対応版範囲の保証ではない。package-legitimacy gate は新規導入がないため非適用。[VERIFIED: CONTEXT.md:31-33; pyproject.toml:8-11; 本セッション runtime/test 実行]
 
 公式 `/3.14` ページの表題は取得時に 3.14.10 であり、実ランタイム 3.14.9 と同一 patch とは扱わない。private API の挙動はインストール済み標準ライブラリも読んで検証した。[CITED: https://docs.python.org/3.14/library/argparse.html] [VERIFIED: 本セッション docs fetch、scratch probe]
+
+## Environment Availability
+
+新外部サービス・DB・cloud・ネットワーク依存は追加しないため、その可用性監査は `Step 2.6: SKIPPED (no external dependencies identified)`。実行・試験の前提だけは実測済みで `Python 3.14.9` と `pytest 9.2.0`、両pytestコマンド終了0。インストール・対応版保証は不要。Package Legitimacy Auditは新規installなしのため非適用。[VERIFIED: CONTEXT.md:31-33 — 冒頭引用; 本セッション terminal python3 --version / pytest --version / Quick / Full]
 
 ## Architecture Patterns
 
@@ -103,11 +121,11 @@ argv
 
 これは private hook 依存の局所的な推薦であり、全 Python 版への互換保証ではない。四要素 tuple を unpack 固定せず option-string 位置だけを参照し、観測したランタイムで回帰テストする。別案の生 argv 事前走査は help の処理順、`--` 後の filename、他オプションの値との区別を再実装しやすいため採用しない。[VERIFIED: 上記 installed argparse:2434-2522; scratch probe の exact/abbrev/terminator 結果]
 
-scratch 実測: `['f', '--min', '2'] EXIT 2`、`['f', '--min-c=2'] EXIT 2`、`['f', '--min-count=02'] OK`、`['f', '--t', '2', '--f', 'json'] OK`、`['--', '--min'] OK`。この検証は調査用 parser についてであり、製品実装の成功ではない。[VERIFIED: $TMPDIR/r-27ff147e-probe.py 実行]
+scratch 再実測: `['f', '--min', '2'] EXIT 2`、`['f', '--min-c=2'] EXIT 2`、`['f', '--min-count=02'] EXIT 0`、`['f', '--t', '2', '--f', 'json'] EXIT 0`、`['--', '--min'] EXIT 0`。この検証は調査用 parser についてであり、製品実装の成功ではない。[VERIFIED: $TMPDIR/r-27ff147e-refresh-probe.py 実行]
 
 ### 2. 字面解析と意味検査の二段階化
 
-新オプションの `type` では ASCII 字面と整数化だけを扱い、正数検査しない。標準 store を使うことで各出現が変換され、最後の成功値が採用される。全解析の後に既存 top 下限、次に min-count 下限を置く。実コードの既存境界は `if args.top < 1:`、`parser.error("--top must be >= 1")`、その後に `FileSource(args.filename).read_text()`。[VERIFIED: wordfreq/__main__.py:32-41] [CITED: https://docs.python.org/3.14/library/argparse.html#type]
+新オプションの `type` では ASCII 字面と整数化だけを扱い、正数検査しない。標準 store を使うことで各出現が変換され、最後の成功値が採用される。全解析の後に既存 top 下限、次に min-count 下限を置く。実コードの既存境界は `if args.top < 1:`、`parser.error("--top must be >= 1")`、その後に `FileSource(args.filename).read_text()`。整数化はD-13に従い既定の `int(value)` のままとし、変換失敗の引数エラー・終了2を許容する。桁数仕様・独自巨大整数変換・global guard変更・この点の追加試験は導入しない。[VERIFIED: wordfreq/__main__.py:32-41; CONTEXT.md:36-38 — 冒頭引用] [CITED: https://docs.python.org/3.14/library/argparse.html#type]
 
 実測の `0,2` は採用2、`abc,2` は最初の解析エラー。`--top 0 --min-count abc` と値欠落は top 下限に進む前に min-count の解析エラーになった。正負の字面を受けることと、最終値が正であることを混同しない。[VERIFIED: scratch probe; openspec/changes/r-27ff147e/specs/minimum-word-count/spec.md:87-129 — 原文指定 `--min-count 0 --min-count 2`、`--min-count abc --min-count 2`]
 
@@ -139,15 +157,11 @@ mapping comprehension で条件を満たす項目だけから新 Counter を作�
 5. **存在しないファイルだけでは「読取なし」を証明しない。** 終了値の subprocess 試験に加え `FileSource.read_text` の Mock と assert_not_called を使う。既存の型は `InputError`、既存失敗終了は `sys.exit(1)`。[VERIFIED: tests/test_cli.py:628-643; wordfreq/sources.py:17-22; wordfreq/__main__.py:37-41]
 6. **既存省略形や help 順序を壊す。** 新オプションは完全形だけ、既存 top/format の短縮を保つ。help のために全 argv を先読みして即エラーにしない。既存 help 順序試験も回帰として走らせる。[VERIFIED: tests/test_cli.py:646-678; installed argparse:2434-2522]
 7. **既存文書の数・能力をそのまま現況とみなす。** feature architecture の `既存試験43件` は今回の実測総数ではない。現在の実測は上記357件であり sort/percent も実コードにある。D-12 に従って新たに追加せず保持する。[VERIFIED: feature architecture:117-118; wordfreq/__main__.py:16-28; terminal フル試験]
-8. **極端な桁数を無制限受理できるとはいえない。** ASCII 一致後にも int 変換制限があり、実際の失敗出力は次のとおり。システム全体のガードを黙って無効化しない。通常の type 関数が投げる ValueError は argparse が解析エラー化するが、これは無制限受理という主張ではない。[VERIFIED: scratch probe] [CITED: https://docs.python.org/3.14/library/argparse.html#type]
-
-```text
-large int actual failure: ValueError: Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit
-```
+8. **回答済みの桁数方針を未決に戻さない。** D-13は「4300桁を超える N を必ず受理する契約は作らない」「この点の試験追加は行わない」と固定した。Pythonの既定の整数化を使い、独自上限・巨大parser・制限解除を作らない。今回のscratchにも極端桁数のケースは追加していない。[VERIFIED: CONTEXT.md:36-38 — 冒頭引用; $TMPDIR/r-27ff147e-refresh-probe.py]
 
 ## Code Examples
 
-**すべて下位実装への推薦例であり現行製品のシンボルではない。** 関数・クラス名と説明文は裁量領域の提案。定数の契約根拠は CONTEXT 原文の `--min-count`、`[0-9]+|-[0-9]+`、既定1、ヘルプ `--min-count N` と下限条件1以上（冒頭引用）。[VERIFIED: CONTEXT.md:22-28,32,37]
+**すべて下位実装への推薦例であり現行製品のシンボルではない。** 関数・クラス名と説明文は裁量領域の提案で、既存2計画で既に採用されている。契約値の原文は `--min-count`、`[0-9]+|-[0-9]+`、既定1、ヘルプ `--min-count N` と下限条件1以上（冒頭引用）。提案文の原文は `argparse.ArgumentTypeError("expected an ASCII integer")`、`help="keep words with count >= N (default: 1)"`、`parser.error("--min-count must be >= 1")`。これらをscratchで再実行した。[VERIFIED: CONTEXT.md:22-28,32,40-41; .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-01-PLAN.md:158-159; $TMPDIR/r-27ff147e-refresh-probe.py]
 
 ### ASCII 字面変換（下限検査を含めない）
 
@@ -201,13 +215,26 @@ def filter_min_count(counts: Counter[str], minimum: int) -> Counter[str]:
 
 | ID | 仮定・未固定事項 | 扱い | 間違った場合のリスク |
 |---|---|---|---|
-| A1 | [ASSUMED] 通常の int 変換上限を超える字面の無制限受理までは今回の受入対象ではない | 未承認。下記 Open Questions として明示し、無制限保証や新上限の locked decision にしない | 全 ASCII 桁列の受理を必須と解釈する場合、通常の int だけでは不足 |
+| 旧A1（解消） | D-13により回答済み。仮定ではない | `int` の既定の扱い、変換エラーは終了2可。無制限保証・新桁数仕様・独自parser・制限解除・追加試験なし | 回答を未決に戻すと不要なgateと範囲拡張が発生する |
 
-上記以外は実コード・実行・仕様または公式文書に根拠を置いた。提案する名前・文言・private hook は裁量内の推薦であり、既存仕様の事実とは区別する。
+未解決のASSUMED主張はない。旧A1解消の根拠は冒頭D-13の原文と回答ファイル。提案する名前・文言・private hookは裁量内の推薦であり、既存製品の事実とは区別する。[VERIFIED: CONTEXT.md:36-41; .argonauts-line/framework-answers.json:14,56]
+
+## Existing Plans — G2による必要最小限の差分
+
+既存2計画は `requirements: [REQ-10]` / `requirements: [REQ-10, REQ-11]`、後者が `depends_on: [04-01]`。全シナリオの受入割当も既存04-01にある。新planを追加せず、下記の旧A1依存だけをplannerで修正する。ここではPLANを編集しない。[VERIFIED: 04-01-PLAN.md:13,94-148; 04-02-PLAN.md:6,11]
+
+| 対象の現在の原文・位置 | 必要な修正 |
+|---|---|
+| 04-01: `R7`、`未承認のまま保持`（106）、`A1を独自上限・無制限保証に変えない`（159）、`未解決A1`（213） | D-13回答済みへ更新。標準intを継続し、新規試験を足さない |
+| 04-02: `A1未承認なら`（24）、`極端桁数意図はA1未承認`（95）、`A1 [ASSUMED/unapproved]`（100） | 未承認/backstop停止理由を削除してD-13を根拠にする。通常の整数精度・同数順の検証は維持 |
+| 04-02: `A1は未承認`（118）、`A1は未解決`（128）、`A1/U1/P1`（137,148,178）、`A1の極端桁数の受入意図`（146）、`A1の受入意図は未承認`（164）、`A1に明示証拠がなければhuman_needed`（170） | A1だけを解決済みとして置換し、その再質問・追加gateを除く。U1/P1の別の未確認状態は保つ |
+
+上記位置と短い引用は本セッションで両PLANを全文Readして確認した。G2回答notesの原文は「既存の2件の計画は、同じ依頼の計画のパートで、今のコードに対して作った物なので、そのまま使ってください。」「足りない計画が無ければ、新しい計画は足さないでください。」。これをメニューの `choice: "1"` だけから「無条件に計画追加」と解釈しない。[VERIFIED: 04-01-PLAN.md:106,159,213; 04-02-PLAN.md:24,95-100,118-178; .argonauts-line/framework-answers.json:43-56]
 
 ## Open Questions
 
-- **極端な桁数の受理:** 仕様は ASCII 全体一致を規定するが桁数上限を明記していない。実環境の int 制限は上記の実失敗で確認した。通常の実装計画は開始可能だが、4300桁超も必ず受理する契約まで必要ならユーザー確認を行い、A1 を解消してからその境界を固定する。新しい桁数制限の仕様化、独自巨大整数パーサ、グローバルガード解除を黙って追加しない。[VERIFIED: spec.md:69-71; scratch probe] [ASSUMED: A1]
+- **G2/旧A1:** 解決済み。D-13を再質問しない。既存計画に残るA1未承認・precision backstopの待ち条件だけを必要最小限で更新する。[VERIFIED: CONTEXT.md:36-38 — 冒頭引用; .argonauts-line/framework-answers.json:14]
+- **U1/P1:** 既存04-02のhelp分類不能flagと利用者成果未検証のprohibitionは、G2の回答対象ではない。新たな仕様を発明せず期末verificationで別扱いする。これを旧A1の再質問へ結び付けない。[VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-02-PLAN.md:99-108 — `U1 [unresolved/flagged]`、`P1 [unresolved/flagged-unverified]`; _bmad-output/product/prd/prd-product.md:90-102 — `利用者成果は未検証`]
 - **文書とコードの能力差:** 観測差は Summary に記録済み。既存経路を削除しない・今回新実装/新試験を追加しない方針は D-07/D-12 と整合する。今回、親文書修正や sort/percent 再設計の承認を求める必要はない。[VERIFIED: CONTEXT.md:25,34; wordfreq/__main__.py:16-28,42-48]
 
 <phase_requirements>
@@ -229,11 +256,13 @@ def filter_min_count(counts: Counter[str], minimum: int) -> Counter[str]:
 |---|---|
 | Framework | 既存 pytest、実測9.2.0 |
 | 設定 | pyproject.toml に dev 宣言 `dev = ["pytest"]`。専用設定を新設しない。実行時オプションでキャッシュと一時領域を制御する |
-| Quick | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-27ff147e-research" -q tests/test_cli.py` |
-| Full | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-27ff147e-research" -q` |
-| 観測結果 | Quick: `311 passed in 13.94s` / Full: `357 passed in 19.73s` |
+| Quick | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-27ff147e-refresh-cli" -q tests/test_cli.py` |
+| Full | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-27ff147e-refresh-full" -q` |
+| 今回の観測結果 | Quick: `311 passed in 37.08s` / Full: `357 passed in 27.29s` |
 
 根拠: [VERIFIED: pyproject.toml:10-11; 本セッション terminal]。所要時間は今回の観測であり性能保証ではない。basetemp はこの調査専用 scratch。テストファイルの存在は本セッションで各ファイルを Read 済み。新機能ケースはまだ存在するものとして数えない。
+
+Quick全体は今回37.08秒と30秒を超えた。短いfeedbackの実測コマンドは `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-27ff147e-refresh-smoke" -q tests/test_cli.py -k 'top_zero_is_usage_error_before_input_read or empty_file_is_success'`、結果は `3 passed, 308 deselected in 0.18s`。この既存下限・空ケースsubsetだけでREQ-10/11を検証済みとはしない。既存計画のコマンド `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` は引き続き有効で、調査では衝突防止のため専用basetempへ変えて実行した。[VERIFIED: 本セッション terminal; 04-01-PLAN.md:161-166; tests/test_cli.py:242-247,339-344]
 
 ### Phase Requirements → Test Map
 
@@ -289,13 +318,13 @@ PRD の RULE-101 は省略/1互換、RULE-102 は境界一致、RULE-103 は順�
 - **Wave 2:** 字面・重複・優先順・help・互換境界を拡張。各組合せのストリームと終了値を確認する。
 - **各 wave 終了 / phase gate:** Full を実行。新機能の専用ケースと既存回帰の両方が成功するまで完了にしない。
 
-これは planner 向け分割推薦で、確定 PLAN ではない。根拠は D-11 の `全シナリオを試験計画へ対応付け`、既存の subprocess/Mock パターン。[VERIFIED: CONTEXT.md:33; tests/test_cli.py:15-19,628-643]
+この分担は既存04-01/04-02に既にあり、D-14に従い再利用する。計画追加・再分割はしない。根拠はD-11の `全シナリオを試験計画へ対応付け` とD-14の冒頭引用、既存のsubprocess/Mockパターン。[VERIFIED: CONTEXT.md:33,38; tests/test_cli.py:15-19,628-643; 04-01-PLAN.md:151-190; 04-02-PLAN.md:111-149]
 
 ### Wave 0 Gaps / Missing Infrastructure
 
 - 新 framework、conftest、設定ファイルの導入は不要。既存 `tmp_path`、`monkeypatch`、`capsys`、subprocess helper を再利用する。[VERIFIED: tests/test_cli.py:15-19,628-643]
 - 不足は min-count 専用 unit/CLI/help/呼出し順のテストケース。既存ファイルに追加する計画とする。新機能の未実装という実測を RED 基線とし、既存357件成功と区別する。[VERIFIED: wordfreq/aggregator.py:1-18; wordfreq/__main__.py:11-29; terminal min-count 実行]
-- A1 の極端桁数受理を追加受入条件にする場合は、その確認・試験を実装前の追加 gate とする。未承認の上限や無制限対応を勝手に追加しない。[ASSUMED: A1]
+- D-13により極端桁数の受理に関する追加試験・追加gateは不要であり、追加しない。[VERIFIED: CONTEXT.md:36-38 — 冒頭引用]
 
 ## Security Domain
 
@@ -305,13 +334,13 @@ ASVS は公式に web applications / web services 向けの枠組み。ここで
 
 | 分野 | 適用 | この工程の統制 |
 |---|---|---|
-| Input Validation（概念） | 適用 | ASCII fullmatch、全出現変換、下限検査後に読取、argparse error |
+| ASVS 5.0 V2.2.1 / V2.2.2 Input Validation | ローカル境界への概念適用 | allow-listのASCII fullmatchと整数range、全出現変換、CLIの信頼境界で下限検査後に読取、argparse error |
 | Authentication / Session Management | 非適用 | サーバー/ログイン/session を導入しない |
 | Access Control | 新規アプリ層は非適用 | 既存 OS ファイル権限による読取を維持 |
 | Cryptography / Secrets | 非適用 | 暗号・鍵・秘密ストレージを追加しない |
 | Web encoding / SQL / CSRF | 非適用 | HTTP/DB/HTML endpoint を追加しない |
 
-スコープ根拠の原文は `ローカル単一同期プロセス`、`入力読取りのみ`、`永続化・ネットワーク・外部 provider なし`。[VERIFIED: feature architecture:43-46,99]
+入力検証の根拠はASVS 5.0の `V2.2.1`（値・pattern・rangeのpositive validation）と `V2.2.2`（trusted service layer）で、いずれもLevel 1対象。CLIにwebのservice layerを新設する意味ではない。スコープ根拠の原文は `ローカル単一同期プロセス`、`入力読取りのみ`、`永続化・ネットワーク・外部 provider なし`。したがって認証/session/アプリ認可/暗号/HTTP/SQLの新機能を設けない。[CITED: https://cornucopia.owasp.org/taxonomy/asvs-5.0/02-validation-and-business-logic/02-input-validation] [VERIFIED: feature architecture:43-46,99]
 
 | ローカル入力リスク | STRIDE 対応（概念） | 必須確認 |
 |---|---|---|
@@ -324,9 +353,11 @@ ASVS は公式に web applications / web services 向けの枠組み。ここで
 
 ## Sources
 
+以下の略記は本セッションでReadした固定パスを指す: `CONTEXT.md` / `04-01-PLAN.md` / `04-02-PLAN.md` は本RESEARCHと同じphase directory内、`feature architecture` は `_bmad-output/initiative-r-27ff147e/architecture-r-27ff147e/architecture-r-27ff147e.md`、`initiative PRD` は `_bmad-output/initiative-r-27ff147e/prd/prd-r-27ff147e.md`、`spec.md` は `openspec/changes/r-27ff147e/specs/minimum-word-count/spec.md`、`installed argparse.py` は `/home/Yuki/.hermes/tools/python-3.14.9+20261021-linux-x64/lib/python3.14/argparse.py`、`scratch probe` は `$TMPDIR/r-27ff147e-refresh-probe.py`。[VERIFIED: 今回のread_file呼出しとscratch write_fileのresolved_path]
+
 ### Primary — 現行契約・コード・実行
 
-- Phase CONTEXT: 冒頭の原文引用、D-01〜12、裁量、延期、canonical refs。[VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-CONTEXT.md:16-64]
+- Phase CONTEXT: 冒頭の原文引用、D-01〜14、裁量、延期、canonical refs。G2回答ファイルのanswer/notesも照合した。[VERIFIED: .planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-CONTEXT.md:16-68; .argonauts-line/framework-answers.json:1-58]
 - 要求対応・依存・旧状態: REQUIREMENTS / ROADMAP / STATE。本セッションで全文 Read。[VERIFIED: .planning/REQUIREMENTS.md:16-33; .planning/ROADMAP.md:41-49; .planning/STATE.md:1-44]
 - 統合 PRD 入力、initiative PRD、差分仕様、feature architecture、親 PRD と architecture を全文 Read。親側の追加能力説明との現況差は Summary で分離した。[VERIFIED: .planning/argonauts/r-27ff147e-prd.md:1-374; _bmad-output/initiative-r-27ff147e/prd/prd-r-27ff147e.md:27-99; openspec/changes/r-27ff147e/specs/minimum-word-count/spec.md:1-143; _bmad-output/initiative-r-27ff147e/architecture-r-27ff147e/architecture-r-27ff147e.md:1-123; _bmad-output/product/prd/prd-product.md:55-100; _bmad-output/product/architecture-product/architecture-product.md:44-84]
 - 現行コード、依存宣言、tests 配下の全試験ファイルは Read 済み。[VERIFIED: wordfreq/__main__.py:1-54; wordfreq/aggregator.py:1-18; wordfreq/tokenizer.py:1-18; wordfreq/sources.py:1-22; wordfreq/formatters.py:1-29; pyproject.toml:1-14; tests/test_cli.py:1-685; tests/test_aggregator.py:1-64; tests/test_formatters.py:1-157; tests/test_sources.py:1-61; tests/test_sources_boundary.py:1-42; tests/test_tokenizer.py:1-60]
@@ -337,16 +368,17 @@ ASVS は公式に web applications / web services 向けの枠組み。ここで
 - [CITED: https://docs.python.org/3.14/library/argparse.html] — allow_abbrev/type/store/metavar、例外の整形。公式ページ取得と local source/probe で照合。
 - [CITED: https://docs.python.org/3.14/library/re.html#re.fullmatch] — 全体一致、ASCII character range。
 - [CITED: https://docs.python.org/3.14/library/collections.html#collections.Counter] — mapping 構築、most_common の同数順。
-- [CITED: https://docs.python.org/3.14/library/functions.html#int] — int の公式参照。桁数制限の具体値はこの URL の説明から推測せず、probe の実失敗に根拠を置く。
+- [CITED: https://docs.python.org/3.14/library/functions.html#int] — intの公式参照。取得テキストではint節の詳細が省略されたため、桁数契約の根拠にしない。今回の方針はD-13の明示回答に置く（極端桁数probe・追加試験なし）。
 - [CITED: https://asvs.owasp.org/] — ASVS の web 向け適用範囲。
+- [CITED: https://cornucopia.owasp.org/taxonomy/asvs-5.0/02-validation-and-business-logic/02-input-validation] — ASVS 5.0 V2.2.1/V2.2.2のLevel 1とpositive validation。公式overviewのstable 5.0.0公開日は30 May 2025であることも取得した。
 
 ### Lookup / Tool Limitations
 
-research-plan JSON は scratch に作成し、`query research-plan --input` を実行した。seam は3問とも context7 を選んだが、この環境にはその MCP が公開されておらず ctx7 CLI も発見できなかった。インストールせず web_search + web_extract で公式 URL にフォールバックした。websearch の結果には他版/非公式ページも含まれたが、根拠は明示した3.14公式ページと local code に限定した。[VERIFIED: 本セッション research-plan / command -v ctx7 / web tools]
+research-plan JSONは `$TMPDIR/r-27ff147e-refresh-questions.json` に作成し、`query research-plan --input` を実行した。今回は3問ともcache missで、seamはPythonの2問にcontext7、ASVSにwebsearchを選んだ。公開ツールにContext7 MCPはなく `command -v ctx7` も出力なし。インストールせずweb_extractでPython公式へfallbackし、ASVSはweb_search→OWASP公式web_extractで照合した。年をqueryに注入していない。[VERIFIED: 本セッション research-plan / command -v ctx7 / web tools]
 
-`query classify-confidence --provider websearch --verified` は `"confidence": "MEDIUM"`。実際の fallback cache provider は websearch とし、各 digest を `--source web --provider websearch --confidence MEDIUM --kind docs` で .planning 内の research cache に保存した。webfetch という未認識 provider での試行は LOW だったため、それを HIGH と言い換えない。reference implementation でも未知 provider は authority none になる。[VERIFIED: terminal classify-confidence / research-store; installed gsd-core/bin/lib/research-provider.cjs:20-35,46-67]
+`query classify-confidence --provider websearch --verified` は `"confidence": "MEDIUM"`。実際のfallback cache providerはwebsearchとして、Pythonの2digestを `--source web --provider websearch --confidence MEDIUM --kind docs`、ASVSを `--kind web` でresearch-storeへ保存した。外部取得tierをHIGHとは言い換えない。[VERIFIED: 本セッション terminal classify-confidence / research-store put]
 
-最初の inline `python3 -c` source inspection は承認制約で `BLOCKED: Command flagged as dangerous (script execution via -e/-c flag)` となった。代わりに scratch ファイルを write_file で作成し通常の Python script として実行、installed source も read_file で読んだ。製品・試験ファイルは編集していない。[VERIFIED: 本セッション terminal / write_file / read_file]
+調査用parser/Counter probeはscratchへwrite_fileで作成して通常のPython scriptとして実行した。製品・試験ファイルは編集していない。公式抽出には省略箇所があり、private hookの根拠はinstalled argparseのReadとscratch実測へ限定する。公式ページ表題はargparse/re/collectionsが3.14.10、functionsが3.14.7と返り、実ランタイム3.14.9とのpatch一致を主張しない。[VERIFIED: 本セッション web_extract / read_file / scratch probe / git diff]
 
 ## Metadata
 
@@ -355,6 +387,7 @@ research-plan JSON は scratch に作成し、`query research-plan --input` を�
 - **Overall confidence:** MEDIUM。外部取得の tier は seam の出力を使用し、ローカルの直接観測と区別する。
 - **Runtime inventory:** rename/refactor/migration ではなく機能追加のため対象外。状態移行タスクは作らない。
 - **Valid until:** 次の planning まで。同じ branch の parser/依存/仕様が変更されたら再確認する。
+- **Quality check:** 字面/重複/優先順は差分仕様・公式docs・scratchを照合、exact-onlyはinstalled sourceも確認。欠落metadataから対応Python範囲を推測していない。G2回答で解消したA1と未回答U1/P1、調査probeと新製品試験成功を区別した。基盤/性能/対応環境保証へのscope creepを追加しない。[VERIFIED: 上記Sources、本セッションRead/probe/pytest]
 
 | 領域 | Confidence | 根拠・残る制約 |
 |---|---|---|
@@ -363,6 +396,6 @@ research-plan JSON は scratch に作成し、`query research-plan --input` を�
 | Architecture | HIGH（直接観測） | AD-101/102 と既存配線を照合 |
 | Parser pitfall / 推奨 hook | MEDIUM | installed source と probe は確認、private API の版横断保証なし |
 | Validation | HIGH（直接観測） | 既存357件/311件実行、専用新試験はまだ欠落 |
-| 極端桁数の受入意図 | LOW | A1 は未承認。実際の int 失敗自体は観測済み |
+| 極端桁数の受入意図 | HIGH（明示回答） | D-13/G2で解決。無制限契約・追加試験なし、既定intを使用 |
 
 [VERIFIED: 本セッション date / classify-confidence / pytest / scratch probe; 上記 Sources]
