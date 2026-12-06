@@ -12,7 +12,7 @@ import unittest
 
 class MinCountTracerTests(unittest.TestCase):
     def test_min_count_tracer(self):
-        with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as directory:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
             path = Path(directory) / "input.txt"
             path.write_text("apple apple apple banana banana cherry", encoding="utf-8")
             for output_format, expected in (
@@ -794,7 +794,7 @@ class MinCountPipelineTests(unittest.TestCase):
             self.assertEqual(limit, 1)
             return top_words(counts, limit)
 
-        with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as directory:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
             path = Path(directory) / "input.txt"
             path.write_text("Apple apple APPLE banana banana cherry", encoding="utf-8")
             stdout, stderr = StringIO(), StringIO()
