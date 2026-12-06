@@ -12,7 +12,7 @@
 |-------|----------------|--------|-----------|
 | 1. r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち | 2/2 | Complete    | 2026-12-05 |
 | 2. r-eb5d076e wordfreq に --sort の選択肢を足す。値は count（既定。今と同じ並び）と word（単語の辞書順）の2つ。--top と一緒に指定された時は、先に今と同じ方法で上位を選んでから、その中を並べ替える。それ以外の値は arg | 1/1 | Complete    | 2026-12-05 |
-| 4. r-27ff147e wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく | 0/2 | Not started | - |
+| 4. r-27ff147e wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく | 1/2 | In Progress | - |
 
 ### Phase 1: r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち
 
@@ -43,11 +43,11 @@ Plans:
 **Goal:** wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく
 **Requirements**: REQ-10, REQ-11
 **Depends on:** Phase 2
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 04-01-PLAN.md — 新規再計画：実CLI選別tracer、非破壊Counter・互換・指定percent分母/sort word組合せ2件（2 tasks、wave 1、REQ-10）
+- [x] 04-01-PLAN.md — 新規再計画：実CLI選別tracer、非破壊Counter・互換・指定percent分母/sort word組合せ2件（2 tasks、wave 1、REQ-10）
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 04-02-PLAN.md — 新規再計画：入力なしhelp tracer、完全形/ASCII・重複・検査優先順・入力失敗（2 tasks、wave 2、depends_on: 04-01、REQ-10/REQ-11）
