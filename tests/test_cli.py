@@ -786,6 +786,8 @@ class MinCountPipelineTests(unittest.TestCase):
         calls = []
         values = {}
         count_words, filter_min_count, top_words = cli.count_words, cli.filter_min_count, cli.top_words
+        filter_by_length = getattr(cli, "filter_by_length", None)
+        assert callable(filter_by_length), "length selection must be wired before top"
 
         def count(tokens):
             calls.append("count")
@@ -799,10 +801,19 @@ class MinCountPipelineTests(unittest.TestCase):
             values["filtered"] = filter_min_count(counts, minimum)
             return values["filtered"]
 
+        def select_length(counts, minimum):
+            calls.append("length")
+            self.assertIs(counts, values["filtered"])
+            self.assertEqual(minimum, 1)
+            values["length_filtered"] = filter_by_length(counts, minimum)
+            self.assertIsNot(values["length_filtered"], counts)
+            self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
+            return values["length_filtered"]
+
         def top(counts, limit):
             calls.append("top")
-            self.assertEqual(calls, ["count", "filter", "top"])
-            self.assertIs(counts, values["filtered"])
+            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertIs(counts, values["length_filtered"])
             self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
             self.assertEqual(limit, 1)
             return top_words(counts, limit)
@@ -813,11 +824,12 @@ class MinCountPipelineTests(unittest.TestCase):
             stdout, stderr = StringIO(), StringIO()
             with patch.object(cli, "count_words", side_effect=count), \
                  patch.object(cli, "filter_min_count", side_effect=select), \
+                 patch.object(cli, "filter_by_length", side_effect=select_length), \
                  patch.object(cli, "top_words", side_effect=top), \
                  redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
                 cli.main([str(path), "--min-count", "2", "--top", "1"])
             self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
-            self.assertEqual(calls, ["count", "filter", "top"])
+            self.assertEqual(calls, ["count", "filter", "length", "top"])
             self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
             self.assertIsNot(values["counts"], values["filtered"])
 
@@ -953,6 +965,31 @@ def test_min_count_existing_grammar(tmp_path):
     result = run_cli(path, "--min-count", "2", "--t", "2", "--f", "json", "--so", "word", "--perc")
     assert (result.returncode, result.stdout, result.stderr) == (
         0, '[{"word": "a", "count": 2, "percent": "33.33"}, {"word": "b", "count": 3, "percent": "50.00"}]\n', "")
+
+
+class MinLengthGuardTests(unittest.TestCase):
+    def test_min_length_tracer_guard(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from wordfreq.__main__ import FileSource, main
+
+        for options, diagnostic in (
+            (["--min-length", "0"], "--min-length must be >= 1"),
+            (["--min-length", "-1"], "--min-length must be >= 1"),
+            (["--min-l", "2"], "unrecognized arguments: --min-l 2"),
+        ):
+            with self.subTest(options=options):
+                result = run_cli("unused", *options)
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertEqual(result.stderr.splitlines()[-1], "wordfreq: error: " + diagnostic)
+                stdout, stderr = StringIO(), StringIO()
+                with patch.object(FileSource, "read_text", side_effect=AssertionError("input must not be read")) as read, \
+                     redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+                    main(["unused", *options])
+                self.assertEqual(exited.exception.code, 2)
+                read.assert_not_called()
+                self.assertEqual((stdout.getvalue(), stderr.getvalue()), (result.stdout, result.stderr))
 
 
 class MinCountValidationContractTests(unittest.TestCase):

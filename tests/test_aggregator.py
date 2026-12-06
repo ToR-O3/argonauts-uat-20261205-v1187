@@ -7,6 +7,21 @@ from collections.abc import Callable
 from typing import cast
 
 
+class MinLengthContractTests(unittest.TestCase):
+    def test_filter_by_length_contract(self):
+        aggregator = importlib.import_module("wordfreq.aggregator")
+        function = getattr(aggregator, "filter_by_length", None)
+        self.assertTrue(callable(function), "filter_by_length must provide nonmutating selection")
+        function = cast(Callable[[Counter[str], int], Counter[str]], function)
+        counts = Counter({"a": 7, "bb": 2, "ccc": 1})
+        original = counts.copy()
+        result = function(counts, 2)
+        self.assertIsInstance(result, Counter)
+        self.assertIsNot(result, counts)
+        self.assertEqual(result, Counter({"bb": 2, "ccc": 1}))
+        self.assertEqual(counts, original)
+
+
 class MinCountContractTests(unittest.TestCase):
     def test_filter_min_count_contract(self):
         aggregator = importlib.import_module("wordfreq.aggregator")
