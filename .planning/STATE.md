@@ -2,9 +2,9 @@
 gsd_state_version: "1.0"
 current_phase: 07
 current_phase_name: r-b97b2e06 wordfreq 除外語指定
-status: completed
-stopped_at: Phase 06 complete — all phases complete
-last_updated: "2026-12-06T16:24:09.731Z"
+status: ready_to_execute
+stopped_at: Phase 07 planning complete — execution not started
+last_updated: "2026-12-06T16:25:26Z"
 state_head: daaafccb25a210b55be12bc8d258a31025596ca0
 progress:
   total_phases: 5
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md
 
 Phase: 07 (r-b97b2e06 wordfreq 除外語指定) — READY TO EXECUTE
 Plan: Not started
-Status: All phases complete
+Status: Ready to execute — 3 plans, not started
 
 Progress: [███████░░░] 73%
 
@@ -42,9 +42,9 @@ Progress: [███████░░░] 73%
 
 ## Session
 
-**Last session:** 2026-12-06T14:35:53.458Z
-**Stopped at:** Phase 06 complete — all phases complete
-**Resume file:** .planning/phases/06-r-4cbf5335-wordfreq-min-length-n-n-n-1/06-UAT.md
+**Last session:** 2026-12-06T16:25:26Z
+**Stopped at:** Phase 07 planning complete — stop here per request
+**Resume file:** .planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-01-PLAN.md
 
 ### Blockers
 
