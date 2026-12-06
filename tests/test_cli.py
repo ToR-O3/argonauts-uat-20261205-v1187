@@ -100,6 +100,21 @@ def test_exclude_outputs(tmp_path, output_format, content, exclusions, options, 
         assert (comparison.returncode, comparison.stdout, comparison.stderr) == (0, expected, "")
 
 
+@pytest.mark.parametrize("value,code,expected", [
+    ("-5", 0, "1\t5\n1\tpear\n"),
+    ("-1e3", 2, ""),
+], ids=["ascii-negative", "reject-scientific"])
+def test_exclude_parser_tracer(tmp_path, value, code, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("5 pear", encoding="utf-8")
+    result = run_cli(path, "--exclude", value)
+    assert (result.returncode, result.stdout) == (code, expected)
+    if code == 0:
+        assert result.stderr == ""
+    else:
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: argument --exclude: expected one argument"
+
+
 @pytest.mark.parametrize("mutation", ["lower", "split", "mutate-counter", "after-top"],
                          ids=lambda value: "wave_terminal-" + value)
 def test_exclude_mutations(tmp_path, mutation):
