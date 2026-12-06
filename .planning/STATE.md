@@ -37,6 +37,7 @@ Progress: [██████░░░░] 60%
 | Phase 01 P01 | 5min 18s | 3 tasks | 6 files |
 | Phase 01 P02 | 5min 8s | 2 tasks | 3 files |
 | Phase 02 P01 | 11min 43s | 3 tasks | 2 files |
+| Phase 04 P02 | 7min 42s | 2 tasks | 2 files |
 
 ## Session
 
