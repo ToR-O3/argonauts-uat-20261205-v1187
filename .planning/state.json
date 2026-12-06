@@ -12,6 +12,11 @@
       "number": "2",
       "name": "r-eb5d076e wordfreq に --sort の選択肢を足す。値は count（既定。今と同じ並び）と word（単語の辞書順）の2つ。--top と一緒に指定された時は、先に今と同じ方法で上位を選んでから、その中を並べ替える。それ以外の値は arg",
       "status": "complete"
+    },
+    {
+      "number": "4",
+      "name": "r-27ff147e wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく",
+      "status": "complete"
     }
   ],
   "next": {
@@ -19,5 +24,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-04T21:42:10.792Z"
+  "updated_at": "2026-12-06T11:47:57.422Z"
 }

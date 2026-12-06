@@ -4,11 +4,11 @@ type: architecture-spine
 purpose: build-substrate
 altitude: initiative
 paradigm: pipes-and-filters with functional core / imperative shell
-scope: FR-1〜FR-5 と RULE-1〜RULE-4 の機能間整合
+scope: FR-1〜FR-6 と RULE-1〜RULE-5 の機能間整合
 status: final
 created: '2026-12-05'
-updated: '2026-12-05'
-binds: [FR-1, FR-2, FR-3, FR-4, FR-5, RULE-1, RULE-2, RULE-3, RULE-4]
+updated: '2026-12-06'
+binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, RULE-1, RULE-2, RULE-3, RULE-4, RULE-5]
 sources:
   - ../prd/prd-product.md
   - ../../../README.md
@@ -21,6 +21,10 @@ sources:
   - ../../initiative-r-eb5d076e/architecture-r-eb5d076e/architecture-r-eb5d076e.md
   - ../../initiative-r-eb5d076e/prd/prd-r-eb5d076e.md
   - ../../../openspec/specs/result-ordering/spec.md
+  - ../../initiative-r-27ff147e/architecture-r-27ff147e/architecture-r-27ff147e.md
+  - ../../initiative-r-27ff147e/prd/prd-r-27ff147e.md
+  - ../../../openspec/specs/minimum-word-count/spec.md
+  - ../../../.planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-VERIFICATION.md
 ---
 
 # Architecture Spine — wordfreq
@@ -30,12 +34,13 @@ sources:
 **Pipes-and-filters + functional core / imperative shell**。既存コードの責務境界を採用する。初回の FR-1〜FR-3、割合表示 FR-4 / RULE-4 を保持し、r-eb5d076e で実装された表示順選択 FR-5 を採録する。RULE-2 / AD-2 の formatter 入力順だけは、依頼者の Q-1=1 と注記に従い `--sort word` に限定して改訂する。上位選択・既定/count・formatter 非ソートは維持する。親 spine はなく、入力一覧の parent_spine は本書自身を指す。両追加 feature spine の AD-101・AD-102 は各文書内の ID として保持し、本文・番号を変更しない。コード・依存関係・CLI 動作は変更しない。これ以外に従来規則を変える実装は別途依頼者の範囲判断を要する。README の教材説明ではなく、PRD の「頻出語を確認する道具」を製品目的とする。
 
 下図は依存許可方向。葉同士の相互依存と、葉から CLI への依存は認めない。
+最小出現回数 FR-6 / RULE-5 は r-27ff147e の実装を AD-8 として採録する。追加PRD・feature spine の「sort / percent 未実装・対象外」は作成時点の来歴であり、現在は製品PRD・実コード・Phase 04検証に従い既存の両機能との接続を保持する。これらの下位文書と AD-101・AD-102 は変更しない。
 
 ```mermaid
 flowchart TD
     CLI[__main__ / composition and effects] --> SRC[sources / input acquisition]
     CLI --> TOK[tokenizer / token extraction and casefold]
-    CLI --> AGG[aggregator / count, total and selection]
+    CLI --> AGG[aggregator / count, total, filter and selection]
     CLI --> FMT[formatters / shared percent and serialization]
 ```
 
@@ -43,13 +48,13 @@ flowchart TD
 
 ### AD-1 — 配線と計算責務の単独所有 [ADOPTED]
 
-- **Binds:** FR-1〜FR-5、全モジュール。
+- **Binds:** FR-1〜FR-6、全モジュール。
 - **Prevents:** 入出力処理の計算層への混入と、形式ごとの独自集計経路。
-- **Rule:** CLI のみが入力取得→字句抽出・正規化→計数・上位選択→表示整列→整形→出力を配線する。入力取得は sources、抽出・正規化は tokenizer、計数・上位選択順位は aggregator、選択後の表示順は CLI、文字列化は formatters が所有する。aggregator と formatters はファイル・標準ストリームを操作せず、終了を決めない。依存は上図に従う。
+- **Rule:** CLI のみが入力取得→字句抽出・正規化→計数→回数選別→上位選択→表示整列→整形→出力を配線する。入力取得は sources、抽出・正規化は tokenizer、計数・回数選別・上位選択順位は aggregator、選択後の表示順は CLI、文字列化は formatters が所有する。aggregator と formatters はファイル・標準ストリームを操作せず、終了を決めない。依存は上図に従う。
 
 ### AD-2 — 集計キーと順位の共通契約 [ADOPTED]
 
-- **Binds:** FR-2、FR-3、FR-5、RULE-1、RULE-2。
+- **Binds:** FR-2、FR-3、FR-5、FR-6、RULE-1、RULE-2、RULE-5。
 - **Prevents:** 同じ入力でテキストと JSON の語・件数・順位が食い違うこと。
 - **Rule:** tokenizer は抽出した語を Unicode casefold した `str` の iterable を返す。NFC 等の追加正規化はしない。aggregator はこの文字列を唯一のキーとして計数し、頻度降順・同頻度では文字列の Unicode 符号位置昇順で上位を選ぶ。共通値は `list[tuple[str, int]]`（語、正の出現回数）で、空なら空リスト。既定/count は選択順のまま、word のときだけ CLI が AD-7 に従って表示整列した列を両 formatter へ渡す。formatter は受け取った同じ語・回数・順序を使い、再正規化・再計数・再選別・再ソートしない。表示語は正規化後の文字列で、初出の綴りに戻さない。
 
@@ -61,15 +66,15 @@ flowchart TD
 
 ### AD-4 — ローカル実行単位と状態の寿命 [ADOPTED]
 
-- **Binds:** FR-1〜FR-5、実行・運用・セキュリティ境界。
+- **Binds:** FR-1〜FR-6、実行・運用・セキュリティ境界。
 - **Prevents:** 前回の集計の混入と、機能ごとに未承認の保存先・外部サービスを要求すること。
 - **Rule:** 処理はローカルの単一同期プロセス内で完結し、集計状態の寿命は一回の呼出しに限る。入力は読取りのみとする。永続 DB・共有キャッシュ・ネットワーク・外部 provider を導入しない。ファイルアクセスは実行ユーザーの OS 権限に従い、独自の認証・認可基盤を追加しない。GUI、標準入力、複数ファイルは初回の経路に加えない。
 
 ### AD-5 — 全件総数と上位ペアを分離する [ADOPTED]
 
-- **Binds:** FR-4、RULE-4、CLI・aggregator・両 formatter。
+- **Binds:** FR-4、FR-6、RULE-4、CLI・aggregator・両 formatter。
 - **Prevents:** 表示対象の回数合計を分母にする誤り、再計数、共通ペアの破壊、形式ごとの配線不一致。
-- **Rule:** aggregator が全件 counts の回数総和（空なら0）を所有する。CLI は一度計数した同一 counts から総数と上位 pairs を得て、その間 counts を変更しない。AD-2 の pairs は拡張せず、両 formatter に共通の keyword-only `total_count: int | None = None` として総数を別渡しする。`None` は割合なし、非負整数は割合あり。非空 pairs では総数は正かつ各回数以上で、上位選択に依存しない全件総和でなければならない。CLI が事前条件を保証し、formatter は再取得・再計数しない。空 pairs では総数0でも百分率を計算せず従来の空出力を返す。一引数の formatter 呼出しは維持する。
+- **Rule:** aggregator が全件 counts の回数総和（空なら0）を所有する。CLI は一度計数した元の全件 counts から総数を得て、AD-8 の別 Counter への選別と上位選択から pairs を得る。その間、元 counts を変更しない。総数は回数選別にも上位選択にも依存しない。AD-2 の pairs は拡張せず、両 formatter に共通の keyword-only `total_count: int | None = None` として総数を別渡しする。`None` は割合なし、非負整数は割合あり。非空 pairs では総数は正かつ各回数以上で、上位選択に依存しない全件総和でなければならない。CLI が事前条件を保証し、formatter は再取得・再計数しない。空 pairs では総数0でも百分率を計算せず従来の空出力を返す。一引数の formatter 呼出しは維持する。
 
 ### AD-6 — 百分率の意味・精度・互換性を共有する [ADOPTED]
 
@@ -79,9 +84,15 @@ flowchart TD
 
 ### AD-7 — 上位選択後の表示順を CLI が単独所有する [ADOPTED]
 
-- **Binds:** FR-5、RULE-2、CLI・aggregator・両 formatter。
+- **Binds:** FR-5、FR-6、RULE-2、CLI・aggregator・両 formatter。
 - **Prevents:** 全語を単語順にしてから上位を選ぶこと、形式別のソート、割合の分母や選択語の変化。
 - **Rule:** CLI は既存の頻度上位選択を終えた後、形式分岐より前の一か所で表示順を決める。省略/count は選択列をそのまま使い、word のときだけ選択済みペアを正規化語の Unicode 符号位置昇順にした新列を作る。ロケール照合・再正規化・再計数・追加の件数制限をしない。counts、全件総数、選択語と回数を変えず、空列は空のまま。両 formatter は同じ表示列を順序保存する。上位選択 API に表示順を渡さず、formatter に sort 引数を追加しない。具体的な引数・ヘルプ・失敗順序は結果表示順 feature spine AD-102 と [採用済み OpenSpec](../../../openspec/specs/result-ordering/spec.md) に従う。
+
+### AD-8 — 元の全件計数を保持して回数選別する [ADOPTED]
+
+- **Binds:** FR-6、RULE-2、RULE-4、RULE-5、CLI・aggregator・両 formatter。
+- **Prevents:** 正規化前または上位選択後の選別、選別で割合分母を減らすこと、形式ごとの独自選別と破壊的変更。
+- **Rule:** aggregator の回数選別は、正規化・合算済みの全件 `Counter[str]` と CLI 検証済みの整数 N（1以上、既定1）を受け、回数が N 以上の項目だけを持つ新しい `Counter[str]` を返す純粋処理とする。元 counts と実回数を変更しない。CLI は一度だけ計数し、割合指定時は元 counts の総数を AD-5 に従って取得し、別 Counter の選別結果を既存の上位選択へ渡し、その後だけ AD-7 の表示整列を行う。除外語で件数不足を補わず、両 formatter には同じ選択済み列と元 counts 由来の総数を渡す。全除外・空では既存の空出力と正常終了を維持し、割合計算は行わない。省略と N=1 は同じ入力・既存オプションの追加前 stdout / stderr / 終了コードを維持する。CLI の引数解析・検査・終了の所有を維持し、指定形式・重複・解析→top下限→N下限→入力の順序・ヘルプは最小出現回数 feature AD-101 と [採用済み OpenSpec](../../../openspec/specs/minimum-word-count/spec.md) に従う。
 
 ## Stack
 
@@ -98,6 +109,7 @@ flowchart TD
 割合追加も依存追加なし。Python 3.14 公式文書の [divmod](https://docs.python.org/3.14/library/functions.html#divmod) と [json](https://docs.python.org/3.14/library/json.html#json.dumps) を再確認し、現行の整数演算・文字列の JSON 化はコードと試験でも照合した。最新版を採用する宣言ではなく、上表は実行環境の観測値である。
 
 表示順追加も標準ライブラリのみ。Python 3.14 公式文書の [sorted](https://docs.python.org/3.14/library/functions.html#sorted) と [argparse](https://docs.python.org/3.14/library/argparse.html) を再確認し、実コードの選択後ソートと choices/default の用途を照合した。公式文書の追従版を実環境・対応版の保証とはしない。
+最小出現回数も依存追加なし。[Counter](https://docs.python.org/3.14/library/collections.html#collections.Counter) と argparse の公式文書を再確認し、別 Counter の生成と CLI 検査の用途を現コードで照合した。確認時の公式文書は3.14.10、実行環境は3.14.9であり、最新版への更新を宣言しない。
 
 ## Structural Seed
 
@@ -108,7 +120,8 @@ flowchart LR
     FILE[Local UTF-8 file] --> READ[Read text]
     READ --> TOKENS[Extract and casefold]
     TOKENS --> COUNTS[Full counts]
-    COUNTS --> TOP[Ordered top pairs]
+    COUNTS --> FILTER[aggregator: new Counter with count >= N]
+    FILTER --> TOP[Ordered top pairs]
     COUNTS -->|only when percent selected| TOTAL[Full count sum]
     TOP --> ORDER[CLI: count unchanged / word ascending]
     ORDER --> FORMAT[Text or JSON serialization]
@@ -128,17 +141,24 @@ flowchart LR
 | FR-3 テキスト・JSON 出力 | formatters、CLI | AD-1、AD-2、AD-3 |
 | FR-4 任意の割合表示 | aggregator、CLI、formatters | AD-1、AD-2、AD-4、AD-5、AD-6 |
 | FR-5 上位結果の表示順選択 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-7 |
+| FR-6 最小出現回数の指定 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-8 |
 | RULE-1 casefold、追加 Unicode 正規化なし | tokenizer、aggregator | AD-2 |
 | RULE-2 頻度上位選択と選択後の表示順 | aggregator、CLI、formatters | AD-2、AD-7 |
 | RULE-3 入力失敗時の通知・失敗終了 | sources、CLI | AD-3 |
 | RULE-4 全件分母・未指定互換 | aggregator、CLI、formatters | AD-5、AD-6 |
+| RULE-5 正規化・合算後の包含下限と実回数保持 | aggregator、CLI | AD-8 |
+| 最小出現回数PRD FR-102 ヘルプ・RULE-105 引数検査 | CLI、tests | 最小出現回数 feature AD-101 と採用済み minimum-word-count 仕様。下記の受入境界 |
 | 割合追加PRD FR-103 ヘルプ・FR-104 試験 | CLI、tests | 割合の採用済み OpenSpec のヘルプ・自動試験要求。下記の受入境界 |
 | 表示順追加PRD FR-104 ヘルプ・FR-105 引数エラー、MVP scope 試験・回帰 | CLI、tests | 結果表示順 feature AD-102 と採用済み result-ordering 仕様。下記の受入境界 |
-| 初回範囲と成果指標 | PRD の MVP scope / Success metrics | 初回は既存機能のみ、割合は r-bf01ce20、表示順は r-eb5d076e による追加。成果指標による受入判定は範囲外、利用者成果は未検証、数値未設定 |
+| 初回範囲と成果指標 | PRD の MVP scope / Success metrics | 初回は既存機能のみ、割合は r-bf01ce20、表示順は r-eb5d076e、最小出現回数は r-27ff147e による追加。成果指標による受入判定は範囲外、利用者成果は未検証、数値未設定 |
 
 実装の整合は `tests/` の総数・両形式・丸め境界・空・未指定の文字列互換性・ヘルプ・失敗経路の試験で確認する。割合の詳細は feature spine AD-101・AD-102 と採用済み OpenSpec を参照する。追加PRDとfeature spineの「追加前」「設計のみ」は来歴であり、現行状態はコードを正とする。英語helpの説明要素は自動試験で確認されているが、明瞭性は `.planning/phases/01-r-bf01ce20-wordfreq-text-json/01-VERIFICATION.md` の本文と UAT に従い人の受入待ちを維持する。文書確定や試験成功を人の受入の代わりにしない。
 
+最小出現回数の追加範囲は r-27ff147e の FR-6 / RULE-5 と RULE-2 / RULE-4 の接続であり、成果指標の受入除外は維持する。実装の整合は `tests/test_aggregator.py` と `tests/test_cli.py` の包含境界、casefold 合算、新 Counter・元計数不変、選別→top→sort、選別前の割合分母、既定互換、両形式・空・引数検査・help・入力失敗で確認する。Phase 04 の [検証本文](../../../.planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-VERIFICATION.md) は自動機能検証成功と `human_needed` を区別している。英語help・エラーの明瞭性、成果や受入の誤称がないかの人の確認は未実施で、transparency禁止の `unverified` / `flagged` を保持する。UAT の pass・完了表示や本書の final を人の承認に変換しない。
+
 ## Deferred
+
+- **最小出現回数の下位契約:** feature AD-101・AD-102 と採用済み minimum-word-count 仕様の指定形式・重複・検査順・空・失敗・ヘルプは既決として維持する。古い未実装sort/percentの記述は来歴であり、現在の接続は AD-5・AD-7・AD-8 に従う。別条件の絞り込み、独自の巨大整数保証や桁数制限解除は追加要求が承認された時点で見直す。関数の局所構造・試験名・パーサ内部の実装方法はコードに委ね、既存オプション文法を変えない。
 
 - **表示順の下位契約:** 結果表示順 feature spine AD-101・AD-102 と採用済み result-ordering 仕様が既定/count/word、既定10件、引数検証・重複・優先順、両形式・空・入力失敗・helpを固定している。実装前という追加PRD・feature spineの記述は来歴であり、現行実装はコードを正とする。逆順・ロケール順・第三の順序は未承認の範囲追加で、別依頼時のみ再検討する。
 
