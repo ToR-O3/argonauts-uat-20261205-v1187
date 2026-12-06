@@ -100,6 +100,170 @@ def test_exclude_outputs(tmp_path, output_format, content, exclusions, options, 
         assert (comparison.returncode, comparison.stdout, comparison.stderr) == (0, expected, "")
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tb\t66.67%\n"),
+    ("json", '[{"word": "b", "count": 2, "percent": "66.67"}]\n'),
+])
+def test_exclude_integration_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a b b c", encoding="utf-8")
+    result = run_cli(path, "--exclude", "a", "--top", "1", "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,rows", [
+    ("a a a z z z z b b c", ("--top", "2", "--sort", "word"),
+     [("b", 2, "28.57"), ("z", 4, "57.14")]),
+    ("a a a a zebra zebra zebra beta beta cc cc d",
+     ("--min-count", "2", "--min-length", "3", "--top", "1", "--percent"),
+     [("zebra", 3, "37.50")]),
+], ids=["S149-top-before-display", "minima-denominator-eight"])
+def test_exclude_integration(tmp_path, output_format, content, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    assert_min_length_rows(run_cli(path, "--exclude", "a", "--format", output_format, *options),
+                           output_format, "--percent" in options, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent):
+    from collections import Counter
+    import builtins
+    import wordfreq.__main__ as cli
+
+    calls, values = [], {}
+    full = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2, "d": 1})
+    expected = {
+        "count_words": full,
+        "exclude_counts": Counter({"zebra": 3, "beta": 2, "cc": 2, "d": 1}),
+        "filter_min_count": Counter({"zebra": 3, "beta": 2, "cc": 2}),
+        "filter_by_length": Counter({"zebra": 3, "beta": 2}),
+        "top_words": [("zebra", 3), ("beta", 2)],
+    }
+    originals = {name: getattr(cli, name) for name in expected}
+    normalize_real = cli.normalize_exclusions
+    total_real = cli.total_words
+    formatter_name = "format_json" if output_format == "json" else "format_text"
+    formatter_real = getattr(cli, formatter_name)
+
+    def normalize(raw):
+        calls.append("normalize")
+        assert raw == ["A", "a"]
+        values["excluded"] = normalize_real(raw)
+        assert values["excluded"] == frozenset({"a"})
+        return values["excluded"]
+
+    predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
+                    "filter_by_length": "filter_min_count", "top_words": "filter_by_length"}
+
+    def wrap(name):
+        def spy(*args):
+            calls.append(name)
+            if name in predecessors:
+                assert args[0] is values[predecessors[name]]
+            if name == "exclude_counts":
+                assert args[1] is values["excluded"]
+            elif name in ("filter_min_count", "top_words"):
+                assert args[1] == 2
+            elif name == "filter_by_length":
+                assert args[1] == 3
+            result = originals[name](*args)
+            assert result == expected[name]
+            if name != "count_words":
+                assert result is not args[0]
+            values[name] = result
+            return result
+        return spy
+
+    def total(counts):
+        calls.append("total")
+        assert percent and counts is values["exclude_counts"]
+        assert total_real(counts) == 8
+        return 8
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert pairs is values["top_words"]
+        values["display"] = builtins.sorted(pairs, key=key)
+        assert values["display"] == [("beta", 2), ("zebra", 3)]
+        return values["display"]
+
+    def formatter(pairs, **kwargs):
+        calls.append("formatter")
+        assert pairs is values["display"]
+        assert kwargs == ({"total_count": 8} if percent else {})
+        return formatter_real(pairs, **kwargs)
+
+    for name in expected:
+        monkeypatch.setattr(cli, name, wrap(name))
+    monkeypatch.setattr(cli, "normalize_exclusions", normalize)
+    monkeypatch.setattr(cli, "total_words", total)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    monkeypatch.setattr(cli, formatter_name, formatter)
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    options = [str(path), "--exclude", "A", "--exclude", "a", "--min-count", "2",
+               "--min-length", "3", "--top", "2", "--sort", "word", "--format", output_format]
+    with pytest.raises(SystemExit) as exited:
+        cli.main(options + (["--percent"] if percent else []))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
+                           output_format, percent, [("beta", 2, "25.00"), ("zebra", 3, "37.50")])
+    assert calls == (["normalize", "count_words", "exclude_counts"] + (["total"] if percent else [])
+                     + ["filter_min_count", "filter_by_length", "top_words", "sort", "formatter"])
+    assert all(values[name] == result for name, result in expected.items())
+
+
+@pytest.mark.parametrize("mutation", ["before-exclusion", "after-minima", "word-first"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_integration_mutations(tmp_path, mutation):
+    replacements = {
+        "before-exclusion": ("total_words(remaining_counts)", "total_words(counts)"),
+        "after-minima": ("total_words(remaining_counts)",
+                         "total_words(filter_by_length(filter_min_count(remaining_counts, args.min_count), args.min_length))"),
+        "word-first": ("pairs = top_words(length_filtered_counts, args.top)",
+                       "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+    }
+    target = "test_exclude_integration_tracer" if mutation == "before-exclusion" else "test_exclude_integration"
+    assert_exclude_fault_copy(tmp_path, replacements[mutation], target)
+
+
+def assert_exclude_fault_copy(tmp_path, replacement, target):
+    """Require real assertion RED and restored GREEN in a disposable product copy."""
+    import xml.etree.ElementTree as ET
+
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    shutil.copy2(ROOT / "tests/test_cli.py", repo / "tests/test_cli.py")
+    path = repo / "wordfreq/__main__.py"
+    original = path.read_text(encoding="utf-8")
+    old, new = replacement
+    assert original.count(old) == 1
+    path.write_text(original.replace(old, new), encoding="utf-8")
+    report = tmp_path / "result.xml"
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q",
+               "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(report),
+               "tests/test_cli.py::" + target, "-k", "not wave_terminal"]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    fault = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    evidence = ET.parse(report).getroot()
+    assert fault.returncode == 1, fault.stdout + fault.stderr
+    assert evidence.findall(".//failure") and not evidence.findall(".//error"), fault.stdout
+    assert all("AssertionError" in (failure.text or "") for failure in evidence.findall(".//failure"))
+    shutil.copy2(report, tmp_path / "fault.xml")
+    (tmp_path / "fault.log").write_text(fault.stdout + fault.stderr, encoding="utf-8")
+    path.write_text(original, encoding="utf-8")
+    restored = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    (tmp_path / "restored.log").write_text(restored.stdout + restored.stderr, encoding="utf-8")
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert not ET.parse(report).getroot().findall(".//failure")
+
+
 @pytest.mark.parametrize("value,code,expected", [
     ("-5", 0, "1\t5\n1\tpear\n"),
     ("-1e3", 2, ""),
