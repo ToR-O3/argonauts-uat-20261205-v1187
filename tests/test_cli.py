@@ -264,6 +264,133 @@ def assert_exclude_fault_copy(tmp_path, replacement, target):
     assert not ET.parse(report).getroot().findall(".//failure")
 
 
+@pytest.mark.parametrize("case", [
+    pytest.param((content, output_format, percent, sort),
+                 id=("representative" if sort is None else "wave_terminal")
+                 + f"-{reason}-{output_format}-{percent}-{sort}")
+    for reason, content in (("S165-all", "a a"), ("S170-empty", ""), ("S170-symbols", "   !!!"))
+    for output_format in ("text", "json") for percent in (False, True)
+    for sort in (None, "count", "word")
+])
+def test_exclude_percent(tmp_path, case):
+    content, output_format, percent, sort = case
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    options = ([] if sort is None else ["--sort", sort]) + (["--percent"] if percent else [])
+    result = run_cli(path, "--exclude", "a", "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "" if output_format == "text" else "[]\n", "")
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param((exclusions, top, minimum_count, minimum_length, sort, percent, output_format),
+                 id=("representative" if (top, minimum_count, minimum_length, sort, percent) ==
+                     (None, None, None, None, False) else "wave_terminal")
+                 + f"-{exclusions}-{top}-{minimum_count}-{minimum_length}-{sort}-{percent}-{output_format}")
+    for exclusions in ((), ("absent",), ("absent", "absent"))
+    for top in (None, 1, 2, 20) for minimum_count in (None, 1, 2)
+    for minimum_length in (None, 1, 3) for sort in (None, "count", "word")
+    for percent in (False, True) for output_format in ("text", "json")
+])
+def test_exclude_compatibility(tmp_path, case):
+    exclusions, top, minimum_count, minimum_length, sort, percent, output_format = case
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    # Fixed candidate tables, not product selection/percentage/formatter functions.
+    tables = {
+        (False, False): [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67"), ("d", 1, "8.33")],
+        (True, False): [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        (False, True): [("zebra", 3, "25.00"), ("beta", 2, "16.67")],
+        (True, True): [("zebra", 3, "25.00"), ("beta", 2, "16.67")],
+    }
+    rows = tables[minimum_count == 2, minimum_length == 3][:10 if top is None else top]
+    if sort == "word":
+        rows = sorted(rows, key=lambda row: row[0])
+    options = [arg for value in exclusions for arg in ("--exclude", value)]
+    for flag, value in (("--top", top), ("--min-count", minimum_count),
+                        ("--min-length", minimum_length), ("--sort", sort)):
+        if value is not None:
+            options.extend((flag, value))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("exclusions", [(), ("absent",), ("absent", "absent")])
+@pytest.mark.parametrize("top,words", [
+    pytest.param(None, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj"], id="wave_terminal-default-ten"),
+    pytest.param(20, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj", "kk", "ll"], id="wave_terminal-top-twenty"),
+])
+def test_exclude_compatibility_large(tmp_path, output_format, exclusions, top, words):
+    path = tmp_path / "input.txt"
+    path.write_text("ll kk jj ii hh gg ff ee dd cc bb aa", encoding="utf-8")
+    options = [arg for value in exclusions for arg in ("--exclude", value)]
+    if top is not None:
+        options.extend(("--top", top))
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options),
+                           output_format, False, [(word, 1, "8.33") for word in words])
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param((output_format, percent, sort),
+                 id=("representative" if sort is None else "wave_terminal")
+                 + f"-{output_format}-{percent}-{sort}")
+    for output_format in ("text", "json") for percent in (False, True) for sort in (None, "count", "word")
+])
+def test_exclude_read_only(tmp_path, case):
+    output_format, percent, sort = case
+    repo = tmp_path / "cold-repo"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if (ROOT / ".gitignore").exists():
+        shutil.copy2(ROOT / ".gitignore", repo / ".gitignore")
+    subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+    subprocess.run(["git", "add", "wordfreq"], cwd=repo, check=True)
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    path, neighbor = inputs / "input.txt", inputs / "neighbor.bin"
+    content, adjacent = b"a a a a zebra zebra zebra beta beta cc cc d", b"\x00unchanged\xff"
+    path.write_bytes(content)
+    neighbor.write_bytes(adjacent)
+    before_files = {item.relative_to(repo): item.read_bytes() for item in repo.rglob("*")
+                    if item.is_file() and ".git" not in item.relative_to(repo).parts}
+    status_command = ["git", "status", "--porcelain", "--untracked-files=all"]
+    before = subprocess.run(status_command, cwd=repo, capture_output=True, check=True).stdout
+    options = ([] if sort is None else ["--sort", sort]) + (["--percent"] if percent else [])
+    env = os.environ.copy()
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    result = subprocess.run([sys.executable, "-m", "wordfreq", str(path), "--exclude", "a",
+                             "--min-count", "2", "--min-length", "3", "--top", "2",
+                             "--format", output_format, *options],
+                            cwd=repo, env=env, capture_output=True, text=True, timeout=10)
+    rows = ([("beta", 2, "25.00"), ("zebra", 3, "37.50")] if sort == "word"
+            else [("zebra", 3, "37.50"), ("beta", 2, "25.00")])
+    assert_min_length_rows(result, output_format, percent, rows)
+    after = subprocess.run(status_command, cwd=repo, capture_output=True, check=True).stdout
+    assert after == before
+    assert path.read_bytes() == content and neighbor.read_bytes() == adjacent
+    assert set(inputs.iterdir()) == {path, neighbor}
+    # Bytecode is runtime scratch in this cold copy, never a tracked product change.
+    after_files = {item.relative_to(repo): item.read_bytes() for item in repo.rglob("*")
+                   if item.is_file() and ".git" not in item.relative_to(repo).parts
+                   and "__pycache__" not in item.parts}
+    assert after_files == before_files
+
+
+@pytest.mark.parametrize("mutation", ["zero-division", "default-exclusion"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_regression_mutations(tmp_path, mutation):
+    replacements = {
+        "zero-division": ('    formatter = format_json if args.format == "json" else format_text',
+                          '    if args.percent:\n        _ = 100 / total_count\n'
+                          '    formatter = format_json if args.format == "json" else format_text'),
+        "default-exclusion": ('excluded = normalize_exclusions(args.exclude)',
+                              'excluded = normalize_exclusions(["a"] if not args.exclude or "absent" in args.exclude else args.exclude)'),
+    }
+    target = "test_exclude_percent" if mutation == "zero-division" else "test_exclude_compatibility"
+    assert_exclude_fault_copy(tmp_path, replacements[mutation], target)
+
+
 @pytest.mark.parametrize("value,code,expected", [
     ("-5", 0, "1\t5\n1\tpear\n"),
     ("-1e3", 2, ""),
