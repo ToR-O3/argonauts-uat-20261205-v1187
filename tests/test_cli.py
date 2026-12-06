@@ -1149,6 +1149,112 @@ class MinLengthGuardTests(unittest.TestCase):
                 self.assertEqual((stdout.getvalue(), stderr.getvalue()), (result.stdout, result.stderr))
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tbb\t40.00%\n"),
+    ("json", '[{"word": "bb", "count": 2, "percent": "40.00"}]\n'),
+])
+def test_min_length_combined_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a bb bb ccc", encoding="utf-8")
+    result = run_cli(path, "--min-length", 2, "--min-count", 2,
+                     "--top", 1, "--sort", "word", "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def assert_min_length_rows(result, output_format, percent, rows):
+    """Serialize fixed test data only; never call a product selector or formatter."""
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([
+            dict(word=word, count=count, **({"percent": share} if percent else {}))
+            for word, count, share in rows
+        ], ensure_ascii=True) + "\n"
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        for item in json.loads(result.stdout):
+            assert list(item) == (["word", "count", "percent"] if percent else ["word", "count"])
+            assert type(item["count"]) is int
+            if percent:
+                assert type(item["percent"]) is str and "%" not in item["percent"]
+
+
+@pytest.mark.parametrize("minimum_length", [None, 1])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 1, 2, 3])
+@pytest.mark.parametrize("top", [None, 1, 2, 20])
+def test_min_length_default_compatibility(tmp_path, minimum_length, output_format, percent, sort, minimum_count, top):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    # Candidate tables are independent, fixed frequency/percentage oracles.
+    candidates = {
+        None: [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67"), ("d", 1, "8.33")],
+        1: [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67"), ("d", 1, "8.33")],
+        2: [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        3: [("a", 4, "33.33"), ("zebra", 3, "25.00")],
+    }
+    rows = candidates[minimum_count][:10 if top is None else top]
+    if sort == "word":
+        rows = sorted(rows, key=lambda row: row[0])
+    options = []
+    for flag, value in (("--min-length", minimum_length), ("--min-count", minimum_count),
+                        ("--sort", sort), ("--top", top)):
+        if value is not None:
+            options.extend((flag, value))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("minimum_length", [None, 1])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_min_length_default_compatibility_canonical(tmp_path, minimum_length, output_format):
+    path = tmp_path / "input.txt"
+    path.write_text("A a bb", encoding="utf-8")
+    options = () if minimum_length is None else ("--min-length", minimum_length)
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options),
+                           output_format, False, [("a", 2, "66.67"), ("bb", 1, "33.33")])
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 1, 2, 3])
+@pytest.mark.parametrize("top", [None, 1, 2, 20])
+def test_min_length_combination_matrix(tmp_path, output_format, percent, sort, minimum_count, top):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    candidates = {
+        None: [("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        1: [("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        2: [("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        3: [("zebra", 3, "25.00")],
+    }
+    rows = candidates[minimum_count][:10 if top is None else top]
+    if sort == "word":
+        rows = sorted(rows, key=lambda row: row[0])
+    options = ["--min-length", 2]
+    for flag, value in (("--min-count", minimum_count), ("--sort", sort), ("--top", top)):
+        if value is not None:
+            options.extend((flag, value))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("count,short_count,share", [(1, 31, "3.13"), (201, 19799, "1.01")])
+def test_min_length_percent_half_up(tmp_path, output_format, count, short_count, share):
+    path = tmp_path / "input.txt"
+    path.write_text("bb " * count + "a " * short_count, encoding="utf-8")
+    result = run_cli(path, "--min-length", 2, "--min-count", 1, "--percent", "--format", output_format)
+    assert_min_length_rows(result, output_format, True, [("bb", count, share)])
+
+
 class MinCountValidationContractTests(unittest.TestCase):
     def test_min_count_validation_contract(self):
         from contextlib import redirect_stdout, redirect_stderr
