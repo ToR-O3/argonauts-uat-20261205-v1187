@@ -9,7 +9,7 @@ created: "2026-12-06"
 
 # Phase 04 — Validation Strategy
 
-本書は実装時の検証契約であり、新機能の試験成功を表すものではない。RESEARCH.md の Validation Architecture を入力とする。計画確定時に task 番号との対応を照合する。
+本書は実装時の検証契約であり、新機能の試験成功を表すものではない。RESEARCH.md の Validation Architecture と確定PLAN2本・4tasksを対応付ける。statusはdraft、全taskはpending/unexecuted、nyquist_compliantとwave_0_completeはfalseを維持する。計画時の既存基線はCLI311 passed / Full357 passedであり、新機能の検証結果ではない。
 
 ## Test Infrastructure
 
@@ -18,7 +18,7 @@ created: "2026-12-06"
 | Framework | 既存 pytest（調査実測9.2.0） |
 | Config file | pyproject.toml の既存dev宣言。新基盤なし |
 | Quick run command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py` |
-| Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q` |
+| Full suite command | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q .` |
 | Estimated runtime | 調査観測CLI約14秒・全体約20秒。保証値ではない |
 
 ## Sampling Rate
@@ -33,11 +33,28 @@ created: "2026-12-06"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| tracer（計画で番号確定） | 01 | 1 | REQ-10 | 計画のregisterを参照 | 正常経路・元Counter不変・境界一致 | unit/E2E/spy | Quick + `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-27ff147e-unit" -q tests/test_aggregator.py` | 既存ファイルあり、新試験は未作成 | pending |
-| 引数契約（計画で番号確定） | 計画で確定 | 計画で確定 | REQ-10 | 計画のregisterを参照 | ASCII・重複・エラー優先順・読取なし | parser/E2E/mock | Quick | 既存ファイルあり、新試験は未作成 | pending |
-| help/互換（計画で番号確定） | 計画で確定 | 計画で確定 | REQ-10, REQ-11 | 計画のregisterを参照 | 入力なしhelp・stdout/stderr/exit維持 | E2E/mock | Quick + Full | 既存ファイルあり、新試験は未作成 | pending |
+| 04-01-01 | 04-01 | 1 | REQ-10 | T-04-01, T-04-02, T-04-SC | 正常経路・元Counter不変・境界一致 | unit/実subprocess E2E | Quick + Full（下記verifyペア） | tests/test_cli.py, tests/test_aggregator.pyは既存、新試験未作成 | pending / unexecuted |
+| 04-01-02 | 04-01 | 1 | REQ-10 | T-04-01, T-04-SC | top前の選別・非破壊・空・固定互換 | unit/E2E/composition spy | Quick + Full（下記verifyペア） | 既存ファイルあり、新試験未作成 | pending / unexecuted |
+| 04-02-01 | 04-02 | 2 | REQ-10 | T-04-03, T-04-05, T-04-SC | exact-only・ASCII全出現解析・最後値・読取なし | parser/実subprocess E2E/mock | Quick + Full（下記verifyペア） | tests/test_cli.pyは既存、新試験未作成 | pending / unexecuted |
+| 04-02-02 | 04-02 | 2 | REQ-10, REQ-11 | T-04-04, T-04-05, T-04-SC | エラー優先順・InputError・入力なしhelp | E2E/mock | Quick + Full（下記verifyペア） | 既存ファイルあり、新試験未作成 | pending / unexecuted |
 
-差分仕様の全シナリオの具体的チェックリストは `04-RESEARCH.md` の対応表。全シナリオを PLAN の task と結び付ける。省略/明示1、casefold、同数順、top前の選別、候補不足、両形式、全除外/空、exact-only、先頭ゼロ、不正字面、重複、下限、解析/意味/読込の順、入力復号失敗、helpを含む。
+全taskのコマンド契約（checkout root、各automated直後のfails_whenが拘束）:
+<verify>
+<automated>PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-cli" -q tests/test_cli.py</automated>
+<fails_when>非0終了、no tests ran/収集0件、FAILED/ERROR、専用assertionの不一致、またはread禁止ケースでMockが呼ばれる。</fails_when>
+<automated>PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider --basetemp="$TMPDIR/r-bf01ce20-baseline" -q .</automated>
+<fails_when>非0終了、収集0件、FAILED/ERROR、新機能または既存回帰の失敗、mutation復元後も残るassertion不一致。</fails_when>
+</verify>
+
+全23シナリオの原文見出しと具体的期待値は04-01-PLAN.mdの全シナリオ表で一元管理する。task mapは次のとおり（この番号は表の順であり新しい仕様IDではない）:
+| Task ID | Spec scenarios | 主な追加試験symbol |
+|---|---|---|
+| 04-01-01 | 1 | test_min_count_threshold_e2e / test_filter_min_count_threshold_nonmutating |
+| 04-01-02 | 2〜9 | test_min_count_output_boundaries / test_min_count_default_compatibility / test_min_count_composition_order / test_filter_min_count_empty_and_large |
+| 04-02-01 | 10〜15 | test_min_count_exact_option_e2e / test_min_count_valid_syntax / test_min_count_invalid_syntax_before_read |
+| 04-02-02 | 16〜23 | test_min_count_error_precedence / test_min_count_input_errors / test_min_count_help_contract |
+
+REQ-10は1〜22、REQ-11は23。D-01〜D-12とRULE-101〜105の四源監査は04-01-PLAN.md、fallbackと仮定は04-02-PLAN.mdを参照。shared CLI/test_cliのため04-02 depends_on:[04-01]、waveは1→2で同wave並行競合なし。T-04-SCは各plan予約の共通ID、通常threatは01〜05で重複なし。
 
 ## Wave 0 Requirements
 
@@ -45,7 +62,7 @@ created: "2026-12-06"
 
 ## Manual-Only Verifications
 
-通常の契約はすべて自動試験可能。調査 A1（極端桁数の受入意図）は未承認であり、本書で受入範囲を勝手に固定しない。計画担当が既存の確定仕様から解消できない場合、人への問いとして返す。
+通常の契約はすべて自動試験可能。調査A1（極端桁数の受入意図）は未承認で、新上限・無制限保証を固定せず04-02のprecision backstopへ保持する。公式REQ-11 unclassified edge（U1）はunresolved/flaggedのまま期末verification checkpointへ渡す。証拠/回答なしならhuman_needed(reason=insufficient_spec)を残す。P1の透明性prohibitionは公式projectProhibitionsのdescriptor-less射影でありunverified/flagged:true、人の受入や利用者成果と自動試験成功を同一視しない。計画担当は人の回答・公式選択肢を創作していない。
 
 ## Validation Sign-Off
 
