@@ -807,3 +807,29 @@ class MinCountPipelineTests(unittest.TestCase):
             self.assertEqual(calls, ["count", "filter", "top"])
             self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
             self.assertIsNot(values["counts"], values["filtered"])
+
+
+class MinCountHelpTests(unittest.TestCase):
+    def test_min_count_help_tracer(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from wordfreq.__main__ import FileSource, main
+
+        result = run_cli("--help")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertTrue(result.stdout)
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(FileSource, "read_text", side_effect=AssertionError("input must not be read")) as read, \
+             redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+            main(["--help"])
+        self.assertEqual(exited.exception.code, 0)
+        read.assert_not_called()
+        self.assertEqual((stdout.getvalue(), stderr.getvalue()), (result.stdout, ""))
+        help_text = " ".join(result.stdout.split())
+        for meaning in (
+            "--min-count N", "keep words with count >= N", "default: 1",
+            "count: descending frequency", "word: ascending Unicode code point order",
+            "rounded half up to 2 decimal places",
+        ):
+            self.assertIn(meaning, help_text)
