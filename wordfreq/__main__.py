@@ -3,7 +3,7 @@ import argparse
 import re
 import sys
 
-from .aggregator import count_words, filter_min_count, top_words, total_words
+from .aggregator import count_words, filter_by_length, filter_min_count, top_words, total_words
 from .formatters import format_json, format_text
 from .sources import FileSource, InputError
 from .tokenizer import iter_tokens
@@ -21,7 +21,7 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
-        return [item for item in candidates if item[1] != "--min-count"]
+        return [item for item in candidates if item[1] not in {"--min-count", "--min-length"}]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
+    )
+    parser.add_argument(
+        "--min-length", type=int, default=1, metavar="N",
+        help=("keep words with length >= N; integer >= 1; default: 1; "
+              "Unicode code points after casefold"),
     )
     parser.add_argument(
         "--sort", choices=["count", "word"], default="count",
@@ -56,6 +61,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--top must be >= 1")
     if args.min_count < 1:
         parser.error("--min-count must be >= 1")
+    if args.min_length < 1:
+        parser.error("--min-length must be >= 1")
     try:
         text = FileSource(args.filename).read_text()
     except InputError as error:
@@ -64,7 +71,8 @@ def main(argv: list[str] | None = None) -> None:
     counts = count_words(iter_tokens(text))
     total_count = total_words(counts) if args.percent else None
     filtered_counts = filter_min_count(counts, args.min_count)
-    pairs = top_words(filtered_counts, args.top)
+    length_filtered_counts = filter_by_length(filtered_counts, args.min_length)
+    pairs = top_words(length_filtered_counts, args.top)
     if args.sort == "word":
         pairs = sorted(pairs, key=lambda wc: wc[0])
     formatter = format_json if args.format == "json" else format_text
