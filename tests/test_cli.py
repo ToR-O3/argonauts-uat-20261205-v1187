@@ -6,6 +6,34 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import tempfile
+import unittest
+
+
+class MinLengthTracerTests(unittest.TestCase):
+    def test_min_length_tracer(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+            path = Path(directory) / "input.txt"
+            path.write_text("a bb ccc bb", encoding="utf-8")
+            for output_format, expected in (
+                ("text", "2\tbb\n1\tccc\n"),
+                ("json", '[{"word": "bb", "count": 2}, {"word": "ccc", "count": 1}]\n'),
+            ):
+                result = run_cli(path, "--min-length", "2", "--format", output_format)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, expected, ""))
+
+
+class MinCountTracerTests(unittest.TestCase):
+    def test_min_count_tracer(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+            path = Path(directory) / "input.txt"
+            path.write_text("apple apple apple banana banana cherry", encoding="utf-8")
+            for output_format, expected in (
+                ("text", "3\tapple\n2\tbanana\n"),
+                ("json", '[{"word": "apple", "count": 3}, {"word": "banana", "count": 2}]\n'),
+            ):
+                result = run_cli(path, "--min-count", "2", "--format", output_format)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, expected, ""))
 
 import pytest
 
@@ -17,6 +45,230 @@ def run_cli(*args):
         [sys.executable, "-m", "wordfreq", *map(str, args)],
         cwd=ROOT, capture_output=True, text=True, timeout=10,
     )
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\ta\t66.67%\n1\tb\t33.33%\n"),
+    ("json", '[{"word": "a", "count": 2, "percent": "66.67"}, {"word": "b", "count": 1, "percent": "33.33"}]\n'),
+], ids=["text", "json"])
+def test_percent_two_thirds_e2e(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a b", encoding="utf-8")
+    result = run_cli(path, "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        items = json.loads(result.stdout)
+        assert [(item["word"], item["count"]) for item in items] == [("a", 2), ("b", 1)]
+        assert all(type(item["count"]) is int for item in items)
+        assert all(type(item["percent"]) is str and "%" not in item["percent"] for item in items)
+
+
+@pytest.mark.parametrize("output_format,top,expected", [
+    ("text", 1, "2\tapple\t50.00%\n"),
+    ("text", 3, "2\tapple\t50.00%\n1\tbanana\t25.00%\n1\tcherry\t25.00%\n"),
+    ("json", 1, '[{"word": "apple", "count": 2, "percent": "50.00"}]\n'),
+    ("json", 3, '[{"word": "apple", "count": 2, "percent": "50.00"}, {"word": "banana", "count": 1, "percent": "25.00"}, {"word": "cherry", "count": 1, "percent": "25.00"}]\n'),
+    (None, 1, "2\tapple\t50.00%\n"),
+    (None, 3, "2\tapple\t50.00%\n1\tbanana\t25.00%\n1\tcherry\t25.00%\n"),
+], ids=["text-top1", "text-top3", "json-top1", "json-top3", "default-top1", "default-top3"])
+def test_percent_top_denominator(tmp_path, output_format, top, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("apple apple banana cherry", encoding="utf-8")
+    options = () if output_format is None else ("--format", output_format)
+    result = run_cli(path, "--percent", "--top", top, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,text_expected,json_expected", [
+    ("apple apple", "2\tapple\t100.00%\n", '[{"word": "apple", "count": 2, "percent": "100.00"}]\n'),
+    ("rare " + "common " * 31, "31\tcommon\t96.88%\n1\trare\t3.13%\n", '[{"word": "common", "count": 31, "percent": "96.88"}, {"word": "rare", "count": 1, "percent": "3.13"}]\n'),
+    ("rare " * 201 + "common " * 19799, "19799\tcommon\t99.00%\n201\trare\t1.01%\n", '[{"word": "common", "count": 19799, "percent": "99.00"}, {"word": "rare", "count": 201, "percent": "1.01"}]\n'),
+    ("a b c", "1\ta\t33.33%\n1\tb\t33.33%\n1\tc\t33.33%\n", '[{"word": "a", "count": 1, "percent": "33.33"}, {"word": "b", "count": 1, "percent": "33.33"}, {"word": "c", "count": 1, "percent": "33.33"}]\n'),
+], ids=["single", "half-32", "half-20000", "no-adjustment"])
+def test_percent_rounding_e2e(tmp_path, output_format, content, text_expected, json_expected):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = text_expected if output_format == "text" else json_expected
+    result = run_cli(path, "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "1\ta\t50.00%\n1\tb\t50.00%\n"),
+    ("json", '[{"word": "a", "count": 1, "percent": "50.00"}, {"word": "b", "count": 1, "percent": "50.00"}]\n'),
+])
+@pytest.mark.parametrize("options", [("--percent",), ("--percent", "--percent"), ("--perc",), ("--p",)])
+def test_percent_parser_variants(tmp_path, output_format, expected, options):
+    path = tmp_path / "input.txt"
+    path.write_text("a b", encoding="utf-8")
+    result = run_cli(path, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def test_min_length_help_contract(monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    assert exited.value.code == 0
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, "")
+    help_text = " ".join(result.stdout.split())
+    for meaning in (
+        "usage:", "--min-length N", "keep words with length >= N",
+        "integer >= 1", "default: 1", "Unicode code points after casefold",
+    ):
+        assert meaning in help_text
+
+
+def test_percent_help_contract():
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    help_text = " ".join(result.stdout.split())
+    for meaning in (
+        "no value", "disabled by default",
+        "percentage of all counted words before top",
+        "rounded half up to 2 decimal places",
+        "extra text column with %", "JSON percent string without %",
+    ):
+        assert meaning in help_text
+    assert "%%" not in help_text
+    assert help_text.count("%") == 2  # One literal sign for each format explanation.
+    assert "[--percent]" in help_text
+    assert "--percent PERCENT" not in help_text
+
+
+@pytest.mark.parametrize("options,code", [
+    (("--percent=true", "--help"), 2),
+    (("--help", "--percent=true"), 0),
+])
+def test_percent_help_error_order(options, code):
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        normal = run_cli("--help")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        assert "argument --percent: ignored explicit argument 'true'" in result.stderr
+        assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("options,code", [
+    (("unused", "--percent=true"), 2),
+    (("--percent=true", "--help"), 2),
+    (("--help", "--percent=true"), 0),
+    (("--help",), 0),
+])
+def test_percent_invalid_before_read(monkeypatch, capsys, options, code):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exit_info:
+        main(list(options))
+    assert exit_info.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    if code == 0:
+        assert captured.out.startswith("usage:")
+        assert captured.err == ""
+    else:
+        assert captured.out == ""
+        assert "argument --percent: ignored explicit argument 'true'" in captured.err
+        assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("content,top,expected", [
+    ("apple apple banana", 10, (
+        "2\tapple\n1\tbanana\n",
+        "2\tapple\t66.67%\n1\tbanana\t33.33%\n",
+        '[{"word": "apple", "count": 2}, {"word": "banana", "count": 1}]\n',
+        '[{"word": "apple", "count": 2, "percent": "66.67"}, {"word": "banana", "count": 1, "percent": "33.33"}]\n',
+    )),
+    ("", 10, ("", "", "[]\n", "[]\n")),
+    ("!!!", 10, ("", "", "[]\n", "[]\n")),
+    ("Banana APPLE apple banana cherry", 2, (
+        "2\tapple\n2\tbanana\n", "2\tapple\t40.00%\n2\tbanana\t40.00%\n",
+        '[{"word": "apple", "count": 2}, {"word": "banana", "count": 2}]\n',
+        '[{"word": "apple", "count": 2, "percent": "40.00"}, {"word": "banana", "count": 2, "percent": "40.00"}]\n',
+    )),
+    ("Straße STRASSE 日本語", 10, (
+        "2\tstrasse\n1\t日本語\n", "2\tstrasse\t66.67%\n1\t日本語\t33.33%\n",
+        r'[{"word": "strasse", "count": 2}, {"word": "\u65e5\u672c\u8a9e", "count": 1}]' + "\n",
+        r'[{"word": "strasse", "count": 2, "percent": "66.67"}, {"word": "\u65e5\u672c\u8a9e", "count": 1, "percent": "33.33"}]' + "\n",
+    )),
+], ids=["normal", "empty", "punctuation", "ties-top2", "unicode"])
+def test_percent_compatibility_matrix(tmp_path, output_format, percent, content, top, expected):
+    path = tmp_path / "input.txt"
+    path.write_bytes(content.encode("utf-8"))
+    options = ("--percent",) if percent else ()
+    result = run_cli(path, "--format", output_format, "--top", top, *options)
+    index = (2 if output_format == "json" else 0) + int(percent)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected[index], "")
+    if output_format == "json":
+        assert result.stdout.isascii()
+        assert result.stdout.count("\n") == 1
+        for item in json.loads(result.stdout):
+            assert type(item["count"]) is int
+            assert list(item) == (["word", "count", "percent"] if percent else ["word", "count"])
+            if percent:
+                assert type(item["percent"]) is str and "%" not in item["percent"]
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["missing", "invalid-utf8"])
+def test_percent_input_errors(tmp_path, output_format, invalid_utf8):
+    path = tmp_path / "input.txt"
+    if invalid_utf8:
+        path.write_bytes(b"hello\xff")
+    diagnostics = []
+    for options in ((), ("--percent",)):
+        result = run_cli(path, "--format", output_format, *options)
+        assert (result.returncode, result.stdout) == (1, "")
+        assert len(result.stderr.splitlines()) == 1
+        assert str(path) in result.stderr
+        assert "Traceback" not in result.stderr
+        diagnostics.append(result.stderr)
+    assert diagnostics[0] == diagnostics[1]
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    (("--top", "0"), "--top must be >= 1"),
+    (("--format", "xml"), "invalid choice: 'xml'"),
+])
+def test_percent_existing_argument_diagnostics(tmp_path, monkeypatch, capsys, options, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    errors = []
+    for flag in ((), ("--percent",)):
+        argv = [str(tmp_path / "missing"), *options, *flag]
+        result = run_cli(*argv)
+        assert (result.returncode, result.stdout) == (2, "")
+        assert diagnostic in result.stderr and "Traceback" not in result.stderr
+        errors.append([line for line in result.stderr.splitlines() if "wordfreq: error:" in line])
+        with pytest.raises(SystemExit) as exit_info:
+            main(argv)
+        assert exit_info.value.code == 2
+        read.assert_not_called()
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert diagnostic in captured.err and "Traceback" not in captured.err
+    assert errors[0] == errors[1]
+    assert len(errors[0]) == 1
 
 
 def test_default_text_normalizes_sorts_and_limits_to_ten(tmp_path):
@@ -149,7 +401,11 @@ def test_explicit_text_format_matches_default(tmp_path):
     assert (result.returncode, result.stdout, result.stderr) == (0, "2\thello\n1\tworld\n", "")
 
 
-def test_cli_leaves_input_and_git_worktree_unchanged(tmp_path):
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+def test_cli_leaves_input_and_git_worktree_unchanged(tmp_path, output_format, percent, sort):
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
     # A cold package in its own repo prevents earlier tests from hiding writes.
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -169,7 +425,7 @@ def test_cli_leaves_input_and_git_worktree_unchanged(tmp_path):
     env.pop("PYTHONDONTWRITEBYTECODE", None)
     before = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True, check=True).stdout
     result = subprocess.run(
-        [sys.executable, "-m", "wordfreq", str(path)], cwd=repo,
+        [sys.executable, "-m", "wordfreq", str(path), "--format", output_format, *options], cwd=repo,
         env=env, capture_output=True, text=True, timeout=10,
     )
     after = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True, check=True).stdout
@@ -189,8 +445,1028 @@ def test_package_declares_only_development_dependencies():
     assert config["tool"]["setuptools"]["packages"] == ["wordfreq"]
 
 
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tbeta\n3\tzebra\n"),
+    ("json", '[{"word": "beta", "count": 2}, {"word": "zebra", "count": 3}]\n'),
+])
+def test_sort_selected_pairs_e2e(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("zebra zebra zebra beta beta alpha", encoding="utf-8")
+    result = run_cli(path, "--top", "2", "--sort", "word", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        items = json.loads(result.stdout)
+        assert all(type(item["count"]) is int for item in items)
+        assert all(list(item) == ["word", "count"] for item in items)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("top", [1, 3, 10, 20])
+def test_sort_default_count_compatibility(tmp_path, output_format, percent, sort, top):
+    path = tmp_path / "input.txt"
+    path.write_text("ZEBRA zebra zebra Beta beta ALPHA alpha", encoding="utf-8")
+    # Fixed frequency oracle; only the presentation of the selected rows changes.
+    rows = [("zebra", 3, "42.86")] if top == 1 else [
+        ("zebra", 3, "42.86"), ("alpha", 2, "28.57"), ("beta", 2, "28.57")]
+    if sort == "word" and top != 1:
+        rows = [("alpha", 2, "28.57"), ("beta", 2, "28.57"), ("zebra", 3, "42.86")]
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([dict(word=word, count=count, **({"percent": share} if percent else {}))
+                               for word, count, share in rows]) + "\n"
+    result = run_cli(path, "--top", top, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("content,top,count_rows,word_rows", [
+    ("Zebra zebra zebra beta beta alpha", 3,
+     [("zebra", 3, "50.00"), ("beta", 2, "33.33"), ("alpha", 1, "16.67")],
+     [("alpha", 1, "16.67"), ("beta", 2, "33.33"), ("zebra", 3, "50.00")]),
+    ("zebra zebra beta alpha", 2,
+     [("zebra", 2, "50.00"), ("alpha", 1, "25.00")],
+     [("alpha", 1, "25.00"), ("zebra", 2, "50.00")]),
+    ("a b b c c d d e e f f g g h h i i j j k k", None,
+     [("b", 2, "9.52"), ("c", 2, "9.52"), ("d", 2, "9.52"), ("e", 2, "9.52"),
+      ("f", 2, "9.52"), ("g", 2, "9.52"), ("h", 2, "9.52"), ("i", 2, "9.52"),
+      ("j", 2, "9.52"), ("k", 2, "9.52")],
+     [("b", 2, "9.52"), ("c", 2, "9.52"), ("d", 2, "9.52"), ("e", 2, "9.52"),
+      ("f", 2, "9.52"), ("g", 2, "9.52"), ("h", 2, "9.52"), ("i", 2, "9.52"),
+      ("j", 2, "9.52"), ("k", 2, "9.52")]),
+    ("zebra zebra alpha", 20,
+     [("zebra", 2, "66.67"), ("alpha", 1, "33.33")],
+     [("alpha", 1, "33.33"), ("zebra", 2, "66.67")]),
+    ("zebra zebra alpha", 1, [("zebra", 2, "66.67")], [("zebra", 2, "66.67")]),
+], ids=["S02", "S05-tie", "S06-default-ten", "S07-top20", "top1"])
+def test_sort_word_selection_boundaries(tmp_path, output_format, percent, sort, content, top, count_rows, word_rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    rows = word_rows if sort == "word" else count_rows
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if top is not None:
+        options += ("--top", top)
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([dict(word=word, count=count, **({"percent": share} if percent else {}))
+                               for word, count, share in rows]) + "\n"
+    result = run_cli(path, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("content,rows", [
+    ("éclair zebra ångström Alpha", [("alpha", 1, "25.00"), ("zebra", 1, "25.00"),
+                                    ("ångström", 1, "25.00"), ("éclair", 1, "25.00")]),
+    ("é e\u0301 Straße STRASSE", [("strasse", 2, "50.00"), ("e", 1, "25.00"), ("é", 1, "25.00")]),
+], ids=["S03-codepoints", "no-extra-normalization"])
+def test_sort_unicode_codepoint_order(tmp_path, output_format, percent, sort, content, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    if sort == "word" and content.startswith("é e"):
+        rows = [("e", 1, "25.00"), ("strasse", 2, "50.00"), ("é", 1, "25.00")]
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([dict(word=word, count=count, **({"percent": share} if percent else {}))
+                               for word, count, share in rows], ensure_ascii=True) + "\n"
+    result = run_cli(path, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("content", ["", "!!!", "Alpha ALPHA"])
+def test_sort_empty_and_single(tmp_path, output_format, percent, sort, content):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    expected = "" if output_format == "text" else "[]\n"
+    if content == "Alpha ALPHA":
+        if output_format == "text":
+            expected = "2\talpha\t100.00%\n" if percent else "2\talpha\n"
+        else:
+            expected = ('[{"word": "alpha", "count": 2, "percent": "100.00"}]\n' if percent
+                        else '[{"word": "alpha", "count": 2}]\n')
+    result = run_cli(path, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+def test_sort_percent_format_matrix(tmp_path, output_format, percent, sort):
+    path = tmp_path / "input.txt"
+    path.write_text("zebra zebra zebra beta beta alpha", encoding="utf-8")
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    if sort == "word":
+        outputs = (
+            "2\tbeta\n3\tzebra\n", "2\tbeta\t33.33%\n3\tzebra\t50.00%\n",
+            '[{"word": "beta", "count": 2}, {"word": "zebra", "count": 3}]\n',
+            '[{"word": "beta", "count": 2, "percent": "33.33"}, {"word": "zebra", "count": 3, "percent": "50.00"}]\n')
+    else:
+        outputs = (
+            "3\tzebra\n2\tbeta\n", "3\tzebra\t50.00%\n2\tbeta\t33.33%\n",
+            '[{"word": "zebra", "count": 3}, {"word": "beta", "count": 2}]\n',
+            '[{"word": "zebra", "count": 3, "percent": "50.00"}, {"word": "beta", "count": 2, "percent": "33.33"}]\n')
+    expected = outputs[(2 if output_format == "json" else 0) + int(percent)]
+    result = run_cli(path, "--top", 2, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        for item in json.loads(result.stdout):
+            assert list(item) == (["word", "count", "percent"] if percent else ["word", "count"])
+            assert type(item["count"]) is int
+            if percent:
+                assert type(item["percent"]) is str and "%" not in item["percent"]
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["S10-missing", "S11-invalid-utf8"])
+def test_sort_input_errors(tmp_path, output_format, percent, invalid_utf8):
+    path = tmp_path / "input.txt"
+    if invalid_utf8:
+        path.write_bytes(b"hello\xff")
+    diagnostics = []
+    for sort in (None, "count", "word"):
+        options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+        result = run_cli(path, "--format", output_format, *options)
+        assert (result.returncode, result.stdout) == (1, "")
+        assert len(result.stderr.splitlines()) == 1
+        assert str(path) in result.stderr and "Traceback" not in result.stderr
+        diagnostics.append(result.stderr)
+    assert diagnostics[0] == diagnostics[1] == diagnostics[2]
+
+
+def test_sort_help_contract(monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--help"])
+    assert exit_info.value.code == 0
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, "")
+    help_text = " ".join(result.stdout.split())
+    for meaning in (
+        "--sort {count,word}", "default: count",
+        "count: descending frequency", "ties by ascending normalized word",
+        "word: ascending Unicode code point order", "casefold normalized words",
+        "not locale collation", "select top words first", "default: 10",
+        "then apply display order", "rounded half up to 2 decimal places",
+    ):
+        assert meaning in help_text
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("options,word_order", [
+    (("--sort", "word", "--sort", "count"), False),
+    (("--sort", "count", "--sort", "word"), True),
+    (("--sort=word",), True), (("--sort=count",), False),
+    (("--so", "word"), True),
+], ids=["S17-last-count", "S17-last-word", "S19-equals-word", "S19-equals-count", "S21-abbrev"])
+def test_sort_valid_parser_variants(tmp_path, output_format, options, word_order):
+    path = tmp_path / "input.txt"
+    path.write_text("zebra zebra alpha", encoding="utf-8")
+    if output_format == "text":
+        expected = "1\talpha\n2\tzebra\n" if word_order else "2\tzebra\n1\talpha\n"
+    else:
+        expected = ('[{"word": "alpha", "count": 1}, {"word": "zebra", "count": 2}]\n' if word_order
+                    else '[{"word": "zebra", "count": 2}, {"word": "alpha", "count": 1}]\n')
+    result = run_cli(path, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    (("missing", "--sort", "name"), "argument --sort: invalid choice: 'name'"),
+    (("missing", "--sort", "COUNT"), "argument --sort: invalid choice: 'COUNT'"),
+    (("input.txt", "--sort"), "argument --sort: expected one argument"),
+    (("--sort", "input.txt"), "argument --sort: invalid choice: 'input.txt'"),
+    (("--sort", "word"), "the following arguments are required: filename"),
+    (("--sort", "count"), "the following arguments are required: filename"),
+    (("input.txt", "--sort", "bad", "--sort", "word"), "argument --sort: invalid choice: 'bad'"),
+    (("input.txt", "--sort="), "argument --sort: invalid choice: ''"),
+    ((), "the following arguments are required: filename"),
+    (("missing", "--top", "0"), "--top must be >= 1"),
+    (("missing", "--top", "-1"), "--top must be >= 1"),
+    (("missing", "--sort", "count", "--top", "0"), "--top must be >= 1"),
+    (("missing", "--sort", "count", "--top", "-1"), "--top must be >= 1"),
+    (("missing", "--sort", "word", "--top", "0"), "--top must be >= 1"),
+    (("missing", "--sort", "word", "--top", "-1"), "--top must be >= 1"),
+])
+def test_sort_argument_errors_before_read(monkeypatch, capsys, options, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert diagnostic in result.stderr.splitlines()[-1]
+    assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exit_info:
+        main(list(options))
+    assert exit_info.value.code == 2
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ("", result.stderr)
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("--help", "--sort", "bad"), 0, None),
+    (("--sort", "bad", "--help"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--sort", "bad", "--top", "0"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--top", "0", "--sort", "bad"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--sort", "bad", "--top", "x"), 2, "argument --sort: invalid choice: 'bad'"),
+    (("missing", "--top", "x", "--sort", "bad"), 2, "argument --top: invalid int value: 'x'"),
+], ids=["S22-help-first", "S23-sort-first", "S24-sort-range", "S24-range-sort", "S25-sort-type", "S25-type-sort"])
+def test_sort_help_error_precedence(monkeypatch, capsys, options, code, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        normal = run_cli("--help")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        error = result.stderr.splitlines()[-1]
+        assert diagnostic in error
+        assert "--top must be >= 1" not in error
+        assert ("argument --top:" in error) == ("argument --top:" in diagnostic)
+        assert ("argument --sort:" in error) == ("argument --sort:" in diagnostic)
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exit_info:
+        main(list(options))
+    assert exit_info.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+
+
 def test_readme_runs_as_json_from_repository_without_installation():
     result = run_cli(ROOT / "README.md", "--format", "json")
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""
     assert isinstance(json.loads(result.stdout), list)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,minimum,options,rows", [
+    ("Apple apple BANANA", 2, (), [("apple", 2)]),
+    ("apple apple apple banana banana cherry", 2, ("--top", "1"), [("apple", 3)]),
+    ("banana banana apple apple cherry", 2, ("--top", "10"), [("apple", 2), ("banana", 2)]),
+    ("apple apple banana", 2, (), [("apple", 2)]),
+    ("apple banana", 2, (), []),
+    ("", 1, (), []),
+    ("zoo zoo 日本語 日本語 éclair éclair Alpha ALPHA rare", 2, (),
+     [("alpha", 2), ("zoo", 2), ("éclair", 2), ("日本語", 2)]),
+    ("rare " + " ".join(word for word in "lkjihgfedcba" for _ in range(2)), 2, (),
+     [(word, 2) for word in "abcdefghij"]),
+], ids=["casefold", "top1", "ties-no-refill", "normal", "all-excluded", "empty", "unicode", "default-ten"])
+def test_min_count_outputs(tmp_path, output_format, content, minimum, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows], ensure_ascii=True) + "\n")
+    result = run_cli(path, "--min-count", minimum, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        assert all(type(item["count"]) is int and list(item) == ["word", "count"]
+                   for item in json.loads(result.stdout))
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,text_expected,json_expected", [
+    ("apple apple banana", (), "2\tapple\n1\tbanana\n",
+     '[{"word": "apple", "count": 2}, {"word": "banana", "count": 1}]\n'),
+    ("", (), "", "[]\n"),
+    ("Straße STRASSE 日本語", (), "2\tstrasse\n1\t日本語\n",
+     r'[{"word": "strasse", "count": 2}, {"word": "\u65e5\u672c\u8a9e", "count": 1}]' + "\n"),
+    ("Banana APPLE apple banana cherry", ("--top", "2"), "2\tapple\n2\tbanana\n",
+     '[{"word": "apple", "count": 2}, {"word": "banana", "count": 2}]\n'),
+    ("zebra zebra zebra beta beta alpha", ("--top", "2", "--sort", "word", "--percent"),
+     "2\tbeta\t33.33%\n3\tzebra\t50.00%\n",
+     '[{"word": "beta", "count": 2, "percent": "33.33"}, {"word": "zebra", "count": 3, "percent": "50.00"}]\n'),
+], ids=["normal", "empty", "unicode", "ties-top", "sort-percent"])
+def test_min_count_compatibility(tmp_path, output_format, content, options, text_expected, json_expected):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = text_expected if output_format == "text" else json_expected
+    for flag in ((), ("--min-count", "1")):
+        result = run_cli(path, "--format", output_format, *options, *flag)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def test_min_count_percent_denominator(tmp_path):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a b b c", encoding="utf-8")
+    result = run_cli(path, "--min-count", "2", "--percent")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "3\ta\t50.00%\n2\tb\t33.33%\n", "")
+
+
+def test_min_count_sort_word(tmp_path):
+    path = tmp_path / "input.txt"
+    path.write_text("b b b a a c", encoding="utf-8")
+    result = run_cli(path, "--min-count", "2", "--sort", "word")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "2\ta\n3\tb\n", "")
+
+
+class MinCountPipelineTests(unittest.TestCase):
+    def test_min_count_pipeline(self):
+        from collections import Counter
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        import wordfreq.__main__ as cli
+
+        calls = []
+        values = {}
+        count_words, filter_min_count, top_words = cli.count_words, cli.filter_min_count, cli.top_words
+        filter_by_length = getattr(cli, "filter_by_length", None)
+        assert callable(filter_by_length), "length selection must be wired before top"
+
+        def count(tokens):
+            calls.append("count")
+            values["counts"] = count_words(tokens)
+            return values["counts"]
+
+        def select(counts, minimum):
+            calls.append("filter")
+            self.assertIs(counts, values["counts"])
+            self.assertEqual(minimum, 2)
+            values["filtered"] = filter_min_count(counts, minimum)
+            return values["filtered"]
+
+        def select_length(counts, minimum):
+            calls.append("length")
+            self.assertIs(counts, values["filtered"])
+            self.assertEqual(minimum, 1)
+            values["length_filtered"] = filter_by_length(counts, minimum)
+            self.assertIsNot(values["length_filtered"], counts)
+            self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
+            return values["length_filtered"]
+
+        def top(counts, limit):
+            calls.append("top")
+            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertIs(counts, values["length_filtered"])
+            self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
+            self.assertEqual(limit, 1)
+            return top_words(counts, limit)
+
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+            path = Path(directory) / "input.txt"
+            path.write_text("Apple apple APPLE banana banana cherry", encoding="utf-8")
+            stdout, stderr = StringIO(), StringIO()
+            with patch.object(cli, "count_words", side_effect=count), \
+                 patch.object(cli, "filter_min_count", side_effect=select), \
+                 patch.object(cli, "filter_by_length", side_effect=select_length), \
+                 patch.object(cli, "top_words", side_effect=top), \
+                 redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+                cli.main([str(path), "--min-count", "2", "--top", "1"])
+            self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
+            self.assertEqual(calls, ["count", "filter", "length", "top"])
+            self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
+            self.assertIsNot(values["counts"], values["filtered"])
+
+
+class MinCountHelpTests(unittest.TestCase):
+    def test_min_count_help_tracer(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from wordfreq.__main__ import FileSource, main
+
+        result = run_cli("--help")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertTrue(result.stdout)
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(FileSource, "read_text", side_effect=AssertionError("input must not be read")) as read, \
+             redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+            main(["--help"])
+        self.assertEqual(exited.exception.code, 0)
+        read.assert_not_called()
+        self.assertEqual((stdout.getvalue(), stderr.getvalue()), (result.stdout, ""))
+        help_text = " ".join(result.stdout.split())
+        for meaning in (
+            "--min-count N", "keep words with count >= N", "default: 1",
+            "count: descending frequency", "word: ascending Unicode code point order",
+            "rounded half up to 2 decimal places",
+        ):
+            self.assertIn(meaning, help_text)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("options,rows", [
+    (("--min-count", "1"), [("apple", 3), ("banana", 2), ("cherry", 1)]),
+    (("--min-count", "2"), [("apple", 3), ("banana", 2)]),
+    (("--min-count", "02"), [("apple", 3), ("banana", 2)]),
+    (("--min-count=02",), [("apple", 3), ("banana", 2)]),
+    (("--min-count", "2", "--min-count", "3"), [("apple", 3)]),
+    (("--min-count", "0", "--min-count", "2"), [("apple", 3), ("banana", 2)]),
+    (("--min-count=0", "--min-count=02"), [("apple", 3), ("banana", 2)]),
+    (("--min-count", "2", "--t", "+2"), [("apple", 3), ("banana", 2)]),
+    (("--min-count", "2", "--t", "２"), [("apple", 3), ("banana", 2)]),
+    (("--min-count", "2", "--t", "1_0"), [("apple", 3), ("banana", 2)]),
+], ids=["N1", "N2", "leading-zero", "equals-zero", "last-three", "last-two",
+        "equals-duplicate", "top-plus", "top-unicode", "top-underscore"])
+def test_min_count_syntax(tmp_path, output_format, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text("apple apple apple banana banana cherry", encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows]) + "\n")
+    result = run_cli(path, *options, "--f", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def assert_min_count_no_read(options, code, diagnostic, monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        assert result.stdout and result.stderr == ""
+        assert result.stdout == run_cli("--help").stdout
+    else:
+        assert result.stdout == ""
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    assert exited.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    *((args, "argument --min-count: expected an ASCII integer")
+      for value in ("abc", "1.5", "２", " 3 ", "1_0", "+2", "", "2\n")
+      for args in (("--min-count", value), ("--min-count=" + value,))),
+    *((args, "--min-count must be >= 1")
+      for value in ("0", "-1", "-01", "-0")
+      for args in (("--min-count", value), ("--min-count=" + value,))),
+    *((args, "unrecognized arguments: " + " ".join(args))
+      for flag in ("--min", "--min-c")
+      for args in ((flag, "2"), (flag + "=2",))),
+    (("--min-count",), "argument --min-count: expected one argument"),
+    (("--min-count", "abc", "--min-count", "2"), "argument --min-count: expected an ASCII integer"),
+    (("--min-count", "2", "--min-count", "0"), "--min-count must be >= 1"),
+    (("--top", "0", "--min-count", "0"), "--top must be >= 1"),
+    (("--min-count", "0", "--top", "0"), "--top must be >= 1"),
+    (("--top", "0", "--min-count", "abc"), "argument --min-count: expected an ASCII integer"),
+    (("--min-count", "abc", "--top", "0"), "argument --min-count: expected an ASCII integer"),
+    (("--top", "0", "--min-count"), "argument --min-count: expected one argument"),
+    (("--min-count", "--top", "0"), "argument --min-count: expected one argument"),
+])
+def test_min_count_usage_errors(tmp_path, monkeypatch, capsys, options, diagnostic):
+    assert_min_count_no_read([str(tmp_path / "missing"), *options], 2, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("--help", "--min-count", "abc"), 0, None),
+    (("--min-count", "abc", "--help"), 2, "argument --min-count: expected an ASCII integer"),
+    (("--help", "--min-count"), 0, None),
+    (("--min-count", "--help"), 2, "argument --min-count: expected one argument"),
+])
+def test_min_count_help_error_order(monkeypatch, capsys, options, code, diagnostic):
+    assert_min_count_no_read(options, code, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("minimum", ["1", "2"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["missing", "invalid-utf8"])
+def test_min_count_input_errors(tmp_path, minimum, output_format, invalid_utf8):
+    path = tmp_path / "input.txt"
+    if invalid_utf8:
+        path.write_bytes(b"hello\xff")
+    baseline = run_cli(path, "--format", output_format)
+    result = run_cli(path, "--min-count", minimum, "--format", output_format)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert len(result.stderr.splitlines()) == 1
+    assert str(path) in result.stderr and "Traceback" not in result.stderr
+    assert result.stderr == baseline.stderr
+
+
+def test_min_count_existing_grammar(tmp_path):
+    from wordfreq.__main__ import build_parser
+
+    args = build_parser().parse_args(["--", "--min"])
+    assert args.filename == "--min" and args.min_count == 1
+    path = tmp_path / "input.txt"
+    path.write_text("b b b a a c", encoding="utf-8")
+    result = run_cli(path, "--min-count", "2", "--t", "2", "--f", "json", "--so", "word", "--perc")
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0, '[{"word": "a", "count": 2, "percent": "33.33"}, {"word": "b", "count": 3, "percent": "50.00"}]\n', "")
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("options,rows", [
+    *((args, [("bb", 1), ("ccc", 1)])
+      for value in ("2", "２", " 2", "2 ", "+2", "0_2", "02")
+      for args in (("--min-length", value), ("--min-length=" + value,))),
+    (("--min-length", "1"), [("a", 1), ("bb", 1), ("ccc", 1)]),
+    (("--min-length=1",), [("a", 1), ("bb", 1), ("ccc", 1)]),
+    *((args, [("ccc", 1)]) for args in (
+        ("--min-length", "0", "--min-length", "3"),
+        ("--min-length=0", "--min-length=3"),
+        ("--min-length", "2", "--min-length", "3"),
+        ("--min-length=2", "--min-length=3"),
+    )),
+])
+def test_min_length_syntax(tmp_path, capsys, output_format, options, rows):
+    from wordfreq.__main__ import main
+
+    path = tmp_path / "input.txt"
+    path.write_text("a bb ccc", encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows]) + "\n")
+    argv = [str(path), *options, "--format", output_format]
+    result = run_cli(*argv)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
+
+
+def assert_min_length_no_read(options, code, diagnostic, monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        assert result.stdout and result.stderr == ""
+        normal = run_cli("--help")
+        assert (normal.returncode, normal.stderr) == (0, "")
+        assert result.stdout == normal.stdout
+    else:
+        assert result.stdout == ""
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    assert exited.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    *((args, "--min-length must be >= 1")
+      for value in ("0", "-1", "-0")
+      for args in (("--min-length", value), ("--min-length=" + value,))),
+    *((args, "argument --min-length: invalid int value: " + repr(value))
+      for value in ("abc", "2.5", "2e0", "0x2", "")
+      for args in (("--min-length", value), ("--min-length=" + value,))),
+    (("--min-length",), "argument --min-length: expected one argument"),
+    (("--min-length", "3", "--min-length", "0"), "--min-length must be >= 1"),
+    (("--min-length=3", "--min-length=0"), "--min-length must be >= 1"),
+    (("--min-length", "abc", "--min-length", "3"), "argument --min-length: invalid int value: 'abc'"),
+    (("--min-length=abc", "--min-length=3"), "argument --min-length: invalid int value: 'abc'"),
+    (("--min-length", "--min-length", "3"), "argument --min-length: expected one argument"),
+])
+def test_min_length_usage_errors(tmp_path, monkeypatch, capsys, options, diagnostic):
+    assert_min_length_no_read([str(tmp_path / "missing"), *options], 2, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("flag", sorted({
+    name[:end] for name in ("--min-count", "--min-length") for end in range(3, len(name))
+}))
+@pytest.mark.parametrize("equals", [False, True], ids=["separate", "equals"])
+def test_min_length_exact_option_names(tmp_path, monkeypatch, capsys, flag, equals):
+    options = (flag + "=2",) if equals else (flag, "2")
+    assert_min_length_no_read(
+        [str(tmp_path / "missing"), *options], 2,
+        "unrecognized arguments: " + " ".join(options), monkeypatch, capsys,
+    )
+
+
+@pytest.mark.parametrize("length_options", [("--min-length", "2"), ("--min-length=2",)])
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\taa\t33.33%\n"),
+    ("json", '[{"word": "aa", "count": 2, "percent": "33.33"}]\n'),
+])
+def test_min_length_existing_grammar(tmp_path, length_options, output_format, expected):
+    from wordfreq.__main__ import build_parser
+
+    for filename in ("--min", "--min-length"):
+        args = build_parser().parse_args(["--", filename])
+        assert (args.filename, args.min_length, args.min_count) == (filename, 1, 1)
+    path = tmp_path / "input.txt"
+    path.write_text("b b b aa aa c", encoding="utf-8")
+    result = run_cli(path, *length_options, "--min-count", "2", "--t", "2",
+                     "--f", output_format, "--so", "word", "--perc")
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("--help", "--min-length", "abc"), 0, None),
+    (("--min-length", "abc", "--help"), 2, "argument --min-length: invalid int value: 'abc'"),
+    (("--help", "--min-length"), 0, None),
+    (("--min-length", "--help"), 2, "argument --min-length: expected one argument"),
+])
+def test_min_length_help_error_order(monkeypatch, capsys, options, code, diagnostic):
+    assert_min_length_no_read(options, code, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,minimum,options,rows", [
+    ("a bb ccc bb", 2, (), [("bb", 2), ("ccc", 1)]),
+    ("ß s SS", 2, (), [("ss", 2)]),
+    ("é e\u0301", 1, (), [("e", 1), ("é", 1)]),
+    ("é e\u0301", 2, (), []),
+    ("a a a bb bb ccc", 2, ("--top", "2"), [("bb", 2), ("ccc", 1)]),
+    ("cc bb a", 2, ("--top", "1"), [("bb", 1)]),
+], ids=["boundary", "casefold-growth", "no-nfc", "unicode-excluded", "filter-before-top", "ties"])
+def test_min_length_outputs(tmp_path, output_format, content, minimum, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows], ensure_ascii=True) + "\n")
+    result = run_cli(path, "--min-length", minimum, "--format", output_format, *options)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        assert all(type(item["count"]) is int and list(item) == ["word", "count"]
+                   for item in json.loads(result.stdout))
+
+
+class MinLengthGuardTests(unittest.TestCase):
+    def test_min_length_tracer_guard(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from wordfreq.__main__ import FileSource, main
+
+        for options, diagnostic in (
+            (["--min-length", "0"], "--min-length must be >= 1"),
+            (["--min-length", "-1"], "--min-length must be >= 1"),
+            (["--min-l", "2"], "unrecognized arguments: --min-l 2"),
+        ):
+            with self.subTest(options=options):
+                result = run_cli("unused", *options)
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertEqual(result.stderr.splitlines()[-1], "wordfreq: error: " + diagnostic)
+                stdout, stderr = StringIO(), StringIO()
+                with patch.object(FileSource, "read_text", side_effect=AssertionError("input must not be read")) as read, \
+                     redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+                    main(["unused", *options])
+                self.assertEqual(exited.exception.code, 2)
+                read.assert_not_called()
+                self.assertEqual((stdout.getvalue(), stderr.getvalue()), (result.stdout, result.stderr))
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tbb\t40.00%\n"),
+    ("json", '[{"word": "bb", "count": 2, "percent": "40.00"}]\n'),
+])
+def test_min_length_combined_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a bb bb ccc", encoding="utf-8")
+    result = run_cli(path, "--min-length", 2, "--min-count", 2,
+                     "--top", 1, "--sort", "word", "--percent", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+def assert_min_length_rows(result, output_format, percent, rows):
+    """Serialize fixed test data only; never call a product selector or formatter."""
+    if output_format == "text":
+        expected = "".join(f"{count}\t{word}" + (f"\t{share}%" if percent else "") + "\n"
+                           for word, count, share in rows)
+    else:
+        expected = json.dumps([
+            dict(word=word, count=count, **({"percent": share} if percent else {}))
+            for word, count, share in rows
+        ], ensure_ascii=True) + "\n"
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert result.stdout.isascii() and result.stdout.count("\n") == 1
+        for item in json.loads(result.stdout):
+            assert list(item) == (["word", "count", "percent"] if percent else ["word", "count"])
+            assert type(item["count"]) is int
+            if percent:
+                assert type(item["percent"]) is str and "%" not in item["percent"]
+
+
+@pytest.mark.parametrize("minimum_length", [None, 1])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 1, 2, 3])
+@pytest.mark.parametrize("top", [None, 1, 2, 20])
+def test_min_length_default_compatibility(tmp_path, minimum_length, output_format, percent, sort, minimum_count, top):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    # Candidate tables are independent, fixed frequency/percentage oracles.
+    candidates = {
+        None: [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67"), ("d", 1, "8.33")],
+        1: [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67"), ("d", 1, "8.33")],
+        2: [("a", 4, "33.33"), ("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        3: [("a", 4, "33.33"), ("zebra", 3, "25.00")],
+    }
+    rows = candidates[minimum_count][:10 if top is None else top]
+    if sort == "word":
+        rows = sorted(rows, key=lambda row: row[0])
+    options = []
+    for flag, value in (("--min-length", minimum_length), ("--min-count", minimum_count),
+                        ("--sort", sort), ("--top", top)):
+        if value is not None:
+            options.extend((flag, value))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("minimum_length", [None, 1])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_min_length_default_compatibility_canonical(tmp_path, minimum_length, output_format):
+    path = tmp_path / "input.txt"
+    path.write_text("A a bb", encoding="utf-8")
+    options = () if minimum_length is None else ("--min-length", minimum_length)
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options),
+                           output_format, False, [("a", 2, "66.67"), ("bb", 1, "33.33")])
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 1, 2, 3])
+@pytest.mark.parametrize("top", [None, 1, 2, 20])
+def test_min_length_combination_matrix(tmp_path, output_format, percent, sort, minimum_count, top):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    candidates = {
+        None: [("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        1: [("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        2: [("zebra", 3, "25.00"), ("beta", 2, "16.67"), ("cc", 2, "16.67")],
+        3: [("zebra", 3, "25.00")],
+    }
+    rows = candidates[minimum_count][:10 if top is None else top]
+    if sort == "word":
+        rows = sorted(rows, key=lambda row: row[0])
+    options = ["--min-length", 2]
+    for flag, value in (("--min-count", minimum_count), ("--sort", sort), ("--top", top)):
+        if value is not None:
+            options.extend((flag, value))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("count,short_count,share", [(1, 31, "3.13"), (201, 19799, "1.01")])
+def test_min_length_percent_half_up(tmp_path, output_format, count, short_count, share):
+    path = tmp_path / "input.txt"
+    path.write_text("bb " * count + "a " * short_count, encoding="utf-8")
+    result = run_cli(path, "--min-length", 2, "--min-count", 1, "--percent", "--format", output_format)
+    assert_min_length_rows(result, output_format, True, [("bb", count, share)])
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 1, 2])
+@pytest.mark.parametrize("content,minimum_length,rows", [
+    ("", 2, []), ("!!!", 2, []), ("a a", 2, []),
+    ("bb BB", 2, [("bb", 2, "100.00")]),
+    ("bb", 2, [("bb", 1, "100.00")]), ("bb", 3, []),
+], ids=["empty", "punctuation", "short", "single-casefold", "single-once", "longer-bound"])
+def test_min_length_empty_single(tmp_path, output_format, percent, sort, minimum_count, content, minimum_length, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    if content == "bb" and minimum_count == 2:
+        rows = []
+    options = ["--min-length", minimum_length]
+    if minimum_count is not None:
+        options.extend(("--min-count", minimum_count))
+    if sort is not None:
+        options.extend(("--sort", sort))
+    if percent:
+        options.append("--percent")
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options), output_format, percent, rows)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("top,words", [
+    (None, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj"]),
+    (20, ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj", "kk", "ll"]),
+    (1, ["aa"]),
+])
+def test_min_length_default_ten(tmp_path, output_format, sort, top, words):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a ll kk jj ii hh gg ff ee dd cc bb aa", encoding="utf-8")
+    options = ["--min-length", 2]
+    if sort is not None:
+        options.extend(("--sort", sort))
+    if top is not None:
+        options.extend(("--top", top))
+    assert_min_length_rows(run_cli(path, "--format", output_format, *options),
+                           output_format, False, [(word, 1, "6.67") for word in words])
+
+
+@pytest.mark.parametrize("minimum_length", [1, 2])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+@pytest.mark.parametrize("minimum_count", [None, 2])
+@pytest.mark.parametrize("failure", ["missing", "invalid-utf8", "directory"])
+def test_min_length_input_errors(tmp_path, minimum_length, output_format, percent, sort, minimum_count, failure):
+    path = tmp_path / "input"
+    if failure == "invalid-utf8":
+        path.write_bytes(b"hello\xff")
+    elif failure == "directory":
+        path.mkdir()
+    options = ["--format", output_format]
+    if sort is not None:
+        options.extend(("--sort", sort))
+    if minimum_count is not None:
+        options.extend(("--min-count", minimum_count))
+    if percent:
+        options.append("--percent")
+    baseline = run_cli(path, *options)
+    result = run_cli(path, *options, "--min-length", minimum_length)
+    for observed in (baseline, result):
+        assert (observed.returncode, observed.stdout) == (1, "")
+        assert len(observed.stderr.splitlines()) == 1
+        assert str(path) in observed.stderr and "Traceback" not in observed.stderr
+    assert result.stderr == baseline.stderr
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
+    from collections import Counter
+    import builtins
+    import wordfreq.__main__ as cli
+
+    calls, values = [], {}
+    count_real, total_real = cli.count_words, cli.total_words
+    min_count_real, length_real, top_real = cli.filter_min_count, cli.filter_by_length, cli.top_words
+    formatter_name = "format_json" if output_format == "json" else "format_text"
+    formatter_real = getattr(cli, formatter_name)
+    full = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2, "d": 1})
+    by_count = Counter({"a": 4, "zebra": 3, "beta": 2, "cc": 2})
+    by_length = Counter({"zebra": 3, "beta": 2})
+
+    def count(tokens):
+        calls.append("count")
+        values["full"] = count_real(tokens)
+        assert values["full"] == full
+        return values["full"]
+
+    def total(counts):
+        calls.append("total")
+        assert calls == ["count", "total"]
+        assert counts is values["full"] and counts == full
+        result = total_real(counts)
+        assert result == 12
+        return result
+
+    def select_count(counts, minimum):
+        calls.append("min-count")
+        assert counts is values["full"] and minimum == 2
+        values["by-count"] = min_count_real(counts, minimum)
+        assert type(values["by-count"]) is Counter
+        assert values["by-count"] is not counts and values["by-count"] == by_count
+        assert counts == full
+        return values["by-count"]
+
+    def select_length(counts, minimum):
+        calls.append("min-length")
+        assert counts is values["by-count"] and minimum == 3
+        values["by-length"] = length_real(counts, minimum)
+        assert type(values["by-length"]) is Counter
+        assert values["by-length"] is not counts and values["by-length"] == by_length
+        assert counts == by_count and values["full"] == full
+        return values["by-length"]
+
+    def top(counts, limit):
+        calls.append("top")
+        assert calls == ["count", "total", "min-count", "min-length", "top"]
+        assert counts is values["by-length"] and limit == 2
+        values["top"] = top_real(counts, limit)
+        assert values["top"] == [("zebra", 3), ("beta", 2)]
+        return values["top"]
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert pairs is values["top"]
+        values["display"] = builtins.sorted(pairs, key=key)
+        assert values["display"] == [("beta", 2), ("zebra", 3)]
+        assert values["display"] is not pairs
+        return values["display"]
+
+    def formatter(pairs, *, total_count):
+        calls.append("formatter")
+        assert pairs is values["display"] and total_count == 12
+        return formatter_real(pairs, total_count=total_count)
+
+    for name, function in (("count_words", count), ("total_words", total),
+                           ("filter_min_count", select_count), ("filter_by_length", select_length),
+                           ("top_words", top), (formatter_name, formatter)):
+        monkeypatch.setattr(cli, name, function)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    path = tmp_path / "input.txt"
+    path.write_text("a a a a zebra zebra zebra beta beta cc cc d", encoding="utf-8")
+    with pytest.raises(SystemExit) as exited:
+        cli.main([str(path), "--min-count", "2", "--min-length", "3", "--top", "2",
+                  "--sort", "word", "--percent", "--format", output_format])
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
+                           output_format, True, [("beta", 2, "16.67"), ("zebra", 3, "25.00")])
+    assert calls == ["count", "total", "min-count", "min-length", "top", "sort", "formatter"]
+    assert values["full"] == full and values["by-count"] == by_count and values["by-length"] == by_length
+    assert values["top"] == [("zebra", 3), ("beta", 2)]
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("sort", [None, "count", "word"])
+def test_min_length_leaves_input_and_git_worktree_unchanged(tmp_path, output_format, percent, sort):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if (ROOT / ".gitignore").exists():
+        shutil.copy2(ROOT / ".gitignore", repo / ".gitignore")
+    subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    path = inputs / "input.txt"
+    content = b"a a a a zebra zebra zebra beta beta cc cc d"
+    path.write_bytes(content)
+    env = os.environ.copy()
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    before = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"],
+                            cwd=repo, capture_output=True, check=True).stdout
+    options = (() if sort is None else ("--sort", sort)) + (("--percent",) if percent else ())
+    result = subprocess.run(
+        [sys.executable, "-m", "wordfreq", str(path), "--min-length", "2", "--min-count", "2",
+         "--top", "2", "--format", output_format, *options],
+        cwd=repo, env=env, capture_output=True, text=True, timeout=10,
+    )
+    after = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"],
+                           cwd=repo, capture_output=True, check=True).stdout
+    rows = ([("beta", 2, "16.67"), ("zebra", 3, "25.00")] if sort == "word"
+            else [("zebra", 3, "25.00"), ("beta", 2, "16.67")])
+    assert_min_length_rows(result, output_format, percent, rows)
+    assert path.read_bytes() == content and list(inputs.iterdir()) == [path]
+    assert after == before
+
+
+class MinCountValidationContractTests(unittest.TestCase):
+    def test_min_count_validation_contract(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from wordfreq.__main__ import FileSource, main
+
+        for options, diagnostic in (
+            (["--min-count", "２"], "argument --min-count: expected an ASCII integer"),
+            (["--top", "0", "--min-count", "0"], "--top must be >= 1"),
+            (["--min-count", "0"], "--min-count must be >= 1"),
+        ):
+            with self.subTest(options=options):
+                stdout, stderr = StringIO(), StringIO()
+                with patch.object(FileSource, "read_text", side_effect=AssertionError("input must not be read")) as read, \
+                     redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
+                    main(["unused", *options])
+                self.assertEqual(exited.exception.code, 2)
+                read.assert_not_called()
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertEqual(stderr.getvalue().splitlines()[-1], "wordfreq: error: " + diagnostic)

@@ -2,7 +2,37 @@
 
 ## v1 Requirements
 
+- [x] **REQ-01**: r-bf01ce20/FR-101（_bmad-output/initiative-r-bf01ce20/prd/prd-r-bf01ce20.md）
+- [x] **REQ-02**: r-bf01ce20/FR-102（_bmad-output/initiative-r-bf01ce20/prd/prd-r-bf01ce20.md）
+- [x] **REQ-03**: r-bf01ce20/FR-103（_bmad-output/initiative-r-bf01ce20/prd/prd-r-bf01ce20.md）
+- [x] **REQ-04**: r-bf01ce20/FR-104（_bmad-output/initiative-r-bf01ce20/prd/prd-r-bf01ce20.md）
+
+- [x] **REQ-05**: r-eb5d076e/FR-101（_bmad-output/initiative-r-eb5d076e/prd/prd-r-eb5d076e.md）
+- [x] **REQ-06**: r-eb5d076e/FR-102（_bmad-output/initiative-r-eb5d076e/prd/prd-r-eb5d076e.md）
+- [x] **REQ-07**: r-eb5d076e/FR-103（_bmad-output/initiative-r-eb5d076e/prd/prd-r-eb5d076e.md）
+- [x] **REQ-08**: r-eb5d076e/FR-104（_bmad-output/initiative-r-eb5d076e/prd/prd-r-eb5d076e.md）
+- [x] **REQ-09**: r-eb5d076e/FR-105（_bmad-output/initiative-r-eb5d076e/prd/prd-r-eb5d076e.md）
+
+- [x] **REQ-10**: r-27ff147e/FR-101（_bmad-output/initiative-r-27ff147e/prd/prd-r-27ff147e.md）
+- [x] **REQ-11**: r-27ff147e/FR-102（_bmad-output/initiative-r-27ff147e/prd/prd-r-27ff147e.md）
+
+- [x] **REQ-12**: r-4cbf5335/FR-101（_bmad-output/initiative-r-4cbf5335/prd/prd-r-4cbf5335.md）
+- [x] **REQ-13**: r-4cbf5335/FR-102（_bmad-output/initiative-r-4cbf5335/prd/prd-r-4cbf5335.md）
+
 ## Traceability
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| REQ-01 | Phase 01 | Complete |
+| REQ-02 | Phase 01 | Complete |
+| REQ-03 | Phase 01 | Complete |
+| REQ-04 | Phase 01 | Complete |
+| REQ-05 | Phase 02 | Complete |
+| REQ-06 | Phase 02 | Complete |
+| REQ-07 | Phase 02 | Complete |
+| REQ-08 | Phase 02 | Complete |
+| REQ-09 | Phase 02 | Complete |
+| REQ-10 | Phase 04 | Complete |
+| REQ-11 | Phase 04 | Complete |
+| REQ-12 | Phase 06 | Complete |
+| REQ-13 | Phase 06 | Complete |

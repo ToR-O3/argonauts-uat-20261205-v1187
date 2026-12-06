@@ -1,109 +1,110 @@
-# 公式 finalize_reviewers lens2 — 敵対的整合レビュー
+# Reviewer Gate — adversarial lens
 
 ## Verdict
 
-**PASS — 今回の既存機能・コード変更なしの範囲では、受理すべき整合性の穴は確認できない。** Critical / High / Medium の指摘なし。以下の3件は攻撃候補を具体化した結果であり、brownfield の既存契約または AD 自体で排除されるため、修正要求には数えない。件数のために新しい AD を要求しない。
+**PASS — 現行の採録範囲では、全 AD を守ったまま非互換に接続される二つの下位機能は確認できない。修正必須の指摘なし。**
 
-## 対象・判定方法
+共有データ形、責務の所有、状態変更経路、表示順と割合の干渉について、下記の反例候補を構成した。どれも AD 違反、または明示的に拘束された現行コード・採用済み仕様の変更を必要とするため、真の穴としては採用しない。候補の数を指摘数に変換せず、新しい未決や AD を作らない。
 
-- 対象: `_bmad-output/product/architecture-product/architecture-product.md`。
-- 公式 lens2: “Attack the spine as an adversary: construct two units one level down that each obey every AD to the letter yet still build incompatibly — clashing shared-data shapes, two owners of one entity, conflicting state-mutation paths. Every pair you find is a hole to close with a new or tightened AD.”
-- initiative の一段下を FR-1 入力、FR-2 集計、FR-3 出力の各機能として攻撃した。CLI はそれらの配線の所有者として扱う。
-- 「AD の文章だけなら選べる」ことと、「既存コードを正とし、コード・依存・CLI 動作を変えない今回の契約でも選べる」ことを区別した。後者まで満たす非互換実装ペアのみを本当の穴とする。
-- 全4 AD、Structural Seed、Deferred を読んだうえで `wordfreq/` の関係する実装と `tests/` の全6ファイルを照合した。別レビュアーのレビュー結果は根拠として使っていない。
+## 対象と判断基準
 
-## 上位の攻撃候補と判定
+- 対象: `_bmad-output/product/architecture-product/architecture-product.md`（AD-1〜AD-7）。
+- 視点: initiative の一段下にある入力・計数・整形・割合表示・表示順選択を独立に構成し、共有形、所有者、変更経路が接続時に衝突するかを検査。
+- 適合性は個別 AD の一文だけでなく、本文30行のコード・依存・CLI動作を変更しない範囲、104行の現行コードを正とする条件、143〜146行の下位契約も含める。ただし、現行コードを引用するだけで新設された AD-5〜AD-7 の不整合を見逃さないよう、追加機能同士の接続も個別に追跡した。
+- `.argonauts-line/answers.json:2-5` の Q-1=1 と注記を確認。改訂は `word` 時の選択後・formatter 前の整列だけ。既定/count、上位選択、formatter 非ソートは再判断しない。
+- 採用済み `openspec/specs/result-ordering/spec.md`、`openspec/specs/word-frequency-percentage/spec.md` と両 feature spine を参照。過去レビューの結論・古い行番号・過去の試験結果は今回の証拠として流用していない。
 
-### A1 — 共有データ形: 集計結果と JSON の受渡し
+## 上位の攻撃候補
 
-**重大度: 低（非指摘、AD-2 によって排除済み）**
+### A1 — 割合の追加値を pairs に埋め込み、表示順機能と共有形を衝突させる
 
-**独立した2機能の衝突案**
+**候補:** 割合機能 A が `[("zebra", 3, "50.00"), ("beta", 2, "33.33")]` を出力し、表示順・整形機能 B が `(word, count)` の二要素タプルを読む。接続すると unpack で失敗する。逆に B が辞書入力を要求しても衝突する。
 
-- FR-2 側実装 A: `top_words(...)` が `[("apple", 2), ("zoo", 1)]` を返す。
-- FR-3 側実装 B: formatter が `[{"word": "apple", "count": 2}, ...]` を入力として期待し、`item["word"]` で読む。
-- 接続すると B は tuple に文字列キーでアクセスして失敗する。同様に `[(2, "apple")]` を期待する count-first の実装でも衝突する。
+**棄却:** AD-2（54行）が `list[tuple[str, int]]` と要素順を固定し、AD-5（72行）が pairs を拡張せず keyword-only `total_count: int | None = None` を別渡しする。A は AD-5、辞書を要求する B は AD-2 に違反する。`None` と0の意味も固定され、一引数入口も維持される。
 
-**AD 充足の精査**
+**照合:** `wordfreq/__main__.py:42-48`、`wordfreq/formatters.py:13-29`。割合 feature AD-101（54行）にも両 formatter の同じ入口が明記される。
 
-A は AD-1〜4 に適合し得る。しかし B は AD-2（49行）の `list[tuple[str, int]]`、順番が「語、正の出現回数」という契約に違反する。表示上の count-first と内部形を取り違えても、両方が AD 準拠するペアにはならない。
+### A2 — 単語順化で語と百分率の対応がずれる
 
-**brownfield の根拠**
+**候補:** 割合機能 A が頻度順に `["50.00", "33.33"]` を作り、表示順機能 B が pairs だけを単語順へ変える。入力 `zebra zebra zebra beta beta alpha`、`--top 2 --sort word --percent` で beta に50.00%、zebra に33.33%が付く。
 
-- `wordfreq/aggregator.py:11-13`: 実際の出力はソート済み tuple のリスト。
-- `wordfreq/formatters.py:5-13`: 両 formatter とも `(word, count)` を読み、JSON の dict 化は formatter 内部でだけ行う。
-- `wordfreq/__main__.py:29-30`: 同一の `pairs` を選択された formatter に渡す。
-- `tests/test_formatters.py:7-28`: 入力形、出力順序、大整数、入力保持を確認。
+**棄却:** AD-5 は渡す追加共有値を全件総数とし、AD-6（78行）は各回数/全件総数から formatters 内の単一 helper が百分率を作る。AD-7（84行）は選択済みの語・回数の組をそのまま整列し、両 formatter に同じ表示列を渡す。順位位置に結び付いた別の割合列を受渡しする案はこの経路と一致しない。
 
-**処置**: 無視。新しい共有 DTO や JSON スキーマ AD を足す必要はない。JSON の外部書式の詳細は105行のとおり現行コード・テストから下位要求に採録すればよい。
+**照合:** `wordfreq/__main__.py:43-48`、`wordfreq/formatters.py:17-19,25-28`。`tests/test_cli.py:520-546` はまさにこの入力に対して beta=33.33%、zebra=50.00%を両形式で固定している。
 
-### A2 — 状態変更: formatter が共有リストを消費する場合
+### A3 — 上位選択の状態変更で分母が表示対象だけになる
 
-**重大度: 低（非指摘、現行実装・テストで確定済み）**
+**候補:** 上位選択機能 A が counts から alpha を削除し、割合機能 B が変更後の counts を合計する。同じ入力の上位2件で総数が全件6でなく5となり、beta=40.00%、zebra=60.00%を返す。
 
-**独立した2機能の衝突案**
+**棄却:** AD-5（72行）が一度計数した同一 counts から総数と上位 pairs を得て、その間 counts を変更しないことを要求する。AD-7（84行）も表示整列による counts・総数の変更を禁止する。単に `total_count >= max(count)` を満たせばよいのではなく、「上位選択に依存しない全件総和」が必要である。
 
-- FR-3 側実装 A: `while pairs: word, count = pairs.pop(0)` で取り出して、元の順序どおりに正しい文字列を返す。
-- FR-2 / 配線側実装 B: 集計結果リストを自身の結果として保持し、formatter 呼出し後も同じリストの語と件数を参照する。
-- A の処理後に B の保持値が `[]` になる。A は再計数・再ソートせず、呼出しをまたぐ状態も持たないため、AD-2 / AD-4 の文面だけでは入力破壊を明記して排除できない。functional core の名称だけを根拠に禁止済みとは断定しない。
+**照合:** `wordfreq/aggregator.py:11-18` は総和も選択も非破壊。`tests/test_aggregator.py:7-16,39-45` が入力保持を確認し、`tests/test_cli.py:520-546` が非表示語を含む分母を検査する。
 
-**AD 充足の精査と棄却理由**
+### A4 — 表示順機能が全語を先に並べ、割合機能が別の上位語を前提にする
 
-これは AD だけを切り離すと成立する変異所有の攻撃である。しかし今回の基準では、A は「コードを変更しない」（25行）および「形の詳細は既存コードを正とする」（77行）を満たせない。現行 formatter は非破壊であり、テストも明示的にそれを拘束する。また現在の CLI は片方の formatter を一度だけ呼び、二形式への逐次出力経路は持たない。逐次呼出しを現在の製品機能として要求することもできない。
+**候補:** 表示順機能 A が全語を alphabetic にして2件選び alpha/beta を返し、割合機能 B は頻度上位 beta/zebra のままを想定する。分母を正しく6としても表示語が一致しない。
 
-**brownfield の根拠**
+**棄却:** AD-2 と AD-7 が頻度上位選択を先に終え、その選択済み pairs のみを並べると固定する。上位選択 API へ表示順を渡すこと、整列時の追加件数制限も禁止される。採用済み result-ordering 仕様32〜44行が選択集合と同率境界を具体化している。
 
-- `wordfreq/formatters.py:7,12-13`: 入力を走査し、新しい文字列・別の items を生成するだけで、`pairs` を変更しない。
-- `tests/test_formatters.py:11-13,21-28`: 両 formatter の呼出し後に入力リストが不変であることを assert。
-- `wordfreq/aggregator.py:13` と `tests/test_aggregator.py:20-23`: ランキング処理も新規リストを生成し、元 Counter を保持する。
-- `wordfreq/__main__.py:29-31`: 共有値は一回の配線内で作られ、選択した一形式だけに渡される。
+**照合:** `wordfreq/__main__.py:44-46`、`tests/test_cli.py:436-472,520-539`。
 
-**処置**: 今回は変更不要。将来コード変更を許す再設計で元コード・テストへの拘束を外すなら、「aggregator / formatter は受け取った Counter / pairs を変更しない」を AD-2 に明示する再検討余地はある。現時点のブロッカーや未解決事項にはしない。
+## その他の境界攻撃
 
-### A3 — 所有者と下位詳細: 語境界・上位件数・出力表現を別々に決める場合
+### A5 — 二つのソート所有者
 
-**重大度: 低（非指摘、所有分離と brownfield の参照先で確定済み）**
+**候補:** CLI の表示順機能 A が beta/zebra を作る一方、割合 formatter B が従来の頻度順 zebra/beta に戻す。両者が別々に「正しい順」を所有する。
 
-**独立した2機能の衝突案**
+**棄却:** AD-1（48行）は選択後表示順を CLI の単独所有とし、AD-2 は formatter の再ソートを禁止、AD-7 は形式分岐より前の一か所に整列を限定する。formatter への sort 引数追加も禁止。B は全 AD 準拠にならない。
 
-- FR-2 側実装 A: `r"[^\W\d_]+"` を使って英字等だけを抽出し casefold する。入力 `snake_case abc123 _ 123` の集計キーを `snake`, `case`, `abc` とする。
-- FR-3 / CLI 側実装 B: 現行の Unicode `r"\w+"` による `snake_case`, `abc123`, `_`, `123` の4キーを表示対象とし、既定上位10件、text の空結果 `""`、JSON の空結果 `"[]\n"` を前提にする。
-- A と B は語の意味について一致せず、同じ入力の結果・下位受入条件が衝突する。AD-2 の casefold と順位だけなら A の抽出も実現可能だが、そのことだけでは今回の穴とはいえない。
+### A6 — 既定/count への承認済み改訂の拡張
 
-**AD 充足の精査と棄却理由**
+**候補:** 表示順機能 A が省略時も単語順と解釈し、割合機能 B が従来の頻度順を保持する。
 
-語の抽出は AD-1（43行）で tokenizer が単独所有し、formatter が分割し直す案なら即 AD-1 / AD-2 違反となる。A のように tokenizer 自体を差し替える案も、現行コードを正とする77行と詳細の採録元を指定する105行、および変更禁止条件に反する。したがって既存の語境界・既定値・空出力が文書本文に展開されていないことを、独立した再決定権と扱えない。
+**棄却:** AD-2・AD-7 は既定/count を選択順のままと明記する。回答注記も同じ限定を要求する。result-ordering 仕様9〜16行、feature AD-101 が既定/count の順序を固定しており、これは未決ではない。
 
-**brownfield の根拠**
+### A7 — 割合 feature の「並び順を維持」を根拠に word 指定を拒む
 
-- `wordfreq/tokenizer.py:6-18`: 既定抽出と casefold の所有者が一つに固定されている。
-- `tests/test_tokenizer.py:15-38`: 句読点、underscore、数字、日本語の最大連続列を明示。
-- `wordfreq/__main__.py:11-23`: 上位件数と形式選択・検証は CLI 所有。
-- `tests/test_cli.py:22-59,137-149`: 既定上位10件、上位指定、両形式、空結果を確認。
-- `wordfreq/formatters.py:5-13`: 空結果や外部表現も既存コードで確定し、formatter に独自の語抽出経路はない。
+**候補:** 割合機能 A が割合仕様51・63・72行の順序維持を「常に頻度順」と解釈し、表示順機能 B が word 時に選択済み列を単語順へ整列する。
 
-**処置**: Deferred のままで妥当。全ての境界条件を initiative の新規 AD として複製しない。
+**棄却:** 現行親 AD-2 が word 時の入力列を明記し、AD-6 は formatter の受取列をそのまま文字列化する。割合指定の有無で選択された表示順を変えない解釈なら、両仕様を同時に満たせる。過去 feature の採録済み選択式や「既存書式」は、現行コード・親の限定改訂を撤回する独立した権限ではない。既定/count と割合未指定の従来出力を維持し、word 指定だけが承認済み差分となる。AD-7 と実際の組合せ試験もこの読みに一致するため、新たな依頼者判断は要求しない。
 
-## その他の攻撃の照合
+### A8 — formatter が共有 pairs を消費する
 
-- **二重の例外所有**: FR-1 が独自 `InputError` を作り、CLI が別クラスを捕捉する案は、現行 `wordfreq/__main__.py:7,24-28` が `sources.InputError` を直接 import することで排除済み。`sources.py:5-6,17-22` が例外化を所有し、CLI が通知と終了を所有する。例外定義を重複させる必要も自由もない。
-- **遅延読込みで正常結果の後に失敗**: sources が文字列ではなく後で読み込む generator を返す案は AD-3 の「UTF-8 の文字列として取得」に違反する。現行 `sources.py:19-22` は全文を読んでから返す。CLI の try より後に読込みを移す経路はない。
-- **前回結果の混入・別保存先**: グローバル Counter の使い回し、永続キャッシュ、ファイル追記は AD-4 に違反。入力を変更する案も AD-4 違反。初回の一回呼出しに状態を限定しており、削除や更新を競合させる永続 entity は存在しない。
-- **同率順位を formatter が変更**: 頻度のみの安定ソートやロケール順への並べ替えは AD-2 に違反する。Unicode 符号位置順が固定され、formatter の再ソートも禁止済み。
-- **出力書込み失敗・大容量ストリーミング**: 明示的に保証対象外であり、今回の隠れた共有状態の要件として持ち込まない。
+**候補:** 整形機能 A が `pop(0)` で順に出力し、別の下位機能 B が整形後も同じ pairs を再利用する。出力が正しくても B の状態は空になる。
 
-## 実行による確認
+**判定:** AD-2 の「再ソートしない」だけでは一般的な非破壊性までは証明できない。しかし今回は現行コードを変更しない採録であり、`formatters.py:13-29` は入力を変更しない。`tests/test_formatters.py:48-60,99-109,118-139` も入力保持を拘束する。CLI は選んだ一形式を一回呼ぶだけで、二形式逐次出力経路もない。したがって現行契約全体に適合する衝突ペアではない。将来の自由な再実装を今回に持ち込み、新しいブロッカーにはしない。
 
-以下を実行した。既存コード・テスト・依存宣言は編集していない。
+### A9 — ゼロ・未指定状態と丸め所有の衝突
+
+**候補:** 割合機能 A が空結果に `total_count=0` を渡し、formatter B が0を「割合なし」としたり先に除算して失敗する。または text と JSON が別々に丸めて `1/32` の表示を変える。
+
+**棄却:** AD-5 は `None` と非負整数を区別し、空 pairs では総数0でも計算せず従来の空出力とする。AD-6 は単一純粋 helper・整数演算・half-up・2桁 ASCII・合計非補正を固定する。形式独自計算は認めない。`tests/test_formatters.py:9-39,74-90` が境界、巨大整数、空時の helper 未呼出しを確認する。
+
+### A10 — 引数失敗と入力取得の別経路
+
+**候補:** 表示順機能 A が `--sort bad` を独自に後処理し、入力機能 B が先に欠損ファイルを読み、終了2でなく終了1となる。割合の独自 parser を加える案も同じく優先順を変えられる。
+
+**棄却:** AD-1 は CLI のみが配線し、AD-7 は feature AD-102 と採用済み仕様の引数・ヘルプ・失敗順序に従わせる。feature AD-102（64行）は argparse に一元化し、解析成功→top範囲検査→入力取得、独自先読み禁止を明示する。`wordfreq/__main__.py:11-38` も同一 parser で sort と percent を扱う。別 parser による独立判断は許可されない。
+
+### A11 — 入力例外・正規化・状態寿命の分裂
+
+**候補:** 入力機能 A が独自例外を返し CLI B が別例外型を捕捉する、または割合機能が再トークン化して casefold 前の別 counts を使う、あるいは前回の総数をキャッシュする。
+
+**棄却:** 現行 `sources.InputError` の定義と CLI の import/catch が一致する（`sources.py:5,17-22`、`__main__.py:7,37-41`）。AD-2 が唯一の casefold キー、AD-5 が同一 counts、一度計数、formatter 再取得・再計数禁止を固定する。AD-4 は一呼出し寿命と共有キャッシュ・永続化・ネットワーク禁止を固定する。例外型の分裂案も現行コードを正とする条件を満たさない。
+
+## 検証
+
+コード・依存・設計本文は編集せず、以下を今回実行した。uv は実行していない。
 
 ```text
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_aggregator.py tests/test_formatters.py tests/test_tokenizer.py tests/test_sources.py tests/test_sources_boundary.py tests/test_cli.py
-...........................................                              [100%]
-43 passed in 2.42s
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider
+357 passed in 24.50s
 ```
 
-この成功は検査した既存契約の裏付けであり、成果指標や利用者の成果を実証するものではない。補助的な `python3 -c` による照合は環境の承認ポリシーで実行前に拒否されたため、その出力を根拠にはせず、上記の既存テストで実行確認した。
+試験成功は、読み取った契約の現行実装における裏付けであり、すべての将来実装の整合性の証明ではない。特に `sort × percent × format`、上位境界、Unicode、空・単一語、入力失敗の組合せは `tests/test_cli.py:414-564` を読んで照合した。人による英語help明瞭性の受入、利用者成果、他環境、性能、出力書込み失敗をこの結果で受入済みにしていない。
 
 ## 最終処置
 
-spine / コード / tests / 依存には変更要求なし。今回の変更は本レビュー文書の新規作成のみ。AD-2 の非破壊性の明文化は、将来の再実装を今回と別に認める場合の任意の改善であり、現行の文書確定条件にはしない。
+- 上位指摘: なし。全 AD と今回の明示的範囲を同時に満たす非互換ペアは未発見。
+- 設計への変更要求・新たな Open Question: なし。承認済み AD-2 限定改訂を広げない。
+- 変更ファイル: 本レビューのみ。既存レビューを読んでから、現在の AD-1〜AD-7 と現行コードに基づくレビューへ置換した。
