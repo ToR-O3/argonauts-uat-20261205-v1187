@@ -59,6 +59,10 @@ Downstream agents MUST read these before planning or implementing.
 PRDの全シナリオを計画の試験対応に落とす。とくに Unicode・空結果・不正引数の入力取得前検出・重複・省略形と導入済み機能の衝突を省略しない。
 </specifics>
 
+## I1 実行時回答による計画との差分
+
+`.argonauts-line/framework-answers.json` の I1 回答により、06-01-01 の仕様訂正は実施せずスキップする。承認済み仕様・要求・設計および PLAN は変更しない。元仕様 `openspec/changes/r-4cbf5335/specs/minimum-word-length/spec.md` の81–94行は、一意省略形の受理と曖昧エラーを要求したまま残るが、この依頼ではその文を訂正しない。製品と試験は G2 方針Eおよび I1 に従い、`--min-length` は完全形のみ受理し、`--min 2`・`--min-c 2`・`--min-l 2` はすべて `unrecognized arguments`、stdout空、終了2とする。既存 min-count のコードと契約は維持する。この回答で前回の権限停止点は解消し、06-01-02 から実装する。
+
 <deferred>
 ## Deferred Ideas
 

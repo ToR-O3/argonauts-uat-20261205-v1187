@@ -10,6 +10,19 @@ import tempfile
 import unittest
 
 
+class MinLengthTracerTests(unittest.TestCase):
+    def test_min_length_tracer(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+            path = Path(directory) / "input.txt"
+            path.write_text("a bb ccc bb", encoding="utf-8")
+            for output_format, expected in (
+                ("text", "2\tbb\n1\tccc\n"),
+                ("json", '[{"word": "bb", "count": 2}, {"word": "ccc", "count": 1}]\n'),
+            ):
+                result = run_cli(path, "--min-length", "2", "--format", output_format)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, expected, ""))
+
+
 class MinCountTracerTests(unittest.TestCase):
     def test_min_count_tracer(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
