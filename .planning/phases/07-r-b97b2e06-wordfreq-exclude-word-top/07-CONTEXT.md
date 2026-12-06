@@ -37,6 +37,11 @@ REQ-14 = r-b97b2e06/FR-101、REQ-15 = FR-102、REQ-16 = FR-103。入力ファイ
 - D-15: 実行時は既存標準ライブラリのみ、pyproject.tomlは変更しない。DB・共有キャッシュ・ネットワーク・provider・設定ファイル・秘密・常駐サービス・監視を追加しない。試験合格は利用者成果の実証や未指定の対応OS/Python・性能・stdout失敗保証ではない。
 - D-16: 規範シナリオの全文は openspec/changes/r-b97b2e06/specs/word-exclusion/spec.md の全Scenarioを保持する。単体試験と実CLI subprocessを実装前に追加し、繰り返し・Unicode/NFD・非分割値・引数境界・上位補充・両形式・空結果・指定なし・入力失敗・helpを覆う。先行フェーズの未確認UAT・prohibitionsを承認済み扱いにしない。
 
+### 再開時の承認済み適用関係（G2回答、D-13/14と旧スコープ記述に優先）
+- D-17: `.argonauts-line/framework-answers.json` の G2 Q-1/Q-2 は前回plannerの同じ問いへの回答である。--sort/--percentはPR #1/#2でマージ済みのため、FR-103・D-13/14の導入条件は成立している。既存機能本体の新規実装や再設計は行わず、除外との接続と併用試験を今回の実装・受入に含める。--exclude + --topは除外後に上位、--exclude + --sort wordは頻度上位集合の決定後に表示順だけ変更する。
+- D-18: OQ-101の除外後分母を承認済みとして適用する。併用時の分母は「--excludeで外した後で、--min-count・--min-length・--topで外す前の全単語の数」。a a a b b cで--exclude a --top 1 --percentならbは66.67。既存min-count/min-lengthのコード・選別前分母契約、sort/percent本体・書式を変更しない。除外なしの結果は維持する。除外後のCounterからCLIで分母を渡す接続だけを計画する。
+- D-19: 承認済みPRD・追加仕様・設計・マージ済みopenspec/specsを訂正しない。旧記述と現行コードの差およびD-17/18の適用関係は計画と.planningにだけ記録する。親AD-5反映は後続の製品設計更新パートに任せる。受入の拡張はD-17の併用試験に限り、先行フェーズの未確認項目は未確認のまま保持する。旧domain/deferredの「併用を受入にしない」は導入前の記録であり、今回の受入にはこの承認を優先する。
+
 ### Claude's Discretion
 - 新規単体試験のファイル名、fixture、試験分割、内部helperの命名と実装細部。上記規範・API責務と既存契約に反しない範囲に限る。
 - 現在の実装と入力文書に差があれば調査結果として明示し、承認なしに公開契約や承認済み仕様を訂正しない。
