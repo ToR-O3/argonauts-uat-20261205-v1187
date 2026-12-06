@@ -11,7 +11,7 @@ provides:
   - 入力不要helpの長さ用途・整数下限・既定値・casefold後符号位置の説明
   - 十進整数全表記・重複・完全名限定・入力取得前エラーの実CLI契約
   - 指定3mutationの負方向と復元GREENの実測
- affects: []
+affects: [06-03]
 tech-stack:
   added: []
   patterns: [実subprocessと同じargvの直接mainを比較しread未呼出しを検証]
