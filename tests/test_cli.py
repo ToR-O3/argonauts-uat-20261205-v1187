@@ -106,6 +106,28 @@ def test_percent_parser_variants(tmp_path, output_format, expected, options):
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
 
 
+def test_min_length_help_contract(monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    assert exited.value.code == 0
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, "")
+    help_text = " ".join(result.stdout.split())
+    for meaning in (
+        "usage:", "--min-length N", "keep words with length >= N",
+        "integer >= 1", "default: 1", "Unicode code points after casefold",
+    ):
+        assert meaning in help_text
+
+
 def test_percent_help_contract():
     result = run_cli("--help")
     assert (result.returncode, result.stderr) == (0, "")
