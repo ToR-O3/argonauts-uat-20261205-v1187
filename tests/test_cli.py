@@ -990,6 +990,119 @@ def test_min_count_existing_grammar(tmp_path):
 
 
 @pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("options,rows", [
+    *((args, [("bb", 1), ("ccc", 1)])
+      for value in ("2", "２", " 2", "2 ", "+2", "0_2", "02")
+      for args in (("--min-length", value), ("--min-length=" + value,))),
+    (("--min-length", "1"), [("a", 1), ("bb", 1), ("ccc", 1)]),
+    (("--min-length=1",), [("a", 1), ("bb", 1), ("ccc", 1)]),
+    *((args, [("ccc", 1)]) for args in (
+        ("--min-length", "0", "--min-length", "3"),
+        ("--min-length=0", "--min-length=3"),
+        ("--min-length", "2", "--min-length", "3"),
+        ("--min-length=2", "--min-length=3"),
+    )),
+])
+def test_min_length_syntax(tmp_path, capsys, output_format, options, rows):
+    from wordfreq.__main__ import main
+
+    path = tmp_path / "input.txt"
+    path.write_text("a bb ccc", encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows]) + "\n")
+    argv = [str(path), *options, "--format", output_format]
+    result = run_cli(*argv)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
+
+
+def assert_min_length_no_read(options, code, diagnostic, monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        assert result.stdout and result.stderr == ""
+        normal = run_cli("--help")
+        assert (normal.returncode, normal.stderr) == (0, "")
+        assert result.stdout == normal.stdout
+    else:
+        assert result.stdout == ""
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    assert exited.value.code == code
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    *((args, "--min-length must be >= 1")
+      for value in ("0", "-1", "-0")
+      for args in (("--min-length", value), ("--min-length=" + value,))),
+    *((args, "argument --min-length: invalid int value: " + repr(value))
+      for value in ("abc", "2.5", "2e0", "0x2", "")
+      for args in (("--min-length", value), ("--min-length=" + value,))),
+    (("--min-length",), "argument --min-length: expected one argument"),
+    (("--min-length", "3", "--min-length", "0"), "--min-length must be >= 1"),
+    (("--min-length=3", "--min-length=0"), "--min-length must be >= 1"),
+    (("--min-length", "abc", "--min-length", "3"), "argument --min-length: invalid int value: 'abc'"),
+    (("--min-length=abc", "--min-length=3"), "argument --min-length: invalid int value: 'abc'"),
+    (("--min-length", "--min-length", "3"), "argument --min-length: expected one argument"),
+])
+def test_min_length_usage_errors(tmp_path, monkeypatch, capsys, options, diagnostic):
+    assert_min_length_no_read([str(tmp_path / "missing"), *options], 2, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("flag", sorted({
+    name[:end] for name in ("--min-count", "--min-length") for end in range(3, len(name))
+}))
+@pytest.mark.parametrize("equals", [False, True], ids=["separate", "equals"])
+def test_min_length_exact_option_names(tmp_path, monkeypatch, capsys, flag, equals):
+    options = (flag + "=2",) if equals else (flag, "2")
+    assert_min_length_no_read(
+        [str(tmp_path / "missing"), *options], 2,
+        "unrecognized arguments: " + " ".join(options), monkeypatch, capsys,
+    )
+
+
+@pytest.mark.parametrize("length_options", [("--min-length", "2"), ("--min-length=2",)])
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\taa\t33.33%\n"),
+    ("json", '[{"word": "aa", "count": 2, "percent": "33.33"}]\n'),
+])
+def test_min_length_existing_grammar(tmp_path, length_options, output_format, expected):
+    from wordfreq.__main__ import build_parser
+
+    for filename in ("--min", "--min-length"):
+        args = build_parser().parse_args(["--", filename])
+        assert (args.filename, args.min_length, args.min_count) == (filename, 1, 1)
+    path = tmp_path / "input.txt"
+    path.write_text("b b b aa aa c", encoding="utf-8")
+    result = run_cli(path, *length_options, "--min-count", "2", "--t", "2",
+                     "--f", output_format, "--so", "word", "--perc")
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("--help", "--min-length", "abc"), 0, None),
+    (("--min-length", "abc", "--help"), 2, "argument --min-length: invalid int value: 'abc'"),
+    (("--help", "--min-length"), 0, None),
+    (("--min-length", "--help"), 2, "argument --min-length: expected one argument"),
+])
+def test_min_length_help_error_order(monkeypatch, capsys, options, code, diagnostic):
+    assert_min_length_no_read(options, code, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
 @pytest.mark.parametrize("content,minimum,options,rows", [
     ("a bb ccc bb", 2, (), [("bb", 2), ("ccc", 1)]),
     ("ß s SS", 2, (), [("ss", 2)]),
