@@ -1,15 +1,15 @@
 # Phase 07: wordfreq 除外語指定 — Research
 
-**Researched:** 2026-12-07（JST、依頼で指定された観測日）
-**Domain:** ローカル Python CLI／Unicode 完全一致除外／既存パイプライン接合
-**Confidence:** MEDIUM（公式資料の seam 分類。現行コード・試験の観測は直接検証済み。公開契約の衝突は未解消）
+**Researched:** 2026-12-07 JST（依頼の観測日）
+**Domain:** ローカル Python CLI、Unicode 完全一致除外、既存選別・割合の接合
+**Confidence:** MEDIUM（公式資料の confidence seam 分類。リポジトリ観測・baseline は今回再検証済み）
 
 <user_constraints>
 ## User Constraints (from CONTEXT.md)
 
-以下は `07-CONTEXT.md:16-42,73-75` の原文。調査によって上書きしない。
+出典はこのディレクトリの `07-CONTEXT.md:16-47,78-80`。以下は原文の転記。旧 deferred より後日の D-17〜19 を優先する。
 
-<!-- DATA_48484b76_START -->
+<!-- DATA_6bf81094_START -->
 ### 繰り返し・比較と純粋処理
 - D-01: --exclude WORD は一値 append・既定 []・metavar WORD。双方を Unicode casefold 後に完全一致する全出現を除外する。部分一致・正規表現・意味除外・既定除外語・除外ファイルを追加しない。
 - D-02: 指定値を語分割・trim・NFC/NFD追加正規化しない。本文の既存 iter_tokens と \\w+ 抽出を変えない。don't、apple pear、空文字、前後空白は値全体で比較する。NFD cafe + U+0301 は既存分割の cafe のままで NFC café 指定に一致しない。
@@ -34,6 +34,11 @@
 - D-15: 実行時は既存標準ライブラリのみ、pyproject.tomlは変更しない。DB・共有キャッシュ・ネットワーク・provider・設定ファイル・秘密・常駐サービス・監視を追加しない。試験合格は利用者成果の実証や未指定の対応OS/Python・性能・stdout失敗保証ではない。
 - D-16: 規範シナリオの全文は openspec/changes/r-b97b2e06/specs/word-exclusion/spec.md の全Scenarioを保持する。単体試験と実CLI subprocessを実装前に追加し、繰り返し・Unicode/NFD・非分割値・引数境界・上位補充・両形式・空結果・指定なし・入力失敗・helpを覆う。先行フェーズの未確認UAT・prohibitionsを承認済み扱いにしない。
 
+### 再開時の承認済み適用関係（G2回答、D-13/14と旧スコープ記述に優先）
+- D-17: `.argonauts-line/framework-answers.json` の G2 Q-1/Q-2 は前回plannerの同じ問いへの回答である。--sort/--percentはPR #1/#2でマージ済みのため、FR-103・D-13/14の導入条件は成立している。既存機能本体の新規実装や再設計は行わず、除外との接続と併用試験を今回の実装・受入に含める。--exclude + --topは除外後に上位、--exclude + --sort wordは頻度上位集合の決定後に表示順だけ変更する。
+- D-18: OQ-101の除外後分母を承認済みとして適用する。併用時の分母は「--excludeで外した後で、--min-count・--min-length・--topで外す前の全単語の数」。a a a b b cで--exclude a --top 1 --percentならbは66.67。既存min-count/min-lengthのコード・選別前分母契約、sort/percent本体・書式を変更しない。除外なしの結果は維持する。除外後のCounterからCLIで分母を渡す接続だけを計画する。
+- D-19: 承認済みPRD・追加仕様・設計・マージ済みopenspec/specsを訂正しない。旧記述と現行コードの差およびD-17/18の適用関係は計画と.planningにだけ記録する。親AD-5反映は後続の製品設計更新パートに任せる。受入の拡張はD-17の併用試験に限り、先行フェーズの未確認項目は未確認のまま保持する。旧domain/deferredの「併用を受入にしない」は導入前の記録であり、今回の受入にはこの承認を優先する。
+
 ### Claude's Discretion
 - 新規単体試験のファイル名、fixture、試験分割、内部helperの命名と実装細部。上記規範・API責務と既存契約に反しない範囲に限る。
 - 現在の実装と入力文書に差があれば調査結果として明示し、承認なしに公開契約や承認済み仕様を訂正しない。
@@ -41,146 +46,166 @@
 ## Deferred Ideas
 
 --sort/--percent本体・併用実行試験・受入は別導入工程。除外ファイル・部分一致・regex・語分割変更は対象外。配布・更新・OS/Python追加保証・大容量／streaming・stdout書込失敗保証は親Deferred再開条件に従う。実利用者成果の計測は今回の受入範囲外。
-<!-- DATA_48484b76_END -->
+<!-- DATA_6bf81094_END -->
 </user_constraints>
 
 ## Summary
 
-[VERIFIED: wordfreq/__main__.py:19-79; wordfreq/tokenizer.py:6-18; wordfreq/aggregator.py:6-28] 現行実装には `--sort`、`--percent`、`--min-count`、`--min-length` が存在する一方、除外用 API と CLI オプションは未実装。実 CLI の除外呼出しは `wordfreq: error: unrecognized arguments: --exclude a`、終了2だった。Phase07 は新たな除外の縦切りを追加する段階であり、前段階の機能を消して簡略パイプラインへ置換してはならない。
+[VERIFIED: 07-CONTEXT.md:40-43; .argonauts-line/framework-answers.json:6-19,22-35] **前回 G-01/C-1〜3 の範囲 checkpoint は回答済み。再質問しない。** D-17〜19 は既存の sort/percent との接続・併用試験を今回に含め、承認済み文書の訂正は禁じる。回答の要点は「--sort・--percent そのものの実装は変えず、新しい機能も足さないでください。」「--min-count・--min-length のコード、マージ済みの openspec/specs は変えないでください。」である。旧 PRD と feature AD-104 の未導入記述を機能不在や未承認の証拠として使わない。
 
-[VERIFIED: _bmad-output/initiative-r-b97b2e06/prd/prd-r-b97b2e06.md:34-36,63-73; _bmad-output/product/architecture-product/architecture-product.md:78-106; 07-CONTEXT.md:35-42] **計画上の最重要点は仕様の時点差である。** 追加 PRD／AD-104／CONTEXT は割合と表示順を「未導入・条件付き」としているが、親契約・実コードには導入済み。とりわけ親 AD-5 の元全件分母と除外仕様の除外後分母は、除外を指定した割合呼出しに対して同じ意味ではない。調査者はどちらにも訂正・承認を与えない。計画は FR-101/102 の独立作業と、接合の判断 checkpoint を分離し、REQ-16 を実装済み／受入済みにしない。
+[VERIFIED: wordfreq/__main__.py:27-79] 現行には `"--sort", choices=["count", "word"], default="count"`、`"--percent", action="store_true", default=False`、`"--min-count"`、`"--min-length"` がある。現在の分母取得は `total_count = total_words(counts) if args.percent else None`。**除外を計数直後へ一度挿入し、除外後 Counter を既存 total_words と既存回数選別へ共通で渡す。** min-count→min-length→top→sort→formatter を消さず、各関数本体・割合書式も変えない。この接合で D-18 の除外後／下限選別前の分母を満たせる。これは計画用の接合提案であり実装済みという主張ではない。
 
-**Primary recommendation:** D-01〜12 の試験先行 tracer を既存責務内に計画する。既存機能の削除・再導入、割合分母の無断変更、条件付き Scenario の無断昇格を禁止する。公開契約が交差する配線変更前に、下記 C-1〜C-3 の人の範囲判断を置く。
+[VERIFIED: 今回の pytest と実CLI実行結果] baseline は **1551 passed, 10 subtests passed in 66.65s**。除外呼出しは今も `wordfreq: error: unrecognized arguments: --exclude a`、終了2。既存 green と除外対応の完了は異なる。残る技術リスクは Python 版差のある負数判定を除外 action に局所化する方法と、既存 pipeline identity 試験の正当な更新範囲であり、仕様の再承認ではない。
+
+**Primary recommendation:** 既存 shell/core の責務内で除外の純粋 API と CLI 接合を試験先行で扱い、REQ-16 を自動 subprocess 受入へ含める。承認済み製品文書・既存選別本体の編集は計画対象にしない。
 
 ## Architectural Responsibility Map
 
-[VERIFIED: _bmad-output/initiative-r-b97b2e06/architecture-r-b97b2e06/architecture-r-b97b2e06.md:25-46,50-76; wordfreq/__main__.py:57-80] 本製品の tier は Web ではなく、単一同期 CLI shell と純粋 core。
+[VERIFIED: feature architecture:25-27,54-76; wordfreq/__main__.py:57-80] tier は Web ではなくローカル CLI shell と純粋 core。feature architecture の略記は Sources で定義する。
 
 | Capability | Primary Tier | Secondary Tier | Rationale |
 |---|---|---|---|
-| 引数解析・失敗優先順・help | CLI shell | 標準 argparse/textwrap | AD-101。入力取得より先に判断 |
-| 指定値全体の casefold | tokenizer core | CLI は一回呼ぶだけ | AD-102。既存の本文抽出と混同しない |
-| 非破壊の除外・回数保持 | aggregator core | CLI が順序を配線 | AD-103。両形式共通の候補に一度適用 |
-| 頻度上位選択 | aggregator core | CLI | 現行 `top_words` を維持 |
-| 表示整列・割合分母の接合 | CLI shell | aggregator/formatter | 現行機能あり。変更範囲は C-1〜C-3 の解決が先 |
-| UTF-8 ファイル取得 | sources boundary | OS 権限 | `open(self._path, "r", encoding="utf-8")` を維持 |
-| text/JSON 直列化 | formatter core | CLI stdout | 再選別を追加しない |
+| 引数・help・終了・入力前検証 | CLI shell | argparse/textwrap | AD-101、一経路で既存文法を保持 |
+| 指定値全体の casefold | tokenizer core | CLI は一回だけ呼ぶ | AD-102、本文の抽出とは別 API |
+| 非破壊の除外 | aggregator core | CLI が順序を配線 | AD-103、残存回数をそのまま新 Counter へ |
+| 除外後かつ下限前の総数接合 | CLI shell | 既存 aggregator total_words | D-18、formatter は算出対象を選ばない |
+| min-count/min-length/top | 既存 aggregator core | CLI | 本体無変更、既存順序保持 |
+| 上位集合の表示整列 | 既存 CLI shell | — | 選択後だけ、sort 本体変更なし |
+| UTF-8取得・直列化 | 既存 sources / formatter | CLI stdout | 読取りのみ、同じ整数ペアと既存総数引数 |
 
-[VERIFIED: gsd-tools graphify status 実行結果] graphify は `"disabled": true`、`"graphify is not enabled"`。有効な graph はこの入口では得られず、semantic query と freshness 判定は適用不能。設定は変更せず、上表は開いた一次ファイルから導いた。
+[VERIFIED: gsd-tools graphify status 出力] `"disabled": true`、`"graphify is not enabled"` のため graph query/freshness は非適用。設定は変更せず一次ソースから責務を確認した。
 
 <phase_requirements>
 ## Phase Requirements
 
-[VERIFIED: .planning/REQUIREMENTS.md:22-24,43-45; _bmad-output/initiative-r-b97b2e06/prd/prd-r-b97b2e06.md:63-67] 対応 ID は次のとおり。現在の追跡値はすべて `Pending`。
+[VERIFIED: .planning/REQUIREMENTS.md:22-24,43-45] ID 原文は `REQ-14` → `r-b97b2e06/FR-101`、`REQ-15` → `r-b97b2e06/FR-102`、`REQ-16` → `r-b97b2e06/FR-103`、追跡値は `Pending`。機能説明は追加 PRD:63-65 を参照。
 
 | ID | Description | Research Support |
 |---|---|---|
-| REQ-14 = r-b97b2e06/FR-101 | `--exclude WORD` の繰り返し指定による複数語除外 | tokenizer 正規化 API、aggregator 非破壊変換、計数後 top 前の適用、引数境界と回帰試験 |
-| REQ-15 = r-b97b2e06/FR-102 | `--help` に指定方法・繰り返し・比較規則・2語例を表示 | CLI 所有 formatter、幅別 subprocess、説明欄だけの空白正規化 |
-| REQ-16 = r-b97b2e06/FR-103 | `--percent` 導入後、除外後の総出現回数を分母とする割合 | 条件付き接合契約として保持。現時点の仕様衝突と checkpoint を明示し、今回の実行受入へ自動昇格しない |
+| REQ-14 | 繰り返し --exclude WORD で複数指定語を除く | casefold集合、非破壊Counter、top前除外、既存選別維持、sort併用、引数・空・失敗の全境界 |
+| REQ-15 | --helpで指定法・繰り返し・比較規則・2語例を確認 | CLI所有の非分割formatter、説明欄の意味と幅別subprocess |
+| REQ-16 | 除外と既存 --percent を併用し残る語の割合を確認 | D-17/18で実行受入対象。除外後／両下限・top前総数、既存丸め、分母0、除外なし回帰 |
 </phase_requirements>
 
 ## Project Constraints (from HERMES.md)
 
-[VERIFIED: 本セッションの read_file による存在確認; .planning/config.json:3,21-26,50-52,65-66] `./HERMES.md`、`.hermes/HERMES.md`、`.hermes/skills/`、`.agents/skills/` はいずれも not_found。`"agent_skills": {}`、agent-skills query の出力も空。追加の project skill 指示は得られなかった。設定は `"commit_docs": true`、`"research": true`、`"nyquist_validation": true`、`"security_enforcement": true`、`"security_asvs_level": 1`、`"security_block_on": "high"`。
+[VERIFIED: 今回の read_file 存在確認] ルート HERMES.md と設定参照先 .hermes/HERMES.md は not_found。project skill discovery の .hermes/skills と .agents/skills も not_found。これを未知の対応環境の制約へ一般化しない。
 
-この調査は実装・branch 切替・push・PR・Kanban 遷移を行わない。既存 dirty ファイルを触らず、研究文書だけを commit 対象にする（依頼の制約）。
+[VERIFIED: .planning/config.json:3,25,50-52,65-66] 設定原文は `"commit_docs": true`、`"nyquist_validation": true`、`"security_enforcement": true`、`"security_asvs_level": 1`、`"security_block_on": "high"`、`"agent_skills": {}`、`"claude_md_path": "./.hermes/HERMES.md"`。agent-skills query も空。追加 project directives は取得されなかった。
+
+依頼の実行境界：研究のみ、実装・PLAN生成・branch切替・push・PR・Kanban遷移なし。canonical research 一ファイルだけを明示して commit する。既存 dirty ファイル・承認済み文書は保存する。
 
 ## Standard Stack
 
-| Library / Tool | Version | Purpose | Provenance |
-|---|---|---|---|
-| Python | 実測 `3.14.9` | 実行・標準ライブラリ | [VERIFIED: python3 --version と scratch probe 実行結果] |
-| wordfreq | `version = "0.1.0"` | 現行ローカルパッケージ | [VERIFIED: pyproject.toml:5-8] |
-| argparse / re / collections / textwrap | 実測 Python に同梱、独立版なし | 既存 parser、ASCII 境界判定、Counter、help 折返し | [VERIFIED: wordfreq/__main__.py:2-4,19-54; wordfreq/aggregator.py:2-3] [CITED: https://docs.python.org/3.14/library/textwrap.html] |
-| pytest | 実測 `9.2.0` | 既存開発試験 | [VERIFIED: python3 -m pytest --version 実行結果; tests/test_cli.py:38-47] |
-| setuptools | 宣言 `"setuptools>=61"`、installed version 未調査 | 既存 build backend のみ | [VERIFIED: pyproject.toml:1-3] |
+| Library / Tool | Version / declaration | Purpose / provenance |
+|---|---|---|
+| Python | 実測 3.14.9 | 今回 python3 --version と probe で確認。対応版全体の保証ではない |
+| wordfreq | `version = "0.1.0"` | [VERIFIED: pyproject.toml:5-8] ローカル製品 |
+| argparse / re / collections / textwrap | 同梱標準ライブラリ | parser、ASCII判定、Counter、help。既存CLI/aggregatorと公式資料参照 |
+| pytest | 実測 9.2.0、宣言 `dev = ["pytest"]` | [VERIFIED: pyproject.toml:10-11; pytest --version] 既存開発試験 |
+| setuptools | 宣言 `requires = ["setuptools>=61"]`、`build-backend = "setuptools.build_meta"` | [VERIFIED: pyproject.toml:1-3] 既存ビルドのみ、installed version 未確認 |
 
-[VERIFIED: pyproject.toml:8-11; 07-CONTEXT.md:37] 実行依存の宣言は `dependencies = []`、開発用は `dev = ["pytest"]`。追加 install・pyproject 編集は不要かつ禁止。外部パッケージを推薦していないため package-legitimacy／registry lookup は非該当。既存開発依存を再固定しない。
+[VERIFIED: pyproject.toml:8; 07-CONTEXT.md:37] `dependencies = []`。追加外部パッケージも install も不要。pyproject は変更禁止。Package Legitimacy Audit は新規外部依存がないため非該当で、既存開発依存の最新版への更新を推薦しない。代替 CLI ライブラリや Unicode 正規化ライブラリは locked decisions の対象外。
 
-[CITED: https://docs.python.org/3.14/library/argparse.html] [VERIFIED: python3 --version 実行結果] 取得した 3.14 文書の検索結果は `3.14.10 documentation`、実行環境は `3.14.9`。文書追従版を実測パッチ版・全対応環境保証と同一視しない。最新版採用の計画ではない。
+[CITED: https://docs.python.org/3.14/library/argparse.html; https://docs.python.org/3.14/library/textwrap.html] 今回取得した文書見出しはそれぞれ Python 3.14.10 と 3.14.3、実測は 3.14.9。追従文書と実行 patch の一致や、未測定 Python/OS 互換性を主張しない。公開日が表示されないページの日付は推定しない。
 
 ## Architecture Patterns
 
-### Data-flow diagram
-
-以下は設計上の配置図。`EXCLUDE` は **planned**、分母接合は **要判断**。前段の既存選別を省略してはならない。[VERIFIED: wordfreq/__main__.py:57-79; feature architecture:62-76]
+### Data flow（提案、除外段階のみ未実装）
 
 ```text
-argv -> existing parser -> validation -> normalized exclusion set (planned)
-                 | errors/help -> stderr/exit2 or stdout/help/exit0
-local UTF-8 file -> read -> extract + casefold -> count once
-                                                  |
-                           exclude matching keys (planned)
-                                                  |
-                         existing count / length selection
-                                                  |
-                       frequency top -> existing display order
-                                                  |
-                       same pairs -> text / JSON -> stdout
-
-percent branch: current full-count total -> formatter
-               future excluded-count total -> [C-1/C-3 checkpoint first]
-read/decode failure -> InputError -> CLI stderr / exit1 / no stdout
+argv -> existing parser + exclusion argument -> existing validation
+           | help -> stdout / success; argument error -> stderr / exit2
+           +-> normalize exclusion values once (planned)
+UTF-8 file -> read -> existing extract/casefold -> count once
+                                                   |
+                                      exclude matching keys once (planned)
+                                                   |
+                            +----------------------+-------------------+
+                            |                                          |
+                      total_words if percent                     min-count
+                            |                                          |
+                            |                                     min-length
+                            |                                          |
+                            |                                     frequency top
+                            |                                          |
+                            |                              count unchanged / word sort
+                            +---- total_count ----> text / JSON <------+
+                                                         |
+                                                    stdout / exit0
+read/decode failure -> InputError -> CLI stderr / exit1 / no normal stdout
 ```
 
-### Component Responsibilities
+[VERIFIED: wordfreq/__main__.py:57-80; feature architecture:62-68; 07-CONTEXT.md:41-43] 既存経路へ planned 除外を入れた図。外部依存はローカルファイルと OS stdout/stderr のみ。分母は top や選別出力から再計算しない。
 
-| Component | Current observation | Planned addition / constraint |
-|---|---|---|
-| `wordfreq/__main__.py` | `WordfreqParser`、`build_parser`、`main`、選別・総数・sort を配線 | 除外引数と一回の正規化・除外を同じ経路へ追加。接合位置は既存契約を保存する承認済み計画が必要 |
-| `wordfreq/tokenizer.py` | `_WORD_RE = re.compile(r"\w+", re.UNICODE)`、`token.casefold()` | planned `normalize_exclusions(values: Iterable[str]) -> frozenset[str]`。本文抽出は不変 |
-| `wordfreq/aggregator.py` | Counter の非破壊選別と `sorted(counts.items(), key=lambda wc: (-wc[1], wc[0]))[:n]` | planned `exclude_counts(counts: Counter[str], excluded: frozenset[str]) -> Counter[str]` |
-| `wordfreq/formatters.py` | `total_count: int | None = None`、JSON `word`/`count`/条件付き `percent` | 整数ペアを維持。ここへ除外・再ソートを入れない |
-| `wordfreq/sources.py` | UTF-8 読取り、`InputError` | 変更不要 |
+### Component Responsibilities / evidence
 
-[VERIFIED: wordfreq/__main__.py:19-24,57-79; wordfreq/tokenizer.py:6-18; wordfreq/aggregator.py:16-28; wordfreq/formatters.py:13-29; wordfreq/sources.py:17-22; feature architecture:62-68] 上表の新規2関数は設計契約として確認したもので、現実装に存在すると主張していない。
+以下の引用は今回開いた定義の原文（パスはモジュールの所在であり新規生成先の主張ではない）。
 
-### 接合衝突と計画 gate
+<!-- DATA_450115b9_START -->
+- [VERIFIED: wordfreq/tokenizer.py:6,14-18] `_WORD_RE = re.compile(r"\w+", re.UNICODE)`、`return (token.casefold() for token in tokenizer(text))`。本文 tokenizer は変更しない。
+- [VERIFIED: feature architecture:62] planned 契約は `normalize_exclusions(values: Iterable[str]) -> frozenset[str]`。各値全体の casefold を tokenizer が単独所有する。
+- [VERIFIED: feature architecture:68] planned 契約は `exclude_counts(counts: Counter[str], excluded: frozenset[str]) -> Counter[str]`。正規化済みキーを完全一致で選び新 Counter を返す。
+- [VERIFIED: wordfreq/aggregator.py:11-28] `return sum(counts.values())`、`return Counter({word: count for word, count in counts.items() if count >= minimum})`、`return Counter({word: count for word, count in counts.items() if len(word) >= min_length})`、`return sorted(counts.items(), key=lambda wc: (-wc[1], wc[0]))[:n]`。既存関数は保持する。
+- [VERIFIED: wordfreq/formatters.py:13,23-29] `total_count: int | None = None`、`items = [{"word": word, "count": count} for word, count in pairs]`、`item["percent"] = _format_percent(item["count"], total_count)`、`return json.dumps(items, ensure_ascii=True) + "\n"`。整数ペアと別渡し総数を保持する。
+- [VERIFIED: wordfreq/sources.py:17-22] `with open(self._path, "r", encoding="utf-8") as source:`、`except (OSError, UnicodeDecodeError) as error:`、`raise InputError(f"{self._path}: {error}") from error`。変更不要。
+<!-- DATA_450115b9_END -->
 
-| ID | 食い違いと証拠 | 計画での扱い |
-|---|---|---|
-| C-1 | 追加 PRD:36,67,73 は `--sort`・`--percent` を未実装扱い。現 CLI:41-53,72-79 と実 subprocess は両者を実行する | D-13/14 を独断で取り消さず、既存機能を削除・再追加しない。除外との組合せの今回範囲は人の checkpoint にする |
-| C-2 | feature architecture:44,76 は親の固定表示順と将来親変更を前提。一方 product architecture:60-64,90-94 は既に `word` 表示を承認済みとして記録 | 親 AD-7 を未実装と扱わない。文書の時点差をそのまま提示し、今回はどの接合受入まで行うか承認を得る |
-| C-3 | feature architecture:68 の簡略経路には既存の回数・長さ選別がない。同:76 の除外後分母と product architecture:82,100,106 の元 counts 分母が交差する | 下限選別は温存。除外後／下限前の分母へ変えるか、今回 defer するかを自動選択しない。parent AD-5 等の解釈・改訂が必要なら明示承認を先行 |
+### 承認回答による時点差の解消
 
-[VERIFIED: 上記各一次資料の引用箇所; 07-CONTEXT.md:40-42] この相違は PRD が仕様へ委譲した詳細の確定とは異なる。D-02／D-10 等を採用することと、最新の親公開契約を書き換えることを混同しない。
+| 旧記録 / 現在の観測 | 今回の扱い |
+|---|---|
+| 追加PRD:36,67,83 と feature architecture:76 は sort/percent 未導入として記述 | D-17により導入条件成立。接合と併用試験を今回に含める。本体を再導入しない |
+| product architecture:82,100,106 の元全件総数と追加仕様の除外後分母 | D-18により除外後かつmin-count/min-length/top前で接合。既存下限の分母契約・関数は維持 |
+| 旧 G-01 は人の範囲判断待ちだった | .argonauts-line/framework-answers.json:14,30 が回答。新 checkpoint に戻さない |
+| 親 AD-5 は今回の適用関係をまだ反映していない | D-19で親製品設計の後続更新へ委任。研究・計画へだけ記録 |
+
+[VERIFIED: 上表の開いた一次資料; 07-CONTEXT.md:40-43] 上表は文書訂正の許可でも、過去 UAT の承認でもない。
 
 ## Don't Hand-Roll
 
-| Problem | Don't Build | Use Instead | Why |
+| Problem | Don't Build | Use Instead | Source |
 |---|---|---|---|
-| 繰り返し・省略・引数欠落 | argv の独立再走査／書換え／別 parser | 既存 `WordfreqParser` に append を追加 | [VERIFIED: feature architecture:54-56] AD-101 が一経路を固定 |
-| 大文字小文字の一致 | lower／独自 Unicode 対応表／NFC | 指定値全体の `str.casefold()` | [CITED: https://docs.python.org/3.14/builtins/stdtypes.html#str.casefold] ß の casefold は lower と異なる |
-| 順位・形式別除外 | formatter 内フィルター・再計数 | 非破壊 Counter 変換 + 既存 top | [VERIFIED: feature architecture:68-70; aggregator.py:26-28] |
-| help の非分割 | 文字数で手動スライス | CLI 所有 HelpFormatter と textwrap の非分割設定 | [CITED: https://docs.python.org/3.14/library/textwrap.html] 両 break 設定を明示する |
-| 保存・ネットワーク | 除外語 DB、provider、設定ファイル | 呼出し内 frozenset | [VERIFIED: feature architecture:106; 07-CONTEXT.md:37] |
+| 繰り返し・省略・欠落 | argv独立再走査／書換え、第二parser | 既存WordfreqParser + append | feature architecture:54-56、argparse公式 |
+| 大文字小文字 | lower、独自Unicode表、NFC | 値全体のstr.casefold | feature architecture:62、casefold公式 |
+| 結果の除外 | formatterごとのフィルター、top後削除 | aggregatorの非破壊Counter変換 | feature architecture:68 |
+| 百分率の再計算・書式 | float丸め、追加percentデータ型 | 既存total_words + keyword総数 + formatter | 現行CLI:72-79、formatters:5-29 |
+| helpトークン保持 | 文字数による手動切断 | CLI所有formatterとtextwrap非分割設定 | textwrap公式、D-12 |
+| 除外語の保存・取得 | DB・設定・provider | 呼出し内frozenset | feature architecture:106、D-15 |
+
+表は開いた source と公式 docs に根拠を持つ提案であり、追加 dependency を要しない。
 
 ## Common Pitfalls
 
-1. **Python 版差をデフォルト parser に任せる。** [CITED: https://docs.python.org/3.14/library/argparse.html] 3.14 の負数認識拡大は公式に記載される。[VERIFIED: scratch/07-probe.py 実行] 実測の既存 parser へ一時的に append だけ追加すると、禁止側の `-1e3`、`-1_000`、`-0x5`、`-1.`、`-５` をすべて受理した。実際の不適合出力の抜粋：`parser default '-1e3' OK ['-1e3']`、`parser default '-５' OK ['-５']`。メタデータの欠落から互換性を推測したのではなく、仕様を反証する実行結果である。
-2. **全 parser の負数 matcher を ASCII 化する。** [VERIFIED: scratch/07-legacy-probe.py 実行] 一時的な `_negative_number_matcher` 変更は除外の行列を通すが、既存 `--top -５`、`--min-length -1_0` も変える。例：変更前 `--top -５` は `top: -5` として解析、変更後は `wordfreq: error: argument --top: expected one argument`。既存 lower-bound 診断への到達を変えるため、そのまま採用しない。parser 内の除外 action に局所化した境界処理を計画し、等号／省略形／既存負数表記を一緒に試験する。private extension の詳細は未検証で、局所 spike と回帰確認を実装前タスクにする。
-3. **狭幅で help のハイフンが分断される。** [VERIFIED: scratch/07-probe.py 実行] `COLUMNS=20` では既定整形が `and --exclude=\n    -word` を生成した。[CITED: https://docs.python.org/3.14/library/textwrap.html] `break_long_words=False` と `break_on_hyphens=False` の双方が必要。片方だけでは保証しない。usage 全体ではなく除外の説明欄を検査する。
-4. **除外値を本文 tokenizer に通す。** [VERIFIED: tokenizer.py:6-18; exclusion spec:31-37] 指定値の `don't` や `apple pear` は値全体。NFD 結合文字で本文が区切られる事実を、NFC 同一視で「改善」しない。実測 tokens は `['strasse', 'strasse', 'cafe', 'café']`。
-5. **top 後に除外して枠を失う／元 Counter を破壊する。** [VERIFIED: exclusion spec:39-47; feature architecture:68] 新 Counter の独立性と元回数・順位の維持を単体試験し、top 補充を両形式の subprocess で確認する。
-6. **既存 pipeline identity 試験が新規 Counter を拒む。** [VERIFIED: tests/test_cli.py:800-856,1329-1413] 既存試験は `self.assertIs(counts, values["counts"])`、呼出し順 `['count', 'total', 'min-count', 'min-length', 'top', 'sort', 'formatter']` を固定する。新しい非破壊段階を挿入すれば更新対象になり得るが、結果 oracle・非破壊・既存分母保証まで都合よく弱めない。接合の承認後、必要な差分だけを計画する。
-7. **試験 pass を人の受入へ転記する。** [VERIFIED: .planning/phases/06-r-4cbf5335-wordfreq-min-length-n-n-n-1/06-UAT.md:17-27,38-40; product architecture:189] `result: pass` と本文の「人の明瞭性・受入・成果の判断は未実施」が併存する。既存 `human_needed` と `unverified` / `flagged` を維持する。
+1. **append を足すだけでは負数境界を満たさない。** [CITED: https://docs.python.org/3.14/library/argparse.html] 3.14は科学表記・underscore等の負数判定を拡張している。[VERIFIED: 今回 .planning/tmp/07-refresh-probe.py 実行] 現物 parser に一時 append を加えた観測は `default append '-1e3' OK ['-1e3']`、`default append '-1_000' OK ['-1_000']`、`default append '-0x5' OK ['-0x5']`、`default append '-1.' OK ['-1.']`、`default append '-５' OK ['-５']`。仕様上は空白区切りで拒否すべき値であり明示的な parser 判定が必要。
+2. **全 parser の負数文法を狭めない。** [VERIFIED: wordfreq/__main__.py:12-24,30-39; 今回probe] 既存 top と min-length は int を使い、実物は `--top -５` を `top: -5`、`--min-length -1_0` を `min_length: -10` として解析した。全体 matcher のASCII化は既存のlower-bound診断への到達を変え得る。除外に局所化し、既存下限のコードと文法を維持する。詳細手段は A1 に限定して未検証。
+3. **既存前方一致の例外を消さない。** [VERIFIED: wordfreq/__main__.py:19-24] `return [item for item in candidates if item[1] not in {"--min-count", "--min-length"}]` が既存の完全名限定を所有する。除外の `--e`/`--ex` を追加するためにこの例外や一意省略を全面無効化しない。曖昧省略試験は一時parser fixtureで作り、製品へ架空のoptionを追加しない。
+4. **helpは空白正規化だけでトークン破断を隠せない。** [CITED: https://docs.python.org/3.14/library/textwrap.html] break_long_words と break_on_hyphens の既定は共に真。CLI所有formatterで双方を明示的に偽にする形を使い、説明欄の両例を幅別に検証する。RawTextだけで全面の既存整形を変える必要はない。
+5. **値を本文 tokenizer へ通さない。** [VERIFIED: spec:31-37; tokenizer.py:6-18; 今回probe] 原文値は `don't`、`apple pear`、`""`、`" apple "`、NFD `cafe\u0301` と NFC `café`。実測tokensは `['strasse', 'strasse', 'cafe', 'café']`。trim・再分割・追加正規化は規範違反。
+6. **除外前・下限後・top後の総数を使わない。** [VERIFIED: 07-CONTEXT.md:42] 分母原文は「--excludeで外した後で、--min-count・--min-length・--topで外す前の全単語の数」。非破壊除外Counterからtotal_wordsを呼ぶ位置をCLI試験で固定する。既存percent本体・formatterを修正する必要はない。
+7. **空 pairs へ百分率演算を足さない。** [VERIFIED: wordfreq/formatters.py:5-29] `_format_percent` は `divmod(count * 10000, total_count)` だが空pairsは現行の反復が0回。新たな全件割合の先行演算を入れず、分母0の空結果を既存formatterで維持する。
+8. **既存 identity spy は新Counterを許容しないまま。** [VERIFIED: tests/test_cli.py:819-854,1350-1413] 原文は `self.assertIs(counts, values["counts"])`、`assert counts is values["full"] and counts == full`、`assert calls == ["count", "total", "min-count", "min-length", "top", "sort", "formatter"]`。非破壊除外を常に挟むとidentityと順序の期待更新が要る。新段階のidentity・内容・元不変を追加し、既存出力oracleや両下限前分母のassertionを弱めない。
+9. **前回のValidationファイルを現行承認と誤認しない。** [VERIFIED: 07-VALIDATION.md:12,41,47,58] 旧記述には「接合の未承認事項は人のcheckpointで停止する。」「checkpointのみ、実行組合せは承認までdeferred」が残る。D-17〜19で解消済み。本研究の検証表が更新根拠。planner側で同期し、この研究役は別ファイルを変更しない。
+10. **人の受入を自動greenへ混ぜない。** [VERIFIED: 06-UAT.md:17-27,40; .planning/STATE.md:50-52] UATの `result: pass` に対し本文は「人の明瞭性・受入・成果の判断は未実施。」。STATEも `human_needed` を保持。先行の未確認・prohibitionsを今回の併用承認で解除しない。
 
 ## Code Examples
 
-完成実装ではなく、計画に利用する既存／規範の小さな形だけを示す。
+これは完成実装やPLANではなく、今回開いた既存の再利用可能な形だけを示す。各コードブロックは直前の引用と同じ値を使う。
 
+<!-- DATA_c4b41259_START -->
 ### 既存非破壊選別の形
 
-[VERIFIED: wordfreq/aggregator.py:16-18] 現行関数は `filter_min_count`、処理式は以下の原文。新規 `exclude_counts` は AD-103 の別契約であり、この既存関数を改名・流用して置換しない。
+[VERIFIED: wordfreq/aggregator.py:16-18] 原文：`return Counter({word: count for word, count in counts.items() if count >= minimum})`。
 
 ```python
 return Counter({word: count for word, count in counts.items() if count >= minimum})
 ```
 
-### 既存 subprocess 境界
+planned exclusion は AD-103 の別APIにし、上記既存関数を改名・置換しない。
 
-[VERIFIED: tests/test_cli.py:43-47] 原文の実 CLI helper。新規試験でも同じ `sys.executable`・別ストリーム・timeout の形を使い、help 幅試験は D-12 に従い `os.environ.copy()` の `COLUMNS` だけ上書きする。
+### 既存実CLI境界
+
+[VERIFIED: tests/test_cli.py:43-47] 原文：`[sys.executable, "-m", "wordfreq", *map(str, args)]`、`cwd=ROOT, capture_output=True, text=True, timeout=10`。
 
 ```python
 return subprocess.run(
@@ -189,38 +214,34 @@ return subprocess.run(
 )
 ```
 
-### 新規 API は設計契約（planned）
-
-[VERIFIED: feature architecture:62,68] 宣言されている契約は `normalize_exclusions(values: Iterable[str]) -> frozenset[str]` と `exclude_counts(counts: Counter[str], excluded: frozenset[str]) -> Counter[str]`。前者は値全体の casefold、後者は正規化済みキーとの集合照合を所有する。現時点で import できると仮定しない。
+[VERIFIED: spec:121-123; tests/test_cli.py:424] 既存例に `env = os.environ.copy()` がある。幅別新規試験では継承後 `COLUMNS` だけ `20`、`40`、`80` へ上書きする（これらは仕様の原文値）。helpのusage全体ではなく除外説明欄を抽出し、空白を単一空白へ正規化して2語例1個と等号例を確認する。
+<!-- DATA_c4b41259_END -->
 
 ## State of the Art
 
-[CITED: https://docs.python.org/3.14/library/argparse.html] argparse の現行負数認識は古い整数／小数だけの想定より広い。Phase07 は言語ランタイムの判定範囲ではなく、承認済み ASCII 文法を固定する必要がある。CLI ライブラリの入替えは行わない。
+[CITED: https://docs.python.org/3.14/library/argparse.html] 旧来の「負数は整数・小数のみ」というランタイム任せの理解を現行3.14に適用しない。ASCII全体一致の製品契約をparser局所で維持する。
 
-[VERIFIED: product architecture:39-42,176-180; wordfreq/__main__.py:41-79] 先行 feature 文書の「未導入」は現在の機能不在の証拠ではない。本フェーズでも実コード、現在の親、追加仕様のすべてを区別して扱う。
+[VERIFIED: 07-CONTEXT.md:40-43; wordfreq/__main__.py:41-79] 旧追加仕様の「将来」は機能不存在を意味しない。今回の承認により条件成立時の接合を実施するが、sort/percentを再設計したり元文書の来歴を書換えたりしない。
 
 ## Assumptions Log
 
 | # | Claim | Section | Risk if Wrong |
 |---|---|---|---|
-| A1 | [ASSUMED] 既存の負数文法を変えずに、除外 action だけへ局所化した argparse 拡張を実現できる | Common Pitfalls / Validation | 詳細方式の互換性を未実証。実装前 spike と既存／除外の構文行列を必須にし、未解決なら checkpoint に戻す |
+| A1 | [ASSUMED] 既存オプション文法とエラー優先順を変えず除外だけの負数境界を既存parser内の局所拡張で実現できる | Pitfalls / Validation | private argparse拡張の完成方式は今回未実証。実装担当は先に局所probeと回帰行列で確認し、不成立なら手段を再検討する。argv独立書換えは禁止 |
 
-その他の観測は開いた一次資料・実行結果・公式引用に限定した。公開契約の時点差は仮定で埋めず Open Questions に残した。
+仕様承認待ちを仮定で埋めていない。A1は実装細部の技術リスクで、回答済みOQ-101/G2を再質問する根拠ではない。
 
 ## Open Questions
 
-**G-01 — 既存機能との接合範囲の承認が必要。** 次の判断事項は調査者が選択しない（OQ-101 の分母そのものを再質問するものではない）。
+**製品範囲・分母についての未決はない。** [VERIFIED: 07-CONTEXT.md:41-43; framework-answers.json:14,30] 前回 G-01/C-1〜3 はD-17〜19へ反映済み。再checkpoint不要。
 
-- 「現コードでは --sort と --percent が導入済みです。D-13/14 の条件付き契約・今回受入除外を維持する範囲と、既存機能との除外併用を今回検証する範囲を明示してください。」
-- 「除外後分母を既存 --percent に接続する場合、親 AD-5 と既存 min-count/min-length の分母契約への適用関係を承認してください。追加仕様・親契約を無断訂正せず、どの文書と受入範囲を変更するか指定してください。」
-
-[VERIFIED: 07-CONTEXT.md:35-42; feature architecture:76; product architecture:82,100,106] 計画作成は可能だが、これらを実装者の裁量へ隠さない。FR-101/102 の独立部分を先行しても、未承認の併用挙動を完了・互換保証に数えない。OQ-101 は回答済みのまま保持する。
+技術的に未実証なのは A1 の parser 局所方式のみ。既存の負数表記、欠落、等号、省略、help優先順を同時に確認すれば判断できる。親AD-5の文言更新は後続の製品設計更新責務であり、本phaseの実装前ブロッカーへ戻さない。
 
 ## Environment Availability
 
-[VERIFIED: 実行コマンド出力] Python `3.14.9` と pytest `9.2.0` は利用可能。`ctx7` は `command -v ctx7` で見つからず、可視ツール一覧にも Context7 MCP はなかった。seam は docs の fetch provider に `context7` を返したため、許可された web_search／web_extract で公式資料へ fallback した。追加 install はしていない。外部サービスはこの製品に不要。
+[VERIFIED: 今回のcommand出力] Python 3.14.9、pytest 9.2.0 が利用可能。Context7 MCPは可視toolに存在せず、ctx7も command -v で得られない。seamのcontext7/jina指定を直接実行できないため、公式ドメインのweb_search/web_extractへfallbackした。新規インストールなし。code-onlyのローカル追加で外部サービス依存はない。
 
-Runtime State Inventory は省略：これは名称変更／データ移行ではなく、呼出し内の除外機能追加である。[VERIFIED: 07-CONTEXT.md:10,37; sources.py:17-22] 永続状態や OS 登録の不存在を全ホストについて証明したという意味ではない。
+Runtime State Inventory は省略する。名称変更・refactor・データ移行のphaseではなく呼出し内の除外追加であり、永続DB・service・OS登録を追加する要求もない（D-15）。ホスト全体の永続状態不存在を調査したという意味ではない。
 
 ## Validation Architecture
 
@@ -228,156 +249,164 @@ Runtime State Inventory は省略：これは名称変更／データ移行で�
 
 | Property | Value |
 |---|---|
-| Framework | pytest `9.2.0`、既存 unittest.TestCase も pytest が収集 |
-| Config file | `pyproject.toml` は build/project 宣言のみ、開いた全文に pytest 専用 section なし。既存 tests を既定収集 |
-| Quick unit command | `python3 -m pytest -q -p no:cacheprovider tests/test_tokenizer.py tests/test_aggregator.py` |
-| Quick shell command | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k 'help_contract or existing_grammar or argument_diagnostics'` |
-| Planned exclusion quick | 同じ対象に `-k exclude` を追加できるよう新規試験名を統一（planned。現時点で coverage があるという意味ではない） |
-| Full suite command | `python3 -m pytest -q -p no:cacheprovider --basetemp "$TMPDIR/07-pytest-full"` |
+| Framework | pytest 実測9.2.0 + 既存unittest.TestCase |
+| Config file | pyproject.tomlの既存dev宣言、専用pytest設定sectionは開いた全文にない |
+| Quick unit | `python3 -m pytest -q -p no:cacheprovider tests/test_tokenizer.py tests/test_aggregator.py` |
+| Quick existing shell | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k 'help_contract or existing_grammar or argument_diagnostics'` |
+| Full suite | `python3 -m pytest -q -p no:cacheprovider --basetemp "$TMPDIR/07-refresh-pytest-full"` |
 
-[VERIFIED: tests/test_cli.py:10-47; tests/test_aggregator.py:5-22; pyproject.toml:1-14; 本セッション実行結果] baseline は quick unit **15 passed, 4 subtests passed in 0.05s**、quick shell **10 passed, 1492 deselected in 0.54s**、full **1551 passed, 10 subtests passed in 67.32s**。全体は30秒を超えるため各 task で全直積を回さず、quick を30秒以内の feedback に用い、wave/phase gate で full を実行する。既存 green は未実装の除外を検証したことにはならない。
+[VERIFIED: tests/test_cli.py:10-47; tests/test_aggregator.py:5-22; pyproject.toml:1-14; 今回実行] quick unit **15 passed, 4 subtests passed in 0.02s**、quick shell **10 passed, 1492 deselected in 0.75s**、full **1551 passed, 10 subtests passed in 66.65s**。fullは30秒を超える。個別feedbackはtargetedで30秒以内を目標とし、新規試験の時間は実行時に測定する。新規試験がない現状の-kフィルタを合格証拠にしない。
 
 ### Phase Requirements → Test Map
 
-[VERIFIED: exclusion spec:9-173; tests/test_tokenizer.py:1-60; tests/test_aggregator.py:1-138; tests/test_cli.py:1-1472] 既存3ファイルはあるが除外固有試験は追加が必要。以下の test 名は **planned**。
+以下は**提案する新規ケース命名**。既存3ファイルの所在は本セッションで全文確認したが、除外ケースは未追加。指定commandの0 collected／全deselected／想定ケース未収集は失敗扱いとする。
 
 | Req ID | Behavior | Test Type | Automated Command | File Exists? |
 |---|---|---|---|---|
-| REQ-14 | 値全体 casefold・重複・空文字・NFD 非同一視、Iterable 入力 | unit `test_normalize_exclusions_*` | quick unit + `-k exclusions` | 既存 tokenizer 試験ファイル、ケースは Wave0 |
-| REQ-14 | 新 Counter・元不変・空集合／不一致／全除外・回数保持 | unit `test_exclude_counts_*` | quick unit + `-k exclude` | 既存 aggregator 試験ファイル、ケースは Wave0 |
-| REQ-14 | 両形式の繰返し・非分割値・上位補充・空結果・指定なし | real subprocess `test_exclude_outputs_*` | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_outputs` | 既存 CLI ファイル、ケースは Wave0 |
-| REQ-14 | 等号／空白・負数全境界・e/ex/t/f・欠落とfilename消費・曖昧省略 | parser + subprocess `test_exclude_parser_*` | 同 CLI に `-k exclude_parser` | Wave0 |
-| REQ-14 | 入力／復号失敗、top 0/-1 の先行検証、読み取り未実行 | subprocess + monkeypatch `test_exclude_errors_*` | 同 CLI に `-k exclude_errors` | Wave0 |
-| REQ-15 | help 意味要素・2語例1個・等号例・全幅・入力不要 | subprocess + no-read guard `test_exclude_help_*` | 同 CLI に `-k exclude_help` | Wave0 |
-| REQ-16 | 条件付き分母・分母0の契約保持、G-01 未解決の明記 | document/plan review | 当面は人の scope checkpoint。実行組合せは自動昇格しない | 条件付き spec:154-173。実行試験は承認まで deferred |
+| REQ-14 | 値全体casefold、Iterable、重複、空値、非分割、NFD | unit | `python3 -m pytest -q -p no:cacheprovider tests/test_tokenizer.py -k normalize_exclusions` | 既存file、ケースWave0 |
+| REQ-14 | 新Counter、元不変、回数保持、空集合、不一致、全除外 | unit | `python3 -m pytest -q -p no:cacheprovider tests/test_aggregator.py -k exclude_counts` | 既存file、ケースWave0 |
+| REQ-14 | 繰返し、両形式、top補充、空、指定なし回帰 | real subprocess | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_outputs` | 既存file、ケースWave0 |
+| REQ-14 | 全負数境界、等号、e/ex/t/f、欠落、filename消費、曖昧省略 | parser + subprocess | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_parser` | ケースWave0 |
+| REQ-14 | 入力/復号失敗、top下限を入力前に検証、除外有無 | subprocess + no-read spy | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_errors` | ケースWave0 |
+| REQ-15 | help意味要素、説明欄の2語例1個/等号例、全幅、ファイル不要 | real subprocess + no-read guard | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_help` | ケースWave0 |
+| REQ-14/16 | 除外後top→sort word、下限選別前の分母、両形式、除外なし互換 | real subprocess + pipeline spy | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_integration` | ケースWave0、**今回実行対象** |
+| REQ-16 | 既存丸めで66.67、全除外/空入力/語なしの分母0、NaNなし | real subprocess | `python3 -m pytest -q -p no:cacheprovider tests/test_cli.py -k exclude_percent` | ケースWave0、**今回実行対象** |
 
 ### Normative Scenario Coverage Ledger
 
-以下は spec の全 Scenario を取りこぼさないための列挙。計画は元の WHEN/THEN 全文を併読し、名前だけで期待値を再発明しない。[VERIFIED: openspec/changes/r-b97b2e06/specs/word-exclusion/spec.md:15-173]
+[VERIFIED: spec:15-173] 下記は各Scenario名の原文とsource範囲。元WHEN/THEN全文はspecを併読する。D-17〜19の承認で最後の条件付きScenarioも今回の実行受入に含む。
 
-| Source lines | Scenario | Planned group / disposition |
+| spec lines | Scenario（原文） | Proposed group |
 |---|---|---|
 | 15-17 | 複数語と重複指定 | outputs |
 | 19-21 | Unicode casefold による一致 | unit + outputs |
-| 23-25 | 正規化後の重複と不一致語は無通知 | outputs、両形式のstderr/exitも確認 |
+| 23-25 | 正規化後の重複と不一致語は無通知 | outputs、両形式stderr/exit |
 | 27-29 | 不一致語だけの指定は結果を変えない | outputs |
 | 31-33 | 指定値を語分割しない | unit + outputs |
 | 35-37 | NFD 入力と NFC 指定を同一視しない | unit + outputs |
 | 45-47 | 除外で空いた順位を残る語で満たす | outputs |
-| 55-57 | 全語を除外する | outputs、text byte lengthも確認 |
+| 55-57 | 全語を除外する | outputs |
 | 59-61 | 除外指定なし | baseline compatibility |
 | 69-71 | 入力取得と復号の失敗 | errors、除外有無 |
 | 73-75 | 不正な上位件数は入力取得より先に失敗する | errors、除外有無 |
-| 83-85 | help の確認 | help + no-read guard |
+| 83-85 | help の確認 | help + no-read |
 | 87-89 | 先頭がハイフンの値 | parser + outputs |
 | 91-93 | 除外語の欠落 | parser |
 | 95-97 | 空白区切りの先頭ハイフン値 | parser |
 | 99-101 | 空白区切りの負数形の値 | parser + outputs |
-| 103-105 | ファイル名を除外語として消費する | parser、診断の区別 |
-| 107-109 | 空白区切りで受理する負数形の境界 | parser、列挙値すべて |
-| 111-113 | 負数形の範囲外は等号形式で指定する | parser、列挙値×両構文 |
-| 121-123 | 幅によらず両方の除外例を確認する | help、COLUMNSのみ20/40/80 |
+| 103-105 | ファイル名を除外語として消費する | parser、診断区別 |
+| 107-109 | 空白区切りで受理する負数形の境界 | parser、全列挙値 |
+| 111-113 | 負数形の範囲外は等号形式で指定する | parser、両構文 |
+| 121-123 | 幅によらず両方の除外例を確認する | help |
 | 131-133 | 一意な省略形の受理 | parser + outputs |
 | 135-137 | help で完全形を推奨する | help |
 | 139-141 | 既存オプションの省略形を維持する | parser、除外有無 |
-| 149-152 | 表示順で上位の集合を変えない | 条件付き保持。G-01前は実行受入へ追加しない |
-| 160-163 | 除外後の分母を上位選択で減らさない | 条件付き保持。同上 |
-| 165-168 | 割合の分母が0になる | 条件付き保持。同上 |
-| 170-173 | 空入力と語のない入力の割合 | 条件付き保持。同上 |
+| 149-152 | 表示順で上位の集合を変えない | integration、今回対象 |
+| 160-163 | 除外後の分母を上位選択で減らさない | percent、今回対象 |
+| 165-168 | 割合の分母が0になる | percent、今回対象 |
+| 170-173 | 空入力と語のない入力の割合 | percent、今回対象 |
 
-### Sampling Rate
+### 接合の固定oracle
 
-- Per task commit: 変更層の quick unit + exclusion targeted subprocess（新規ケースを先に RED 確認）。
-- Per wave merge: full suite。既存 min-count/min-length/sort/percent の除外指定なし互換を落とさない。
-- Phase gate: full green と全 Scenario の実装対象／条件付き disposition を照合。G-01 の判断前に条件付き契約を完了印へ変えない。既存人確認待ちは解除しない。
+[VERIFIED: spec:149-173; 07-CONTEXT.md:41-42; wordfreq/formatters.py:5-29] 次の入力・指定は規範引用を根拠にする。除外機能未実装のため成功を実測したとは主張しない。
+
+- 原文 `a a a b b c` + `--exclude a --top 1 --percent` → `b` の割合は原文 `66.67`。text/JSONの既存percent書式を保持。
+- 原文 `a a a z z z z b b c`、a除外・top2・語順 → 選択は原文 `z`（4回）と `b`（2回）、表示は `b`、`z`。
+- **追加提案oracle（計算例、未実装）**：既存試験入力の `a a a a zebra zebra zebra beta beta cc cc d`（tests/test_cli.py:1403）からa除外、min-count2/min-length3/top1/percentとする。分母は残る8、zebraは37.50。min-countで落ちるd、min-lengthで落ちるccを分母から消さない。この値は今回の独立probeで `denominator=8, zebra=37.50% PASS` と計算照合した（除外実装の実CLI成功ではない）。
+- 全除外・空・記号だけはtext0バイト／JSON `[]\n`／stderr空／終了0。NaN、0除算、percent項目だけの空行を出さない。
+
+### Sampling Rate / Phase Gate
+
+- 各task commit：変更層quick + 新規targeted。実装前に新規試験のREDを記録する。
+- waveごと：full suite。除外なしの全既存機能・丸め・文法回帰を保持。
+- phase gate：full green + 全Scenario対応 + D-17/18の接合ケース + 既存選別本体/承認済み文書無変更。技術成功を先行UAT承認に置換しない。
 
 ### Wave 0 Gaps
 
-- [ ] G-01 scope checkpoint を計画へ置く。接合仕様を silent reconcile しない。
-- [ ] 既存 tokenizer/aggregator 試験ファイルへ上記 planned API の試験を追加し、未実装で RED を記録。
-- [ ] CLI exclusion tracer・引数境界・両形式・help 幅 fixture を追加。全 Scenario ledger を各 test に対応付ける。
-- [ ] parser 局所化の spike。全体 matcher 変更案が既存の負数構文を変える反例を regression に追加。
-- [ ] 呼出し identity の既存試験更新範囲を明示。元全件不変・既存機能の assertion を消さない。
-- [ ] 曖昧省略の試験は production へ偽の option を追加せず、一時 parser fixture のみで作る。
-- [ ] 入力不変・ローカル副作用境界を除外ありで検証。framework install・新規 conftest は現時点で必須ではない。
+- [ ] 上表の純粋API・実CLI試験は未追加。既存ファイルへ追加してREDを先に記録する。
+- [ ] A1のparser局所probeと、既存のtop/min-length負数表記・完全名限定・help順序の回帰を用意する。
+- [ ] help説明欄の抽出・幅別env継承・2語例1個・非分割トークンのfixtureを用意する。
+- [ ] 既存pipeline spyは新除外Counterと総数取得位置を表現するよう最小更新し、元不変と両下限前分母oracleを保持する。
+- [ ] 除外+sort/percentの実行試験、分母0、両下限前の総数を検証するケースを追加する。旧G-01をcheckpointとして再追加しない。
+- [ ] 入力不変・副作用境界を除外ありで拡張する。既存frameworkで足り、新規外部依存・conftestの必須化は不要。
+- [ ] planner側で旧07-VALIDATION.mdの未承認/deferred行をD-17〜19へ同期する。本研究は同ファイルを編集しない。
 
 ## Security Domain
 
-[VERIFIED: .planning/config.json:50-52] ASVS level は `1`、blocking threshold は `"high"`。以下はローカル CLI の脅威分類であり ASVS 適合認証ではない。
+[VERIFIED: .planning/config.json:50-52] 原文 `"security_enforcement": true`、`"security_asvs_level": 1`、`"security_block_on": "high"`。high findingsを実証した場合はblockingとする。本研究はASVS適合認証や包括的侵入試験ではない。
 
 ### Applicable ASVS Categories
 
-[CITED: https://cheatsheetseries.owasp.org/IndexASVS.html] 取得した公式 index は **5.0.x** を明示するため旧版の V2=Authentication 等と混在させない。config は ASVS の版を固定していないので、この対応表の版を明記する。
+[CITED: https://cheatsheetseries.owasp.org/IndexASVS.html] 今回の公式indexはV2をValidation and Business Logic、V6をAuthentication、V7をSession Managementとして分類する。以下はその現行分類を使い、旧版の番号対応を混在させない。適用判断は sources:17-22、CLI:57-80、feature architecture:106 とD-15のローカル境界に基づく。
 
-| ASVS 5.0.x Category | Applies | Local control / boundary |
+| Current ASVS category | Applies | Local control |
 |---|---|---|
-| V1 Encoding and Sanitization | 部分適用 | 指定語をコードや regex として評価しない。JSON は既存 serializer |
-| V2 Validation and Business Logic | 適用 | argparse、一値 append、ASCII 境界、検証先行、Unicode 全体一致 |
-| V5 File Handling | 部分適用 | 単一 UTF-8 ファイルを読取りのみ。upload/download 機能なし |
-| V6 Authentication / V7 Session Management | 非該当 | ローカル単一呼出し。認証／session を新設しない |
-| V8 Authorization | OS 境界のみ | ファイルアクセスは実行ユーザー OS 権限。任意に sandbox や path allowlist を追加しない |
-| V11 Cryptography / V12 Secure Communication | 非該当 | 暗号・通信を追加しない |
-| V13 Configuration / V14 Data Protection | 部分適用 | 秘密・保存・telemetry を追加せず入力内容を診断へ追記しない |
-| V15 Secure Coding and Architecture | 適用 | 標準ライブラリ、非破壊 core、葉依存の禁止、実行ごとの状態 |
-| V16 Security Logging and Error Handling | 部分適用 | 入力／引数エラーを stderr と exit に分離。新規 logging service 不要 |
+| V1 Encoding and Sanitization | 部分適用 | 指定値をコード/regex/shellへ評価しない。JSONは既存serializer |
+| V2 Validation and Business Logic | 適用 | argparse、一値append、ASCII境界、入力前検証、正規化責務 |
+| V3 Web Frontend / V4 API and Web Service | 非該当 | Web/APIを新設しない |
+| V5 File Handling | 部分適用 | 単一UTF-8ファイル読取り、入力不変試験 |
+| V6 Authentication / V7 Session Management | 非該当 | ローカル単一呼出し。新規認証基盤なし |
+| V8 Authorization | OS境界のみ | 実行ユーザー権限。未承認sandbox/allowlist追加なし |
+| V9 Self-contained Tokens / V10 OAuth and OIDC | 非該当 | token/OAuthを導入しない |
+| V11 Cryptography / V12 Secure Communication | 非該当 | 暗号・通信追加なし |
+| V13 Configuration / V14 Data Protection | 部分適用 | 秘密・永続保存・telemetryなし、入力内容を新規診断に追記しない |
+| V15 Secure Coding and Architecture | 適用 | 標準ライブラリ、非破壊core、葉依存禁止 |
+| V16 Security Logging and Error Handling | 部分適用 | stderr/exit、正常stdoutとの分離、logging service追加なし |
 
-[VERIFIED: wordfreq/sources.py:17-22; wordfreq/__main__.py:57-81; wordfreq/formatters.py:23-29; product architecture:72-76; feature architecture:106] 適用判断の根拠はこれらの実コードとローカル境界。架空の Web 認証・JWT・CSRF 対策は計画へ持ち込まない。
-
-### Known Threat Patterns
+### Threat patterns / verification
 
 | Pattern | STRIDE | Mitigation / verification |
 |---|---|---|
-| 除外値を shell/regex として扱うことによる注入 | Tampering / Elevation | 値は casefold した集合の完全一致のみ。subprocess は引数配列、shell を使わない |
-| 破壊的 Counter 編集による集計・分母の誤り | Tampering | 新 Counter、元不変、非一致回数保持を単体試験 |
-| 不正引数からファイルを読む | Information disclosure / Tampering | 解析・top下限を先行し、FileSource no-read guard を実証 |
-| 不正 UTF-8・不存在入力で正常結果を返す | Integrity | InputError を維持、stdout空・stderr・終了1 |
-| 巨大入力／巨大除外リストによる資源消費 | Denial of service | 入力全読込みという既存限界を記録。上限や streaming を無断追加しない。性能保証にしない |
-| 入力への書込み・外部送信 | Tampering / Information disclosure | read-only を維持、除外ありの入力不変試験、依存・ネットワーク追加なし |
+| 除外値のコード・正規表現・shell評価 | Tampering / Elevation | casefold集合完全一致のみ、実CLIはargv配列でshellなし |
+| Counter破壊・分母汚染 | Tampering | 新Counter・元不変、除外後/両下限前分母spy、固定oracle |
+| 不正引数でファイルへ到達 | Information disclosure | parser/no-read guard、help入力不要、top先行 |
+| 入力/復号失敗で正常出力 | Integrity | InputError既存経路、stdout空・stderr・終了1 |
+| 入力変更・外部送信 | Tampering / Disclosure | read-only維持、除外ありの入力bytes/作業tree不変試験、依存追加なし |
+| 巨大入力・大量指定の資源消費 | Denial of service | 現行全読込み/計数の限界を記録。未承認の上限・streaming・性能保証は追加しない |
 
-[VERIFIED: 上記実装・設計箇所; tests/test_cli.py:404-445,1416-1449] high finding を得た場合は設定どおり実行 gate を停止する。今回の調査範囲で新たな high 脆弱性を実証してはいないが、包括的侵入試験を行ったという主張もしない。既存の path を含む診断や stdout 書込み失敗保証を勝手に拡張しない。
+[VERIFIED: tests/test_cli.py:404-445,1416-1449; sources.py:17-22; D-15] 上表は既存安全境界を今回に適用する研究提案。新しいhigh脆弱性は今回の限定観測では実証していない。既存low指摘や先行受入を独断で受容・解消扱いにしない。
 
 ## Sources
 
-### Primary — repository and executed observations
+### Repository primary sources（すべて今回read_fileで確認）
 
-本書の `feature architecture` は `_bmad-output/initiative-r-b97b2e06/architecture-r-b97b2e06/architecture-r-b97b2e06.md`、`product architecture` は `_bmad-output/product/architecture-product/architecture-product.md`、`exclusion spec` は `openspec/changes/r-b97b2e06/specs/word-exclusion/spec.md`、`07-CONTEXT.md` はこの phase directory のファイルを指す。いずれも本セッションで全文を開いた。
+- `07-CONTEXT.md:16-47,78-80` — D-01〜19、裁量・deferred。本文の同名略記は本phaseディレクトリのファイル。
+- `.argonauts-line/framework-answers.json:6-35` — G2の前回checkpoint回答。
+- `.planning/argonauts/r-b97b2e06-prd.md:30-121,128-300,324-434` — scope入力の要求・仕様・設計全文。
+- **追加PRD** = `_bmad-output/initiative-r-b97b2e06/prd/prd-r-b97b2e06.md:34-36,63-73,83-117`。
+- **feature architecture** = `_bmad-output/initiative-r-b97b2e06/architecture-r-b97b2e06/architecture-r-b97b2e06.md:25-27,54-76,106,122-131`。
+- **spec** = `openspec/changes/r-b97b2e06/specs/word-exclusion/spec.md:9-173`。原文Scenarioは変更しない。
+- **product architecture** = `_bmad-output/product/architecture-product/architecture-product.md:54-106,170-193`。
+- `_bmad-output/product/prd/prd-product.md:63-82,106-116` — 現行機能・既存人受入境界。
+- `.planning/REQUIREMENTS.md:22-24,43-45`、`.planning/ROADMAP.md:74-82`、`.planning/STATE.md:48-52`。
+- **06-UAT.md** = `.planning/phases/06-r-4cbf5335-wordfreq-min-length-n-n-n-1/06-UAT.md:17-40`。
+- **07-VALIDATION.md** = 本phaseディレクトリの同名既存ファイル:12,35-58（旧checkpoint記述の同期が必要）。
+- `wordfreq/__main__.py:12-80`、`tokenizer.py:6-18`、`aggregator.py:6-28`、`formatters.py:5-29`、`sources.py:17-22`。
+- `tests/test_cli.py:43-47,404-445,786-856,980-1092,1329-1449`、`tests/test_tokenizer.py:1-60`、`tests/test_aggregator.py:1-138`、`pyproject.toml:1-14`。
+- 今回のprobe、pytest、CLIエラー出力。前回RESEARCHの実行結果を今回の観測に流用していない。
 
-- `.planning/argonauts/r-b97b2e06-prd.md:30-121,128-300,324-434` — express 入力の要求・仕様・設計全文。
-- 追加 PRD:34-36,63-73,81-107 — 条件付き scope と FR。
-- feature architecture:50-76 — AD-101〜104 と planned API。
-- product PRD:61-82,106-116 — 現行機能・人確認待ち。
-- product architecture:54-106,174-193 — 親 AD-1〜9、未確認事項。
-- exclusion spec:9-173 — 規範全文。
-- `wordfreq/` と `tests/` の本書各引用箇所、`pyproject.toml:1-14` — 現行実装・試験。
-- `.planning/ROADMAP.md:74-82` — `REQ-14, REQ-15, REQ-16`、`Depends on: Phase 6`、`0 plans`。
-- scratch `07-probe.py`、`07-legacy-probe.py` の実行結果 — runtime、parser/help の反証、既存 options。
-- pytest コマンドの本セッション出力 — baseline と実測時間。
+### Official documentation（MEDIUM via seam）
 
-### Official documentation — MEDIUM via seam
-
-- https://docs.python.org/3.14/library/argparse.html — append、prefix、negative arguments、formatter_class。
-- https://docs.python.org/3.14/builtins/stdtypes.html#str.casefold — lower と casefold の差。初回 extract の window に対象節が入らなかったため公式限定 search で対象説明を追加確認。
-- https://docs.python.org/3.14/library/textwrap.html — `break_long_words` / `break_on_hyphens`。
-- https://cheatsheetseries.owasp.org/IndexASVS.html — ASVS 5.0.x カテゴリ名。
-
-公式検索で casefold 文書は Last updated `Dec 01, 2026` と表示。その他は取得時の現行公式本文として扱い、未表示の公開日を捏造しない。argparse の変更点は実ランタイム反証と cross-check、help は既定出力と textwrap docs を cross-check した。
+- https://docs.python.org/3.14/library/argparse.html — negative-number matchingの3.14変更、formatter_class、等号、prefix。append/prefixは公式検索でも照合。
+- https://docs.python.org/3/library/argparse.html — 公式検索でallow_abbrev・曖昧省略の説明を補足。追従版を実環境patchの保証としない。
+- https://docs.python.org/3.14/builtins/stdtypes.html#str.casefold — 公式検索で ß→ss、lowerとの差を確認。
+- https://docs.python.org/3.14/library/textwrap.html — 両break設定の既定が真。
+- https://cheatsheetseries.owasp.org/IndexASVS.html — 現行ASVSカテゴリー。版未固定のconfigを適合認証へ拡張しない。
 
 ### Research seam / confidence provenance
 
-[VERIFIED: 本セッション gsd-tools 実行結果; research-provider.cjs:20-35,46-67] 質問 JSON は scratch に新規作成、ecosystem は `pypi`。research-plan は3件とも fetch を返し、既存 digest は再利用していない。Context7 不可につき公式 web fallback。`classify-confidence --provider webfetch --verified` は `LOW`（provider が未分類）、`--provider websearch --verified` は `MEDIUM`。この後者を公式確認済み fallback の digest 格納に用いた。provider を Context7 と偽記せず、HIGH へ任意昇格しない。
+[VERIFIED: 今回gsd-tools出力] research-planへ3件のquestionsを渡し、docsはcontext7、scrapeはjinaのfetchを得た。cache hitによる省略はしていない。provider不在につきweb_search/web_extractの公式資料へfallbackした。最初の限定argparse検索は空だったため直接公式URLと広い公式検索で再取得した。
 
-3 digest は `research-store put` で `source=web`、`provider=websearch`、`confidence=MEDIUM` として正常格納した。seam が生成した untracked cache は一時物の配置制約に合わせ `$TMPDIR/07-research-cache/` へ退避したため、既定 repository cache に残存しているとは主張しない。commit は canonical research のみ。
+`classify-confidence --provider websearch --verified` の戻りは `MEDIUM`、`--provider curated --verified` は `LOW`。後者をrepository観測の信頼度として使ったり、providerをcontext7と偽記したりしない。総合・公式資料のtierはMEDIUM、リポジトリの定義と実測は各VERIFIEDタグで観測根拠を示す。
+
+research-store putでdigestをsource=web/provider=websearch/confidence=MEDIUMとして格納した。今回のcache実行cwdは `.planning/tmp` とし一時生成物を許可範囲内に保持した。seam実装 `research-store.cjs:66-70,100-106` の原文は `node_path_1.default.join(cwd, '.planning', 'research', '.cache')`。したがって本番既定cacheへ保存したとは主張しない。canonical成果物以外はcommitしない。
 
 ## Metadata
 
-**Confidence breakdown:**
-- Standard stack: MEDIUM（外部資料 seam）。版・依存宣言・試験実行値は VERIFIED。
-- Architecture: MEDIUM。責務は一次資料確認済みだが、C-1〜C-3 の公開契約接合は人の判断待ち。
-- Pitfalls: MEDIUM。parser の規範違反と global matcher の回帰を実行で反証。局所対策の完成方式だけ A1 として未検証。
-- Security: MEDIUM。公式カテゴリとローカル境界に限定。ASVS 認証・全面監査ではない。
-
-**What might have been missed:** 他 OS／別 Python patch、対話端末色付けの全組合せ、巨大データ性能、stdout 書込み失敗は試験していない。locked deferred を勝手に再開しない。既存 baseline の全件成功と除外実装の成功は区別する。
-
-**Research date:** 2026-12-07 JST。
-**Valid until:** 2027-01-06 を目安とする提案。ただし親仕様・CONTEXT・CLI が変われば即再調査。新たな対応版保証ではない。
-**Ready for planning:** 調査完了。planner は FR-101/102 の試験先行計画と G-01 checkpoint を作成できる。接合範囲の判断を代行して実装・受入へ進めてはならない。
+- Standard stack: MEDIUM（公式seam）。実行版・宣言値は今回VERIFIED。
+- Architecture: MEDIUM。一次資料とD-17〜19で接合範囲・分母を解消。製品範囲の承認待ちはない。
+- Pitfalls: MEDIUM。default parserの規範不適合は現物probeで確認。局所完成方式だけA1。
+- Security: MEDIUM。公式分類とローカル安全境界の対応に限定。
+- What might have been missed: 別OS/Python、全色付け設定、大容量性能、stdout書込失敗は未検証。deferredを再開しない。
+- Research date: 2026-12-07 JST。再利用目安は安定部分30日、CONTEXT/親仕様/CLI変更時は即見直し（研究上の提案、対応保証ではない）。
+- Ready for planning: REQ-14/15/16の計画作成が可能。実装・計画役は起動していない。
