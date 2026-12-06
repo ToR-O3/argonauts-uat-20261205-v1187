@@ -8,6 +8,16 @@ def count_words(tokens: Iterable[str]) -> Counter[str]:
     return Counter(tokens)
 
 
+def total_words(counts: Counter[str]) -> int:
+    """Return the full count sum without modifying counts."""
+    return sum(counts.values())
+
+
+def filter_min_count(counts: Counter[str], minimum: int) -> Counter[str]:
+    """Select counts at least the validated minimum without changing the input."""
+    return Counter({word: count for word, count in counts.items() if count >= minimum})
+
+
 def top_words(counts: Counter[str], n: int) -> list[tuple[str, int]]:
     """Return up to n pairs by descending count, then ascending word."""
     return sorted(counts.items(), key=lambda wc: (-wc[1], wc[0]))[:n]
