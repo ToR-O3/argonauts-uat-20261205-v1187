@@ -51,11 +51,13 @@
 
 ## Summary
 
+**追補の来歴:** このファイルは初回研究を保持し、今回の追補は A1 Resolution とその参照箇所を更新した。A1節で「今回／追補」と明示するsource・probe・pytestが本追補の再検証対象であり、他節の初回研究のVERIFIED・full suite出力を本追補で全再検証したとは主張しない。D-01〜19と裁量・deferredの原文は維持する。
+
 [VERIFIED: 07-CONTEXT.md:40-43; .argonauts-line/framework-answers.json:6-19,22-35] **前回 G-01/C-1〜3 の範囲 checkpoint は回答済み。再質問しない。** D-17〜19 は既存の sort/percent との接続・併用試験を今回に含め、承認済み文書の訂正は禁じる。回答の要点は「--sort・--percent そのものの実装は変えず、新しい機能も足さないでください。」「--min-count・--min-length のコード、マージ済みの openspec/specs は変えないでください。」である。旧 PRD と feature AD-104 の未導入記述を機能不在や未承認の証拠として使わない。
 
 [VERIFIED: wordfreq/__main__.py:27-79] 現行には `"--sort", choices=["count", "word"], default="count"`、`"--percent", action="store_true", default=False`、`"--min-count"`、`"--min-length"` がある。現在の分母取得は `total_count = total_words(counts) if args.percent else None`。**除外を計数直後へ一度挿入し、除外後 Counter を既存 total_words と既存回数選別へ共通で渡す。** min-count→min-length→top→sort→formatter を消さず、各関数本体・割合書式も変えない。この接合で D-18 の除外後／下限選別前の分母を満たせる。これは計画用の接合提案であり実装済みという主張ではない。
 
-[VERIFIED: 今回の pytest と実CLI実行結果] baseline は **1551 passed, 10 subtests passed in 66.65s**。除外呼出しは今も `wordfreq: error: unrecognized arguments: --exclude a`、終了2。既存 green と除外対応の完了は異なる。残る技術リスクは Python 版差のある負数判定を除外 action に局所化する方法と、既存 pipeline identity 試験の正当な更新範囲であり、仕様の再承認ではない。
+[VERIFIED: 初回研究の pytest と実CLI実行結果（前段記録）] baseline は **1551 passed, 10 subtests passed in 66.65s**。除外呼出しは `wordfreq: error: unrecognized arguments: --exclude a`、終了2。既存 green と除外対応の完了は異なる。**追補研究で A1 は解消した。** 現物 build_parser を使うメモリ内 subclass の局所分類方式で **852 checks / 0 failures**、現行CLIの関連回帰は **111 passed, 1391 deselected in 7.72s**。追補では前段の full suite を再実行しておらず、その数値を追補の結果とは扱わない。具体手段・観測範囲は「A1 Resolution」を参照。既存 pipeline identity 試験の更新はなお製品実装時の試験作業である。
 
 **Primary recommendation:** 既存 shell/core の責務内で除外の純粋 API と CLI 接合を試験先行で扱い、REQ-16 を自動 subprocess 受入へ含める。承認済み製品文書・既存選別本体の編集は計画対象にしない。
 
@@ -178,7 +180,7 @@ read/decode failure -> InputError -> CLI stderr / exit1 / no normal stdout
 ## Common Pitfalls
 
 1. **append を足すだけでは負数境界を満たさない。** [CITED: https://docs.python.org/3.14/library/argparse.html] 3.14は科学表記・underscore等の負数判定を拡張している。[VERIFIED: 今回 .planning/tmp/07-refresh-probe.py 実行] 現物 parser に一時 append を加えた観測は `default append '-1e3' OK ['-1e3']`、`default append '-1_000' OK ['-1_000']`、`default append '-0x5' OK ['-0x5']`、`default append '-1.' OK ['-1.']`、`default append '-５' OK ['-５']`。仕様上は空白区切りで拒否すべき値であり明示的な parser 判定が必要。
-2. **全 parser の負数文法を狭めない。** [VERIFIED: wordfreq/__main__.py:12-24,30-39; 今回probe] 既存 top と min-length は int を使い、実物は `--top -５` を `top: -5`、`--min-length -1_0` を `min_length: -10` として解析した。全体 matcher のASCII化は既存のlower-bound診断への到達を変え得る。除外に局所化し、既存下限のコードと文法を維持する。詳細手段は A1 に限定して未検証。
+2. **全 parser の負数文法を狭めない。** [VERIFIED: wordfreq/__main__.py:12-24,30-39; 追補probe] 既存 top と min-length は `type=int`、実物は `--top -５` を `top: -5`、`--min-length -1_0` を `min_length: -10` として解析した。全体 matcher のASCII化は既存のlower-bound診断への到達を変える。除外に局所化し、既存下限のコード・raw値・文法を維持する。**A1 Resolution の既存走査内 `_parse_optional` 局所分類を採用する。** 全体matcher差替え／後段一括検証は採用しない。
 3. **既存前方一致の例外を消さない。** [VERIFIED: wordfreq/__main__.py:19-24] `return [item for item in candidates if item[1] not in {"--min-count", "--min-length"}]` が既存の完全名限定を所有する。除外の `--e`/`--ex` を追加するためにこの例外や一意省略を全面無効化しない。曖昧省略試験は一時parser fixtureで作り、製品へ架空のoptionを追加しない。
 4. **helpは空白正規化だけでトークン破断を隠せない。** [CITED: https://docs.python.org/3.14/library/textwrap.html] break_long_words と break_on_hyphens の既定は共に真。CLI所有formatterで双方を明示的に偽にする形を使い、説明欄の両例を幅別に検証する。RawTextだけで全面の既存整形を変える必要はない。
 5. **値を本文 tokenizer へ通さない。** [VERIFIED: spec:31-37; tokenizer.py:6-18; 今回probe] 原文値は `don't`、`apple pear`、`""`、`" apple "`、NFD `cafe\u0301` と NFC `café`。実測tokensは `['strasse', 'strasse', 'cafe', 'café']`。trim・再分割・追加正規化は規範違反。
@@ -187,6 +189,71 @@ read/decode failure -> InputError -> CLI stderr / exit1 / no normal stdout
 8. **既存 identity spy は新Counterを許容しないまま。** [VERIFIED: tests/test_cli.py:819-854,1350-1413] 原文は `self.assertIs(counts, values["counts"])`、`assert counts is values["full"] and counts == full`、`assert calls == ["count", "total", "min-count", "min-length", "top", "sort", "formatter"]`。非破壊除外を常に挟むとidentityと順序の期待更新が要る。新段階のidentity・内容・元不変を追加し、既存出力oracleや両下限前分母のassertionを弱めない。
 9. **前回のValidationファイルを現行承認と誤認しない。** [VERIFIED: 07-VALIDATION.md:12,41,47,58] 旧記述には「接合の未承認事項は人のcheckpointで停止する。」「checkpointのみ、実行組合せは承認までdeferred」が残る。D-17〜19で解消済み。本研究の検証表が更新根拠。planner側で同期し、この研究役は別ファイルを変更しない。
 10. **人の受入を自動greenへ混ぜない。** [VERIFIED: 06-UAT.md:17-27,40; .planning/STATE.md:50-52] UATの `result: pass` に対し本文は「人の明瞭性・受入・成果の判断は未実施。」。STATEも `human_needed` を保持。先行の未確認・prohibitionsを今回の併用承認で解除しない。
+
+## A1 Resolution — 実物parserで実証した除外action限定分類
+
+**Disposition: RESOLVED（追補研究、製品未実装）。** [VERIFIED: `.planning/tmp/07-a1-localized-probe.json:2-26`; 今回の実行終了0] 原文の結果は `"total": 852`、`"failed": 0`、実行版は `"3.14.9 (main, Oct 21 2026, 17:48:02) [Clang 23.1.3 ]"`。以下は研究probeとして採用する仕組みであり、実装担当に実現可能性探索を残すものではない。
+
+### 採用する仕組みと優先順を保つ理由
+
+[VERIFIED: `wordfreq/__main__.py:19-30`; `.planning/tmp/07-a1-localized-probe.py:19-57`] 実物の `WordfreqParser` を継承する `ExclusionOnlyParser` をメモリ内で定義し、現物 `build_parser` のグローバル参照だけ一時差替えした。`parser = OriginalBuild()` の後に `parser.add_argument("--exclude", action="append", default=[], metavar="WORD")` を追加する。既存オプション定義を別parserへ書き直していない。製品ファイルを変更せず、現物 `main` の `build_parser` も試験呼出し中だけ差替えた（probe:84-96）。
+
+[VERIFIED: 実測ランタイムの `/home/Yuki/.hermes/tools/python-3.14.9+20261021-linux-x64/lib/python3.14/argparse.py:2073-2099,2125-2155,2202-2223,2395-2415,2434-2478`] 原文には `option_tuples = self._parse_optional(arg_string)`、`pattern = 'A'`、`pattern = 'O'`、`arg_count = match_argument(action, selected_patterns)`、`raise ArgumentError(action, msg)`、`return [(None, arg_string, None, None)]` がある。既存argparseはまず左から一度だけoption分類し、その後actionを引数順に消費する。**分類hook内ではエラーを送出せず、除外の次トークンだけ A/O を選ぶ。** これにより先行helpや先行型エラーを追い越さず、値欠落は既存 `_match_argument` がそのactionの消費時に診断する。
+
+[VERIFIED: `.planning/tmp/07-a1-localized-probe.py:21-49`] 原文の判定は `ASCII_NEGATIVE = re.compile(r"-(?:[0-9]+|[0-9]*\.[0-9]+)")`、`action is self._option_string_actions.get("--exclude")`、`explicit is None`、`ASCII_NEGATIVE.fullmatch(raw)`。採用規則は次の通り。
+
+1. `_parse_known_args` の入口で `_pending_exclusion` を偽にし、`super()` を呼び、`finally` で以前の状態へ戻す。再利用／例外後へ状態を漏らさない。
+2. `_parse_optional` では直前のpendingを取り出して解除し、まず既存 `super()._parse_optional(arg_string)` を呼ぶ。既存 `_get_option_tuples` のmin完全名限定もそのまま継承する。
+3. 直前が**一意に解決された除外actionで、等号の明示値なし**の場合だけ、次の先頭ハイフン値をASCII全体一致で分類する。受理値は `None`（A）、拒否値は既存未知optionと同じ `[(None, raw, None, None)]`（O）。raw自体は書換えない。
+4. 実在のoptionへ解決されたトークン（help、繰返しexcludeなど）・曖昧候補は元の解決を保持する。未知option／もともと位置引数扱いだった値だけを局所補正する。次回pendingは**action objectの同一性**と明示値なしで設定し、文字列prefixの自前解決はしない。`--e`/`--ex`も既存解決の結果で扱う。
+5. 等号値は分類しない。`--exclude=-1e3` は一トークン内の明示値として既存appendへ渡る。`--` は既存argparseの停止規則に任せる。ほかのoption／filenameの負数分類はすべて元の処理。
+
+独立argv再走査・argv置換・二つ目のparse・グローバル `_negative_number_matcher` 変更・parse後の値再検証を追加しない。`07-02-PLAN` の仮helper名 `_validate_exclusion_values` は方式の根拠ではない。plannerは上記分類時方式を採用済みとして記述し、実装時に方式探索を要求しない。
+
+### 再現経路と集計済み証拠
+
+[VERIFIED: `.planning/tmp/07-a1-localized-probe.py:218-221,282-290`] 一時fixtureの生成は `fixtures = Path(__file__).with_suffix("")`、`fixtures.mkdir(exist_ok=True)`、`bad = fixtures / "invalid-utf8"`、結果生成は `evidence = Path(__file__).with_suffix(".json")`、`evidence.write_text(...)`。これらはprobe自身の `.planning/tmp` 配下だけを使う。再現commandは今回実行した `PYTHONDONTWRITEBYTECODE=1 python3 .planning/tmp/07-a1-localized-probe.py`。完全なargv・raw変換入口値・stdout・stderr・終了値・assert結果は `.planning/tmp/07-a1-localized-probe.json` にある（この所在は上記生成行と今回の `EVIDENCE .planning/tmp/07-a1-localized-probe.json` 出力を照合）。scratchはcommitしない。
+
+[VERIFIED: probe JSON:7-26; probe:111-280] 各groupの原文名・実測数：
+
+| group | checks | 確認内容 |
+|---|---:|---|
+| `exclusion-boundary` | 72 | 完全形/e/ex × 承認された12値 × 空白/等号 |
+| `verbatim-value` | 14 | 非分割・空文字・前後空白・Unicode、空白/等号でraw保持 |
+| `missing-help-order` | 11 | 値欠落／filename欠落／help前後／--境界、入力未読 |
+| `legacy-parser` | 5 | filename、--t/--f/--so/--perc、既存Namespace一致 |
+| `legacy-raw-numeric` | 114 | top/min-count/min-lengthの19原綴り×空白/等号、raw値・変換結果・診断一致 |
+| `legacy-full-name` | 26 | 両minの全短縮prefixを空白/等号で拒否、旧診断一致 |
+| `legacy-priority-pairs` | 576 | 型/欠落/help/下限を順序付き組合せ、除外なし/通常値/等号/省略負数の比較 |
+| `lower-bound-no-read` | 6 | top→min-count→min-lengthの下限優先順、除外有無とも入力未読 |
+| `ambiguous-fixture` | 2 | probeだけに--extraを追加しe/ex曖昧診断 |
+| `parser-reuse` | 3 | 失敗後の同一parser再利用 |
+| `help-width-input-free` | 3 | COLUMNS 20/40/80、help終了0・空stderr・入力未読 |
+| `input-error-equivalence` | 3 | missing/invalid-utf8/directory、既存mainでstderr完全一致・終了1 |
+| `negative-control-default` | 1 | appendだけだと範囲外負数を受理する反例 |
+| `negative-control-global` | 1 | 全体matcher制限が旧min-length診断を壊す反例 |
+| `mixed-exclusion-priority` | 7 | 除外を前に置いた旧負数／型不正／top下限、順序による診断 |
+| `append-and-separator` | 1 | 繰返し値保持と--以後の先頭ハイフンfilename |
+| `combined-abbreviations` | 3 | --t/--fと完全形/e/exの併用、値・既存解析結果を保持 |
+| `top-before-missing-input` | 4 | missing入力のtop 0/-1、除外有無とも下限先行・入力未読 |
+
+### 具体的な観測oracle（値を修正・正規化していない）
+
+<!-- DATA_b8f3a2c9_START -->
+- [VERIFIED: probe:111-120; JSON `exclusion-boundary`] 空白で受理する原文値は `"-5", "-0", "-12", "-.5", "-0.5"`。拒否値は `"-word", "-1e3", "-1_000", "-0x5", "-inf", "-1.", "-５"`。拒否時は `argument --exclude: expected one argument`、終了2・空stdout。等号では全12値が同じ文字列のまま `exclude` に入る。完全形・`--e`・`--ex`すべて同じ。
+- [VERIFIED: probe:122-145] `"don't", "apple pear", "", " apple ", "café", "cafe\u0301", "Straße"` は値全体を保持。`--exclude in.txt` は `the following arguments are required: filename`、単独 `--exclude` は `argument --exclude: expected one argument`。両者とも終了2・空stdoutで区別できた。
+- [VERIFIED: probe:72-80,157-167; wordfreq/__main__.py:12-16,30-39] raw値は `_get_values` 入口の `list(strings)` を記録し、元parserと完全一致をassertした。旧min-lengthの `"２", " 2", "2 ", "+2", "0_2", "02"` は現在の `type=int` で受理される。`--min-length -1_0` は解析値 `-10` から既存 `--min-length must be >= 1`、`--top -５` は解析値 `-5` から `--top must be >= 1` に至る。`--min-count -５` は既存 `expected an ASCII integer`。除外のASCII判定を既存min-lengthへ転用していない。
+- [VERIFIED: probe:128-145,177-195,243-261] `--help --exclude -1e3` は終了0・空stderr・入力未読、`--exclude -1e3 --help` は除外値欠落。`--exclude -1e3 --min-count abc` は除外値欠落だが逆順では `argument --min-count: expected an ASCII integer`。`--top 0 --exclude -1e3` はparse失敗が下限検証に先行して除外値欠落。既存のparse順序とpost-parse下限順序を混同しない。
+- [VERIFIED: probe:229-241; 今回の反証実行] default appendの `--exclude -1e3` は不適合に受理された。全体matcherをASCII全体一致へ制限すると `--min-length -1_0` は `argument --min-length: expected one argument` へ変わり既存lower-bound契約を壊した。最初の反証用regexに終端を付けなかった試行はprefix `.match` のためこの反例を再現せずassert失敗した。その後反証だけを `re.compile(ASCII_NEGATIVE.pattern + r"\Z")` に直して再現し、最終852件はすべて再実行して成功した。採用方式は最初から `.fullmatch(raw)` を使っている。
+<!-- DATA_b8f3a2c9_END -->
+
+### Validation Architecture / security / 証拠の限界
+
+[VERIFIED: 今回のpytest出力; `.planning/config.json:25,50-52`] 既存関連試験を今回 `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider --basetemp "$TMPDIR/07-a1-legacy-tests" tests/test_cli.py -k 'usage_errors or help_error_order or exact_option_names or existing_grammar or help_error_precedence or argument_diagnostics or help_contract'` で実行し、**`111 passed, 1391 deselected in 7.72s`**。これは現行製品のsubprocess回帰であり、除外実装のgreenではない。852件は別プロセスで実行した研究probe内の実parser／実mainであり、製品 `python -m wordfreq` へ除外機能を追加したとは主張しない。parserレベルの受理とtokenizerへの一致も別である。
+
+今回のhelp幅probeは構文追加後の入力不要／優先順だけを確認した。D-11/12の説明・2語例・トークン非分割formatterは今回作っておらず、恒久試験・製品実装が必要。ASVS設定の原文 `"security_asvs_level": 1`、`"security_block_on": "high"` を維持する。argvは文字列として分類するだけでeval/shell/regex評価対象にせず、固定正規表現との照合のみ。入力前失敗のno-readとstderr/stdout分離を確認した。新しいhigh findingを実証していないが、ASVS適合認証ではない。
+
+[CITED: https://docs.python.org/3.14/library/argparse.html; https://github.com/python/cpython/issues/124693] 公式文書と上流議論を追補で再取得した。後者の公開日は `2024-09-27T18:09:18Z`、更新日は `2024-10-09T22:20:16Z` と表示。negative heuristicの変更がfalse-positive/negativeを起こし得る注意を踏まえ、現物stdlib sourceと上記反証を優先した。Context7/ctx7は利用できず公式検索／取得へfallback。今回seamの `classify-confidence --provider websearch --verified` は `MEDIUM`。private hookの4要素tupleと左からの走査順は実測3.14.9のsourceに根拠を持つが、未測定Python/OS互換性は保証しない。
 
 ## Code Examples
 
@@ -227,15 +294,15 @@ return subprocess.run(
 
 | # | Claim | Section | Risk if Wrong |
 |---|---|---|---|
-| A1 | [ASSUMED] 既存オプション文法とエラー優先順を変えず除外だけの負数境界を既存parser内の局所拡張で実現できる | Pitfalls / Validation | private argparse拡張の完成方式は今回未実証。実装担当は先に局所probeと回帰行列で確認し、不成立なら手段を再検討する。argv独立書換えは禁止 |
+| — | 未解決の仮定なし。旧 A1 は追補の現物parser probeで解消（A1 Resolution参照） | Pitfalls / Validation | private API の実行確認は Python 3.14.9 に限定。未測定版の動作保証ではない |
 
-仕様承認待ちを仮定で埋めていない。A1は実装細部の技術リスクで、回答済みOQ-101/G2を再質問する根拠ではない。
+仕様承認待ちを仮定で埋めていない。A1を実装フェーズへ先送りしない。回答済みOQ-101/G2を再質問しない。
 
 ## Open Questions
 
 **製品範囲・分母についての未決はない。** [VERIFIED: 07-CONTEXT.md:41-43; framework-answers.json:14,30] 前回 G-01/C-1〜3 はD-17〜19へ反映済み。再checkpoint不要。
 
-技術的に未実証なのは A1 の parser 局所方式のみ。既存の負数表記、欠落、等号、省略、help優先順を同時に確認すれば判断できる。親AD-5の文言更新は後続の製品設計更新責務であり、本phaseの実装前ブロッカーへ戻さない。
+A1 の parser 局所方式は追補の実測で解消した。研究範囲で未解決の技術質問はない。**07-02-PLAN.md:21-25,50,82 の未実証／実装時に方式を探す記述はこの追補以前の状態であり、plannerが同期する必要がある。** 本研究はPLANを変更しない。親AD-5の文言更新は後続の製品設計更新責務であり、本phaseの実装前ブロッカーへ戻さない。
 
 ## Environment Availability
 
@@ -324,7 +391,8 @@ Runtime State Inventory は省略する。名称変更・refactor・データ移
 ### Wave 0 Gaps
 
 - [ ] 上表の純粋API・実CLI試験は未追加。既存ファイルへ追加してREDを先に記録する。
-- [ ] A1のparser局所probeと、既存のtop/min-length負数表記・完全名限定・help順序の回帰を用意する。
+- [x] A1のparser局所probe、既存のtop/min-length負数表記・raw値・完全名限定・help順序を研究で実測（852 checks、A1 Resolution）。
+- [ ] 採用済み局所分類方式の恒久的な製品試験を追加しRED/GREENを記録する。研究probeの成功を製品試験の代わりにしない。
 - [ ] help説明欄の抽出・幅別env継承・2語例1個・非分割トークンのfixtureを用意する。
 - [ ] 既存pipeline spyは新除外Counterと総数取得位置を表現するよう最小更新し、元不変と両下限前分母oracleを保持する。
 - [ ] 除外+sort/percentの実行試験、分母0、両下限前の総数を検証するケースを追加する。旧G-01をcheckpointとして再追加しない。
@@ -368,7 +436,7 @@ Runtime State Inventory は省略する。名称変更・refactor・データ移
 
 ## Sources
 
-### Repository primary sources（すべて今回read_fileで確認）
+### Repository primary sources（初回研究で確認、追補の再確認範囲はA1節）
 
 - `07-CONTEXT.md:16-47,78-80` — D-01〜19、裁量・deferred。本文の同名略記は本phaseディレクトリのファイル。
 - `.argonauts-line/framework-answers.json:6-35` — G2の前回checkpoint回答。
@@ -405,8 +473,8 @@ research-store putでdigestをsource=web/provider=websearch/confidence=MEDIUMと
 
 - Standard stack: MEDIUM（公式seam）。実行版・宣言値は今回VERIFIED。
 - Architecture: MEDIUM。一次資料とD-17〜19で接合範囲・分母を解消。製品範囲の承認待ちはない。
-- Pitfalls: MEDIUM。default parserの規範不適合は現物probeで確認。局所完成方式だけA1。
+- Pitfalls: MEDIUM。default parserの規範不適合と全体matcherの回帰を現物で再現し、局所分類方式は852 checksで実証。A1解消。
 - Security: MEDIUM。公式分類とローカル安全境界の対応に限定。
 - What might have been missed: 別OS/Python、全色付け設定、大容量性能、stdout書込失敗は未検証。deferredを再開しない。
 - Research date: 2026-12-07 JST。再利用目安は安定部分30日、CONTEXT/親仕様/CLI変更時は即見直し（研究上の提案、対応保証ではない）。
-- Ready for planning: REQ-14/15/16の計画作成が可能。実装・計画役は起動していない。
+- Ready for planning: REQ-14/15/16の計画修正が可能。A1の方式探索を実装へ遅延させる必要はない。製品実装・PLAN編集・branch/PR/push・Kanban操作なし。
