@@ -316,6 +316,45 @@ def test_exclude_priority_pairs(monkeypatch, capsys, left, right, exclusion):
     read.assert_not_called()
 
 
+@pytest.mark.parametrize("columns", [20, 40, 80])
+def test_exclude_help(monkeypatch, capsys, columns):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    env = os.environ.copy()
+    env["COLUMNS"] = str(columns)
+    result = subprocess.run([sys.executable, "-m", "wordfreq", "--help"],
+                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
+    assert (result.returncode, result.stderr) == (0, "")
+    read = Mock(side_effect=AssertionError("help must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    monkeypatch.setenv("COLUMNS", str(columns))
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
+    read.assert_not_called()
+    # Exclude usage and all other options: count examples in the description only.
+    section = result.stdout.split("\n  --exclude WORD", 1)[1].split("\n  --min-count N", 1)[0]
+    help_text = " ".join(section.split())
+    assert help_text.count("--exclude the --exclude a") == 1
+    assert "--exclude=-word" in help_text
+    for meaning in (
+        "repeat", "whole-value casefold exact match", "not split or trimmed",
+        "no NFC/NFD equivalence", "combining marks", "existing word boundaries",
+        "--exclude=VALUE", "accepted does not mean matched",
+        "does not match word", "space-separated -word is a missing-value error",
+        "-5 is accepted", "ASCII", r"-(?:[0-9]+|[0-9]*\.[0-9]+)",
+        "integers or decimals only", "--e", "--ex", "unique prefixes",
+        "future options", "ambiguous", "prefer full --exclude",
+    ):
+        assert meaning in help_text
+    for token in ("--exclude=-word", "--exclude=VALUE", r"-(?:[0-9]+|[0-9]*\.[0-9]+)"):
+        assert token in section  # Not reconstructed by whitespace normalization.
+    import re
+    assert re.search(r"--\s+exclude|--exclude=\s+-word|--exclude=-\s+word", section) is None
+
+
 @pytest.mark.parametrize("mutation", ["runtime-exclusion", "global-negative"],
                          ids=lambda value: "wave_terminal-" + value)
 def test_exclude_parser_mutations(tmp_path, mutation):
