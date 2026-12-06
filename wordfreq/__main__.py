@@ -33,7 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
     )
-    parser.add_argument("--min-length", type=int, default=1, metavar="N")
+    parser.add_argument(
+        "--min-length", type=int, default=1, metavar="N",
+        help=("keep words with length >= N; integer >= 1; default: 1; "
+              "Unicode code points after casefold"),
+    )
     parser.add_argument(
         "--sort", choices=["count", "word"], default="count",
         help=("display order (default: count); count: descending frequency, "
