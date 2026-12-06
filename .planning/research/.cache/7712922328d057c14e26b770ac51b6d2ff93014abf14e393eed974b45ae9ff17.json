@@ -1,0 +1,1 @@
+{"content":"Official Python int/casefold references crosschecked with installed 3.14.9: fullwidth digits, whitespace, plus and underscore parse as int; ss normalized key length is 2; composed/decomposed accent token keys remain distinct.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-06T12:43:44.654Z","ttl":86400000,"kind":"docs"}
