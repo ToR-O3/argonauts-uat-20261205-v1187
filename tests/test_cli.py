@@ -115,6 +115,251 @@ def test_exclude_parser_tracer(tmp_path, value, code, expected):
         assert result.stderr.splitlines()[-1] == "wordfreq: error: argument --exclude: expected one argument"
 
 
+EXCLUDE_ACCEPTED_NEGATIVES = ("-5", "-0", "-12", "-.5", "-0.5")
+EXCLUDE_REJECTED_NEGATIVES = ("-word", "-1e3", "-1_000", "-0x5", "-inf", "-1.", "-５")
+
+
+@pytest.mark.parametrize("flag", ["--exclude", "--e", "--ex"])
+@pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
+@pytest.mark.parametrize("value", EXCLUDE_ACCEPTED_NEGATIVES + EXCLUDE_REJECTED_NEGATIVES)
+def test_exclude_parser(tmp_path, monkeypatch, capsys, flag, equals, value):
+    from wordfreq.__main__ import build_parser
+
+    path = tmp_path / "input.txt"
+    path.write_text("5 pear", encoding="utf-8")
+    options = [flag + "=" + value] if equals else [flag, value]
+    if not equals and value in EXCLUDE_REJECTED_NEGATIVES:
+        assert_min_count_no_read([str(path), *options], 2,
+                                 "argument --exclude: expected one argument", monkeypatch, capsys)
+    else:
+        parsed = build_parser().parse_args([str(path), *options])
+        assert parsed.exclude == [value]  # Raw value, not evaluated or rewritten.
+        result = run_cli(path, *options)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "1\t5\n1\tpear\n", "")
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    (("unused", "--exclude"), 2, "argument --exclude: expected one argument"),
+    (("--exclude",), 2, "argument --exclude: expected one argument"),
+    (("--exclude", "in.txt"), 2, "the following arguments are required: filename"),
+    (("--help", "--exclude", "-1e3"), 0, None),
+    (("--exclude", "-1e3", "--help"), 2, "argument --exclude: expected one argument"),
+    (("--help", "--exclude"), 0, None),
+    (("--exclude", "--help"), 2, "argument --exclude: expected one argument"),
+    (("--exclude", "--"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "--top", "1"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "--exclude", "a"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "-1e3", "--min-count", "abc"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--min-count", "abc", "--exclude", "-1e3"), 2, "argument --min-count: expected an ASCII integer"),
+    (("unused", "--top", "x", "--exclude", "-1e3"), 2, "argument --top: invalid int value: 'x'"),
+    (("unused", "--exclude", "-1e3", "--top", "x"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--top", "0", "--exclude", "-1e3"), 2, "argument --exclude: expected one argument"),
+    (("unused", "--exclude", "-1e3", "--top", "0"), 2, "argument --exclude: expected one argument"),
+])
+def test_exclude_diagnostic_order(monkeypatch, capsys, options, code, diagnostic):
+    assert_min_count_no_read(options, code, diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("exclusion", [(), ("--exclude", "apple")], ids=["none", "exclude"])
+@pytest.mark.parametrize("case", ["top-zero", "top-negative", "missing", "invalid-utf8", "directory"])
+def test_exclude_errors(tmp_path, monkeypatch, capsys, exclusion, case):
+    path = tmp_path / "input.txt"
+    if case.startswith("top"):
+        value = "0" if case == "top-zero" else "-1"
+        assert_min_count_no_read([str(path), "--top", value, *exclusion], 2,
+                                 "--top must be >= 1", monkeypatch, capsys)
+    else:
+        if case == "invalid-utf8":
+            path.write_bytes(b"hello\xff")
+        elif case == "directory":
+            path.mkdir()
+        baseline = run_cli(path)
+        result = run_cli(path, *exclusion)
+        assert (result.returncode, result.stdout) == (1, "")
+        assert result.stderr == baseline.stderr
+        assert len(result.stderr.splitlines()) == 1
+        assert str(path) in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("flag", ["--e", "--ex"])
+def test_exclude_ambiguous_fixture(capsys, flag):
+    from wordfreq.__main__ import build_parser
+
+    parser = build_parser()
+    parser.add_argument("--extra")  # Test-local only; production options stay unchanged.
+    with pytest.raises(SystemExit) as exited:
+        parser.parse_args(["unused", flag, "apple"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out) == (2, "")
+    assert "ambiguous option: " + flag in captured.err
+    assert "--exclude" in captured.err and "--extra" in captured.err
+
+
+@pytest.mark.parametrize("exclusion", [(), ("--exclude", "absent"), ("--e", "absent"), ("--ex", "absent")])
+def test_exclude_legacy_parser_boundaries(tmp_path, monkeypatch, capsys, exclusion):
+    from wordfreq.__main__ import build_parser
+
+    path = tmp_path / "input.txt"
+    path.write_text("a a b", encoding="utf-8")
+    result = run_cli(path, "--t", "1", "--f", "json", *exclusion)
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0, '[{"word": "a", "count": 2}]\n', "")
+    for flag, value, diagnostic in (("--top", "-５", "--top must be >= 1"),
+                                     ("--min-length", "-1_0", "--min-length must be >= 1")):
+        assert_min_count_no_read([str(path), *exclusion, flag, value], 2, diagnostic, monkeypatch, capsys)
+    parser = build_parser()
+    parsed = parser.parse_args([*exclusion, "--", "-filename"])
+    assert parsed.filename == "-filename" and parsed.exclude == list(exclusion[1:])
+    # -- terminates classification even if a prior exclusion was consumed.
+    hyphen_file = tmp_path / "-filename"
+    hyphen_file.write_text("pear", encoding="utf-8")
+    result = subprocess.run([sys.executable, "-m", "wordfreq", *exclusion, "--", "-filename"],
+                            cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)},
+                            capture_output=True, text=True, timeout=10)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "1\tpear\n", "")
+
+
+@pytest.mark.parametrize("flag", sorted({
+    name[:end] for name in ("--min-count", "--min-length") for end in range(3, len(name))
+}))
+@pytest.mark.parametrize("equals", [False, True])
+def test_exclude_min_exact_names(monkeypatch, capsys, flag, equals):
+    options = [flag + "=2"] if equals else [flag, "2"]
+    assert_min_count_no_read(["unused", "--e", "absent", *options], 2,
+                             "unrecognized arguments: " + " ".join(options), monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("equals", [False, True])
+@pytest.mark.parametrize("value", ["don't", "apple pear", "", " apple ", "café", "cafe\u0301", "Straße"])
+def test_exclude_raw_and_reuse(capsys, monkeypatch, equals, value):
+    from wordfreq.__main__ import build_parser
+
+    parser = build_parser()
+    seen = []
+    original = parser._get_values
+
+    def values(action, strings):
+        seen.append((action.dest, list(strings)))
+        return original(action, strings)
+
+    monkeypatch.setattr(parser, "_get_values", values)
+    options = ["--exclude=" + value] if equals else ["--exclude", value]
+    parsed = parser.parse_args(["unused", *options, "--ex=-5", "--e", "-.5"])
+    assert parsed.exclude == [value, "-5", "-.5"]
+    assert [strings for dest, strings in seen if dest == "exclude"] == [[value], ["-5"], ["-.5"]]
+    with pytest.raises(SystemExit) as exited:
+        parser.parse_args(["unused", "--exclude", "-1e3"])
+    assert exited.value.code == 2
+    capsys.readouterr()
+    # Last scanned token can leave pending true unless finally restores scope.
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--exclude"])
+    capsys.readouterr()
+    assert parser.parse_args(["-５"]).filename == "-５"
+    assert parser.parse_args(["unused", "--top", "-５"]).top == -5
+    assert parser.parse_args(["unused", "--exclude", "-5"]).exclude == ["-5"]
+
+
+@pytest.mark.parametrize("flag", ["--top", "--min-count", "--min-length"])
+@pytest.mark.parametrize("equals", [False, True])
+@pytest.mark.parametrize("value", ["-5", "-0", "-12", "-.5", "-0.5", "-1e3", "-1_000", "-0x5", "-inf", "-1.", "-５",
+                                  "２", " 2", "2 ", "+2", "0_2", "02", "abc", ""])
+def test_exclude_legacy_raw_numbers(capsys, monkeypatch, flag, equals, value):
+    from wordfreq.__main__ import build_parser
+
+    def parse(extra):
+        parser = build_parser()
+        seen = []
+        original = parser._get_values
+
+        def values(action, strings):
+            seen.append((action.dest, list(strings)))
+            return original(action, strings)
+
+        monkeypatch.setattr(parser, "_get_values", values)
+        options = [flag + "=" + value] if equals else [flag, value]
+        try:
+            parsed = parser.parse_args(["unused", *extra, *options])
+            outcome = (0, getattr(parsed, flag[2:].replace("-", "_")))
+        except SystemExit as error:
+            outcome = (error.code, capsys.readouterr().err.splitlines()[-1])
+        return outcome, [item for item in seen if item[0] != "exclude"]
+
+    assert parse(["--e", "-5"]) == parse([])
+
+
+_EXCLUDE_LEGACY_PRIORITY = (
+    ("--top", "x"), ("--min-count", "abc"), ("--min-length", "abc"),
+    ("--sort", "bad"), ("--percent=true",), ("--top", "0"),
+    ("--min-length", "0"), ("--help",),
+)
+
+
+@pytest.mark.parametrize("left", _EXCLUDE_LEGACY_PRIORITY, ids=lambda value: "wave_terminal-left-" + "-".join(value))
+@pytest.mark.parametrize("right", _EXCLUDE_LEGACY_PRIORITY)
+@pytest.mark.parametrize("exclusion", [("--exclude", "absent"), ("--exclude=-1e3",), ("--ex", "-.5")])
+def test_exclude_priority_pairs(monkeypatch, capsys, left, right, exclusion):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    baseline = run_cli("unused", *left, *right)
+    options = ["unused", *exclusion, *left, *right]
+    result = run_cli(*options)
+    assert (result.returncode, result.stdout, result.stderr) == (
+        baseline.returncode, baseline.stdout, baseline.stderr)
+    with pytest.raises(SystemExit) as exited:
+        main(options)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (result.returncode, result.stdout, result.stderr)
+    read.assert_not_called()
+
+
+@pytest.mark.parametrize("mutation", ["runtime-exclusion", "global-negative"],
+                         ids=lambda value: "wave_terminal-" + value)
+def test_exclude_parser_mutations(tmp_path, mutation):
+    """An already-green legacy boundary must reject the tempting global fix."""
+    import xml.etree.ElementTree as ET
+
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    shutil.copy2(ROOT / "tests/test_cli.py", repo / "tests/test_cli.py")
+    path = repo / "wordfreq/__main__.py"
+    original = path.read_text(encoding="utf-8")
+    replacements = {
+        "runtime-exclusion": ('if pending and arg_string.startswith("-") and (',
+                              'if False and arg_string.startswith("-") and ('),
+        "global-negative": ('    parser.add_argument("filename")',
+                            '    parser._negative_number_matcher = re.compile(r"-(?:[0-9]+|[0-9]*\\.[0-9]+)\\Z")\n'
+                            '    parser.add_argument("filename")'),
+    }
+    old, new = replacements[mutation]
+    assert original.count(old) == 1
+    path.write_text(original.replace(old, new), encoding="utf-8")
+    report = tmp_path / "result.xml"
+    target = ("test_exclude_parser_tracer" if mutation == "runtime-exclusion"
+              else "test_exclude_legacy_parser_boundaries")
+    command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q",
+               "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(report),
+               "tests/test_cli.py::" + target]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    fault = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    evidence = ET.parse(report).getroot()
+    assert fault.returncode == 1, fault.stdout + fault.stderr
+    assert evidence.findall(".//failure") and not evidence.findall(".//error"), fault.stdout
+    assert all("AssertionError" in (failure.text or "") for failure in evidence.findall(".//failure"))
+    shutil.copy2(report, tmp_path / "fault.xml")
+    (tmp_path / "fault.log").write_text(fault.stdout + fault.stderr, encoding="utf-8")
+    path.write_text(original, encoding="utf-8")
+    restored = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+    (tmp_path / "restored.log").write_text(restored.stdout + restored.stderr, encoding="utf-8")
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    assert not ET.parse(report).getroot().findall(".//failure")
+
+
 @pytest.mark.parametrize("mutation", ["lower", "split", "mutate-counter", "after-top"],
                          ids=lambda value: "wave_terminal-" + value)
 def test_exclude_mutations(tmp_path, mutation):

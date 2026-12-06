@@ -19,6 +19,36 @@ def ascii_integer(value: str) -> int:
 class WordfreqParser(argparse.ArgumentParser):
     """Keep existing abbreviations, but require the full new option name."""
 
+    def _parse_known_args(self, arg_strings, namespace, *args, **kwargs):
+        previous = getattr(self, "_pending_exclusion", False)
+        self._pending_exclusion = False
+        try:
+            return super()._parse_known_args(arg_strings, namespace, *args, **kwargs)
+        finally:
+            self._pending_exclusion = previous
+
+    def _parse_optional(self, arg_string) -> list[tuple[argparse.Action | None, str, str | None, str | None]] | None:
+        pending = getattr(self, "_pending_exclusion", False)
+        self._pending_exclusion = False
+        candidates = super()._parse_optional(arg_string)
+        # Classify only the next exclusion value in argparse's existing scan.
+        # Real options and ambiguous candidates keep their original resolution;
+        # action consumption, not this hook, owns missing-value diagnostics.
+        if pending and arg_string.startswith("-") and (
+            candidates is None or all(item[0] is None for item in candidates)
+        ):
+            if re.fullmatch(r"-(?:[0-9]+|[0-9]*\.[0-9]+)", arg_string):
+                return None
+            return [(None, arg_string, None, None)]
+        if candidates and len(candidates) == 1:
+            action, _, _, explicit = candidates[0]
+            self._pending_exclusion = (
+                action is not None
+                and action is self._option_string_actions.get("--exclude")
+                and explicit is None
+            )
+        return candidates
+
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
         return [item for item in candidates if item[1] not in {"--min-count", "--min-length"}]
