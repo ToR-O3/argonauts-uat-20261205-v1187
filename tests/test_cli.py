@@ -48,6 +48,19 @@ def run_cli(*args):
 
 
 @pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tb\n2\tc\n"),
+    ("json", '[{"word": "b", "count": 2}, {"word": "c", "count": 2}]\n'),
+], ids=["text", "json"])
+def test_exclude_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("a a a b b c c d", encoding="utf-8")
+    result = run_cli(path, "--exclude", "a", "--top", "2", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if output_format == "json":
+        assert all(type(item["count"]) is int for item in json.loads(result.stdout))
+
+
+@pytest.mark.parametrize("output_format,expected", [
     ("text", "2\ta\t66.67%\n1\tb\t33.33%\n"),
     ("json", '[{"word": "a", "count": 2, "percent": "66.67"}, {"word": "b", "count": 1, "percent": "33.33"}]\n'),
 ], ids=["text", "json"])
