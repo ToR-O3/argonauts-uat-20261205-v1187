@@ -7,9 +7,15 @@ paradigm: pipes-and-filters with functional core / imperative shell
 scope: FR-1〜FR-8 と RULE-1〜RULE-7 の機能間整合
 status: final
 created: '2026-12-05'
-updated: '2026-12-07'
+updated: '2026-12-08'
 binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, RULE-1, RULE-2, RULE-3, RULE-4, RULE-5, RULE-6, RULE-7]
 sources:
+  - ../../initiative-r-90a78ef7/prd/prd-r-90a78ef7.md
+  - ../../initiative-r-90a78ef7/architecture-r-90a78ef7/architecture-r-90a78ef7.md
+  - ../../../openspec/specs/cli-parser-test-compatibility/spec.md
+  - ../../../.planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-01-SUMMARY.md
+  - ../../../.planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-ACCEPTANCE.md
+  - ../../../.planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-VERIFICATION.md
   - ../../initiative-r-b97b2e06/prd/prd-r-b97b2e06.md
   - ../../initiative-r-b97b2e06/architecture-r-b97b2e06/architecture-r-b97b2e06.md
   - ../../../openspec/specs/word-exclusion/spec.md
@@ -47,6 +53,8 @@ sources:
 最小出現回数 FR-6 / RULE-5 は r-27ff147e の実装を AD-8 として採録する。追加PRD・feature spine の「sort / percent 未実装・対象外」は作成時点の来歴であり、現在は製品PRD・実コード・Phase 04検証に従い既存の両機能との接続を保持する。これらの下位文書と AD-101・AD-102 は変更しない。
 
 除外語指定 FR-8 / RULE-7 は AD-10 として採録する。Phase 07 CONTEXT D-17〜19 の回答に従い、既存 sort/percent との接続・併用を適用し、AD-5 の分母を除外後・両下限/top前とする。除外featureのAD-101〜104と採用仕様の導入前記述は来歴であり、本文・番号は訂正しない。新規実装や既存機能本体の再設計は行わない。
+
+r-90a78ef7 の Python 3.12・3.14 試験互換性保守は機能追加ではない。FR-1〜FR-8・RULE-1〜RULE-7 と AD-1〜AD-10 の番号・契約をそのまま保持し、製品のAPI・状態・依存方向を増やさない。試験保守の境界は下位 feature spine の AD-201〜AD-204 と採用仕様に固定済みのため、新しい initiative AD は追加しない。下位IDは移動・改番しない。本更新は現状・出典の採録だけとする。
 
 ```mermaid
 flowchart TD
@@ -124,6 +132,8 @@ flowchart TD
 
 | Name | Version |
 | --- | --- |
+| Python（3.12保守検証環境） | 3.12.15 |
+| pytest（3.12環境、開発用のみ） | 9.0.3 |
 | Python（検証環境） | 3.14.9 |
 | wordfreq（既存製品） | 0.1.0 |
 | pytest（検証環境、開発用のみ） | 9.2.0 |
@@ -134,6 +144,8 @@ flowchart TD
 
 表示順追加も標準ライブラリのみ。Python 3.14 公式文書の [sorted](https://docs.python.org/3.14/library/functions.html#sorted) と [argparse](https://docs.python.org/3.14/library/argparse.html) を再確認し、実コードの選択後ソートと choices/default の用途を照合した。公式文書の追従版を実環境・対応版の保証とはしない。
 最小出現回数も依存追加なし。[Counter](https://docs.python.org/3.14/library/collections.html#collections.Counter) と argparse の公式文書を再確認し、別 Counter の生成と CLI 検査の用途を現コードで照合した。確認時の公式文書は3.14.10、実行環境は3.14.9であり、最新版への更新を宣言しない。
+
+試験保守も依存追加・版固定なし。2026-12-08に公式 [Python 3.12 argparse](https://docs.python.org/3.12/library/argparse.html)・[Python 3.14 argparse](https://docs.python.org/3.14/library/argparse.html)・[pytest出力文書](https://docs.pytest.org/en/stable/how-to/output.html) の存在を再確認し、現コードのparser・同版子プロセス・JUnit証拠検査を照合した。公式文書の表示版3.12.16・3.14.10と上表のPhase08実行記録の版を区別する。指定実行条件は保守featureのStructural Seedに従い、環境変更時は実行ファイルとpytestの存在・版を再確認する。
 
 ## Structural Seed
 
@@ -174,6 +186,7 @@ flowchart LR
 | FR-6 最小出現回数の指定 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-8 |
 | FR-7 最小単語長の指定 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-9 |
 | FR-8 複数の指定語の除外 | CLI、tokenizer、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-10 |
+| r-90a78ef7 FR-201・FR-202 / RULE-201・RULE-202 / SM-201・SM-202 試験互換性保守（機能追加なし） | tests/test_cli.py、版別の試験外検証記録 | 製品AD-1〜10を維持、保守feature AD-201〜204・採用cli-parser-test-compatibility仕様、Phase08検証 |
 | RULE-1 casefold、追加 Unicode 正規化なし | tokenizer、aggregator | AD-2 |
 | RULE-2 頻度上位選択と選択後の表示順 | aggregator、CLI、formatters | AD-2、AD-7 |
 | RULE-3 入力失敗時の通知・失敗終了 | sources、CLI | AD-3 |
@@ -193,6 +206,8 @@ flowchart LR
 最小出現回数の追加範囲は r-27ff147e の FR-6 / RULE-5 と RULE-2 / RULE-4 の接続であり、成果指標の受入除外は維持する。実装の整合は `tests/test_aggregator.py` と `tests/test_cli.py` の包含境界、casefold 合算、新 Counter・元計数不変、選別→top→sort、選別前の割合分母、既定互換、両形式・空・引数検査・help・入力失敗で確認する。Phase 04 の [検証本文](../../../.planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-VERIFICATION.md) は自動機能検証成功と `human_needed` を区別している。英語help・エラーの明瞭性、成果や受入の誤称がないかの人の確認は未実施で、transparency禁止の `unverified` / `flagged` を保持する。UAT の pass・完了表示や本書の final を人の承認に変換しない。
 
 ## Deferred
+
+- **試験互換性保守の下位契約:** [保守feature AD-201〜204](../../initiative-r-90a78ef7/architecture-r-90a78ef7/architecture-r-90a78ef7.md) と [採用仕様](../../../openspec/specs/cli-parser-test-compatibility/spec.md) を既決として維持する。実施済みのコード差分は `tests/test_cli.py` の境界値 `--min-length -1_0` → `-10` と runtime-exclusion target `test_exclude_parser_tracer` → `test_exclude_parser` の2か所のみ。既存の `--top -５`、省略形・引数終端・入力未読、global/help target、検出先・tracer・変異注入・証拠検査・同じ `sys.executable` を保持し、製品・依存・他試験を変えない。版別の対象6件・全試験前後差集合、runtimeの指定Unicode3失敗名・globalの全角top診断不一致・子終了1・failureあり/errorなし・復元終了0は試験外記録で照合する。起動障害を誤修正検出とせず、削除・skip・期待弱化・製品の版別分岐で通さない。これらの意味は下位へ委譲し直さず、局所実装と証拠ファイル名だけをコード・検証記録に委ねる。下位文書の実装前記述・旧差分仕様パスは来歴で、現在は採用仕様とPhase08記録を参照する。他Python/OS・CI導入や将来の恒久互換性方針は別の承認要求時のみ検討し、今回の両指定ローカル環境の成功で保証しない。
 
 - **除外語の下位契約:** 繰り返しappend・既定空・一意な `--e`/`--ex` と既存 `--t`/`--f`、値欠落・ハイフン値・ASCII負数形・等号形式、helpの説明要素・2語例1つ・トークン非分割折返しと幅20/40/80の検査は除外feature AD-101〜103 と [採用仕様](../../../openspec/specs/word-exclusion/spec.md) の既決に従う。最小回数・長さの完全名限定と既存の検査順は現コードのまま保持する。AD-104や仕様のsort/percent未導入・今回受入外は Phase07 CONTEXT D-17〜19 により現状には適用しない。既存両機能との併用・除外後かつ両下限/top前分母は AD-5・AD-7・AD-10 に従い、旧承認文書は訂正せず再質問しない。局所helperや試験分割だけをコードへ委ねる。
 
@@ -214,5 +229,7 @@ flowchart LR
 除外の整合は `tests/test_exclusion.py` と `tests/test_cli.py` の純粋契約・値全体casefold・非破壊・両形式・補充・順序/identity・除外後分母・空・互換・引数境界・helpの試験で確認する。[Phase07検証本文](../../../.planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-VERIFICATION.md) の技術truth12/12でも `human_needed` を保持する。人確認7項目（help理解、エラー修正理解、未分類仮定3件の確認、禁止条件3件の各確認、先行受入の引継ぎ）は未実施。未分類仮定の `unclassified/unresolved/null/flagged` と禁止条件の `unverified/flagged` を保持し、研究A1の解消・試験成功・UATのpass/complete・本書finalを解除や人の承認へ変換しない。先行Phase01/02/04/06の人確認も持ち越す。これらはマージ時の受入項目であり、新しい製品方針の未決ではない。
 
 ## Open Questions
+
+試験保守の現状は [Phase08 SUMMARY](../../../.planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-01-SUMMARY.md)・[ACCEPTANCE](../../../.planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-ACCEPTANCE.md)・[独立VERIFICATION](../../../.planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-VERIFICATION.md) に従う。既存の実行記録では両指定Pythonそれぞれ対象6件、全3437 passed・10 subtests、新規失敗の差集合なし。独立技術truthは6/6で、製品・依存・他試験の不変と故障検出・復元も照合済み。本文は `human_needed` を維持し、人確認4項目（REQ-17・REQ-18の未分類2件、Phase06の人確認3項目・禁止2件、Phase07の人確認7項目・禁止3件と先行受入の引継ぎ）は未実施。`unclassified/unresolved/null/flagged`、先行の `unverified/flagged` と Phase06 low security OPEN2 を保持する。追加PRDの合格未検証・featureの設計のみは作成時点の記録であり、実装済みと衝突する新たな方針未決にはしない。本更新自身の全試験再実行とは称さず、技術成功・UATのpass/complete・本書finalを人の受入・分類解消・利用者成果の実証に変換しない。
 
 今回の文書確定を止める未決・未解消の仮定・過去決定との未解消の衝突はない。PRD の回答済み OQ-1〜OQ-5、割合追加PRDの分母・桁数 OQ-101・OQ-102、表示順の限定改訂 Q-1 は再質問しない。英語helpの明瞭性は既存の人の受入待ちであり、新たな設計上の未決や受入済みとは扱わない。Phase 02 の検証本文・UATは、表示順の英語help明瞭性と、機能試験を利用者成果の実証と誤称していないかの人の確認が未実施とする。frontmatter等の pass を人の承認へ変換しない。分類不能flag、他環境・性能の未保証も本更新で解消しない。

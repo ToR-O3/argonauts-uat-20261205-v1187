@@ -540,7 +540,7 @@ def test_exclude_legacy_parser_boundaries(tmp_path, monkeypatch, capsys, exclusi
     assert (result.returncode, result.stdout, result.stderr) == (
         0, '[{"word": "a", "count": 2}]\n', "")
     for flag, value, diagnostic in (("--top", "-５", "--top must be >= 1"),
-                                     ("--min-length", "-1_0", "--min-length must be >= 1")):
+                                     ("--min-length", "-10", "--min-length must be >= 1")):
         assert_min_count_no_read([str(path), *exclusion, flag, value], 2, diagnostic, monkeypatch, capsys)
     parser = build_parser()
     parsed = parser.parse_args([*exclusion, "--", "-filename"])
@@ -715,7 +715,7 @@ def test_exclude_parser_mutations(tmp_path, mutation):
     assert original.count(old) == 1
     path.write_text(original.replace(old, new), encoding="utf-8")
     report = tmp_path / "result.xml"
-    target = {"runtime-exclusion": "test_exclude_parser_tracer",
+    target = {"runtime-exclusion": "test_exclude_parser",
               "global-negative": "test_exclude_legacy_parser_boundaries",
               "help-hyphens": "test_exclude_help"}[mutation]
     command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q",

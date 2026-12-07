@@ -27,6 +27,11 @@
       "number": "7",
       "name": "r-b97b2e06 wordfreq に --exclude WORD の選択肢を足す。何回でも指定でき、指定した単語を結果から外す。大文字小文字は区別しない（今の数え方と同じく、そろえてから比べる）。指定しない時の結果は今と同じ。--top と一緒に指定され",
       "status": "complete"
+    },
+    {
+      "number": "8",
+      "name": "r-90a78ef7 試験用の main で、プロジェクトの試験（PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q、Python 3.1",
+      "status": "complete"
     }
   ],
   "next": {
@@ -34,5 +39,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-06T18:48:04.498Z"
+  "updated_at": "2026-12-07T19:06:42.903Z"
 }
