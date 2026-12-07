@@ -99,5 +99,4 @@ Planning audit: `.planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-SOU
 **Plans:** 1 plan
 
 Plans:
-**Wave 1**
 - [ ] 08-01-PLAN.md — 両版baseline→固定2か所の一括tracer→対象6件・外部JUnit・全試験前後集合差・厳密diffと引継ぎ（2 tasks、REQ-17/REQ-18）

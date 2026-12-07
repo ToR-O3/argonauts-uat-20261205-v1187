@@ -1,6 +1,6 @@
-# Phase 08 — Plan Check / 回答待ち
+# Phase 08 — Plan Check / 計画採用
 
-**Status:** needs_answer（計画ファイルあり、公式検査合格・overrideは未成立）
+**Status:** Passed with override（同一stall gateへの依頼者回答で現計画を採用。実装は未着手）
 
 ## 実施
 
@@ -35,14 +35,23 @@ Question: Issues remain after 2 revision attempts with no progress. Proceed with
 1. Proceed anyway
 2. Adjust approach
 
-公式の推奨なし。自動選択・overrideなし。表示用日本語:
+公式の推奨なし。前回停止時の表示用日本語:
 
 「2回の確認後も警告件数が減っていません。現在の計画を採用して計画工程を終えますか？」
 
 1. 警告を了承して現在の計画を採用する
 2. 方針を調整する
 
-Proceed anywayは計画の採用だけを意味する。本依頼では実装へ進めない。選択までは§13以降のplanning完了記録・Ready to execute設定を行わない。
+Proceed anywayは計画の採用だけを意味する。本依頼では実装へ進めない。前回は選択待ちで§13以降を停止した。
+
+## 回答に基づく再開と最終確認
+
+- `.argonauts-line/framework-answers.json` G2は上記と同一事柄・同一原文の問いにchoice 1 / source_answer `Proceed anyway`を記録している。依頼者は全試験30秒超の警告を了承し、両版Fullと前後比較を維持して現計画を採用、新計画を追加しないと明示した。
+- この回答で§12から§13以降へ再開した。研究・計画・独立checkerをやり直さず、08-01-PLAN.mdの内容は変更しない。残存WARNING 1件は解消扱いにしない。
+- REQ-17/REQ-18はfrontmatterで2/2網羅。D-01〜D-12の各識別子も計画内にあり、境界・変異・版別証拠・非対象が保持される。requirements自体はPendingのまま。
+- §13aは既存configの`workflow.context_coverage_gate=false`によりskip。§13eの機械gap-analysisは要求2/2を確認したが、decisionsは`extracted 0 of N — possible format mismatch`のadvisory。全decisionの機械的合格とは主張せず、上記の内容照合と前回独立checker結果を区別する。
+- failure-direction probe: 8コマンドすべてok、blocker 0 / warning 0（Nyquist遅延WARNINGとは別の検査）。STATEへplanning完了・override・実装未着手を記録し、ROADMAP依存注釈を公式コマンドで再生成した。
+- 製品・試験は変更せず、実装・変更後試験・公開・push・PR作成は行わない。計画採用は実装合格や先行human_neededの解除ではない。
 
 ## 実測と境界
 
