@@ -86,6 +86,99 @@ def test_max_count_compatibility(tmp_path, request, case):
             assert new.stderr == old.stderr == b""
 
 
+def assert_max_count_fault_copy(tmp_path, relative, replacement, target, keyword):
+    """Require target AssertionError RED and identical-node GREEN, only in scratch."""
+    import ast
+    import xml.etree.ElementTree as ET
+
+    originals = {path: path.read_bytes() for path in (ROOT / "wordfreq").glob("*.py")}
+    originals[ROOT / "tests/test_cli.py"] = (ROOT / "tests/test_cli.py").read_bytes()
+    repo = tmp_path / "product-copy"
+    shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    (repo / "tests").mkdir()
+    shutil.copy2(ROOT / "tests/test_cli.py", repo / "tests/test_cli.py")
+    path = repo / relative
+    original = path.read_text(encoding="utf-8")
+    old, new = replacement
+    assert old != new and original.count(old) == 1
+    mutated = original.replace(old, new)
+    ast.parse(mutated)
+    path.write_text(mutated, encoding="utf-8")
+    report = tmp_path / "result.xml"
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+               "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(report),
+               "tests/test_cli.py::" + target, "-k", keyword]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    records, names = [], None
+    try:
+        for stage, expected_exit in (("fault", 1), ("restored", 0)):
+            if stage == "restored":
+                path.write_text(original, encoding="utf-8")
+            result = subprocess.run(command, cwd=repo, env=env, capture_output=True,
+                                    text=True, timeout=60)
+            (tmp_path / (stage + ".log")).write_text(result.stdout + result.stderr, encoding="utf-8")
+            assert report.is_file(), result.stdout + result.stderr
+            shutil.copy2(report, tmp_path / (stage + ".xml"))
+            evidence = ET.parse(report).getroot()
+            cases = evidence.findall(".//testcase")
+            failures = evidence.findall(".//failure")
+            records.append(dict(stage=stage, command=command, cwd=str(repo),
+                                exitCode=result.returncode, tests=len(cases), failures=len(failures)))
+            (tmp_path / "runs.json").write_text(json.dumps(records, indent=2), encoding="utf-8")
+            assert result.returncode == expected_exit, result.stdout + result.stderr
+            assert cases and not evidence.findall(".//error") and not evidence.findall(".//skipped")
+            assert all(case.get("name", "").startswith(target + "[") for case in cases)
+            current_names = {case.get("name") for case in cases}
+            if stage == "fault":
+                names = current_names
+                assert failures
+                assert all((failure.text or "").rstrip().endswith("AssertionError")
+                           for failure in failures)
+            else:
+                assert current_names == names and not failures
+                assert path.read_text(encoding="utf-8") == original
+    finally:
+        assert all(source.read_bytes() == before for source, before in originals.items())
+
+
+@pytest.mark.parametrize("mutation", ["M1", "M2", "M3", "M4", "M5", "M6", "M7"])
+def test_max_count_mutations(tmp_path, mutation):
+    mutations = {
+        "M1": ("wordfreq/aggregator.py", ("count <= maximum", "count < maximum"),
+               "test_max_count_tracer", "not wave_terminal"),
+        "M2": ("wordfreq/__main__.py", (
+            "maximum_filtered_counts = filter_max_count(filtered_counts, args.max_count)\n"
+            "    length_filtered_counts = filter_by_length(maximum_filtered_counts, args.min_length)\n"
+            "    pairs = top_words(length_filtered_counts, args.top)",
+            "length_filtered_counts = filter_by_length(filtered_counts, args.min_length)\n"
+            "    pairs = [(word, count) for word, count in top_words(length_filtered_counts, args.top)\n"
+            "             if args.max_count is None or count <= args.max_count]"),
+            "test_max_count_composition", "S24-filter-before-top"),
+        "M3": ("wordfreq/__main__.py", (
+            "total_words(remaining_counts)",
+            "total_words(filter_max_count(remaining_counts, args.max_count))"),
+            "test_max_count_composition", "S27-total-six or S28-total-seven"),
+        "M4": ("wordfreq/__main__.py", (
+            "pairs = top_words(length_filtered_counts, args.top)",
+            "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+            "test_max_count_composition", "S25-top-before-word"),
+        "M5": ("wordfreq/__main__.py", (
+            '"--max-count", type=max_count_integer, default=None',
+            '"--max-count", type=max_count_integer, default=1'),
+            "test_max_count_compatibility", "S03"),
+        "M6": ("wordfreq/__main__.py", (
+            'argparse.ArgumentTypeError("integer conversion digit limit exceeded")',
+            'argparse.ArgumentTypeError("expected an ASCII integer")'),
+            "test_max_count_digit_limit", "not wave_terminal"),
+        "M7": ("wordfreq/__main__.py", (
+            "integer >= 1; no upper limit when omitted (default: none)",
+            "integer >= 1; (default: none)"),
+            "test_max_count_help_contract", "not wave_terminal"),
+    }
+    assert_max_count_fault_copy(tmp_path, *mutations[mutation])
+
+
 @pytest.mark.parametrize("output_format,expected", [
     ("text", "2\tbanana\n1\tcherry\n"),
     ("json", '[{"word": "banana", "count": 2}, {"word": "cherry", "count": 1}]\n'),
