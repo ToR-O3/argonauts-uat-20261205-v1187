@@ -18,7 +18,8 @@ tech-stack:
 key-files:
   created:
     - .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-03-SUMMARY.md
-  modified: [tests/test_cli.py]
+  modified:
+    - tests/test_cli.py
 key-decisions:
   - 固定oracle paramはGit不要、差分比較paramだけ固定6source fixtureを遅延取得する。
   - テスト専用計画の初回互換GREENと隔離故障REDを区別し、実製品を壊さない。
@@ -78,7 +79,12 @@ completed: 2026-12-08
 - 上限専用helperはコピーだけを変異。anchor一意性、ast.parse、同じsys.executable、子exit1・指定target failure・AssertionError終端・error/skipなしを検査。同じcommand/selectorで元source復元後exit0・全node集合一致・failure/error/skipなし。実製品6sourceとtest source bytesをfinallyで比較する。
 - 既存全test function/classのAST不変、製品wordfreqのtask区間diffなし、前wave3594 node全包含、追加671 node、両版4265 node。Phase08の-10/runtime-exclusion targetと既存mutation契約は変更なし。
 
-## Task Commits / TDD Gate Compliance
+## Task Commits
+
+1. **Task 1: 省略互換** — `970ab722401236e820a6abc40152b2c8d444199b`
+2. **Task 2: 7故障と復元** — `168cb0cb208391d2e85a75831e292c5ed0144b3f`
+
+## TDD Gate Compliance
 
 | Task | Commit | 結果 |
 |---|---|---|

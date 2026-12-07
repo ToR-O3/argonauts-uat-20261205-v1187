@@ -18,7 +18,11 @@ tech-stack:
 key-files:
   created:
     - .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-01-SUMMARY.md
-  modified: [wordfreq/aggregator.py, wordfreq/__main__.py, tests/test_aggregator.py, tests/test_cli.py]
+  modified:
+    - wordfreq/aggregator.py
+    - wordfreq/__main__.py
+    - tests/test_aggregator.py
+    - tests/test_cli.py
 key-decisions:
   - 承認済み契約のままNoneでも独立Counterを返し、既存3spyにmax段階のidentityを追加した。
   - requirements完了禁止を優先し、coverage IDsはrequirements-coveredに保持する。
@@ -73,7 +77,12 @@ completed: 2026-12-08
 - min-count→max-count→min-length→top→sort→共通formatter。上限省略も迂回せず、3既存spyがidentity・内容・一度の呼出し・分母identity・順序を継続検査。
 - 上限専用`max_count_integer`が正負の実桁数制限を保持し、`argument --max-count: integer conversion digit limit exceeded`を通知。範囲順top→min-count→min-length→max-count、全引数失敗の入力未読とsubprocess/direct main通知一致を確認。
 
-## Task Commits / TDD Gate Compliance
+## Task Commits
+
+1. **Task 1: 包含上限tracer・pure helper** — RED `49ca2bd2f4a956bb3892fa3f066817ea9ad49a02` → GREEN `670166fd86565d616eac9cb2e4600f0d5b8fa38c`
+2. **Task 2: 桁数原因・構文と優先順** — RED `766596cfe532a51257d9e5f4624f3259537b52b2` → GREEN `050fd0512e70bfb1aaa10cbcc8b554282d44b950`
+
+## TDD Gate Compliance
 
 | Task | RED commit | GREEN commit |
 |---|---|---|

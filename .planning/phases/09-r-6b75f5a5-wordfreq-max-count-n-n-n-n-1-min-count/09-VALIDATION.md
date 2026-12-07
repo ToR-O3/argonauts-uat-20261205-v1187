@@ -1,15 +1,15 @@
 ---
 phase: "09"
 slug: "r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-08"
 ---
 
 # Phase 09 — Validation Strategy
 
-> 計画段階の検証契約。新機能の試験成功や人の受入を宣言しない。
+> 元の計画段階の検証契約を保存し、2026-12-08の独立validate-phase監査をmergeした。下記の計画時点のpending_creation・未実行・draft維持という記述は履歴であり、現在の技術検証状態はfrontmatter、Per-Task Map、末尾の実監査記録を正とする。人の受入は宣言しない。
 
 ## Test Infrastructure
 
@@ -55,12 +55,12 @@ PLANの実taskへ対応済み。全新nodeは `pending_creation`、各担当task
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command selector（両版） | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 09-01-01 | 09-01 | 1 | REQ-19, REQ-21 | T-09-03 | 非破壊・Noneコピー・一度計数・分母identity | unit/E2E/spy | test_max_count_contract / test_max_count_tracer + 既存3pipeline | 2既存test files、新node pending_creation | pending |
-| 09-01-02 | 09-01 | 1 | REQ-19, REQ-21 | T-09-01, T-09-02 | 全解析先行・原因付き桁数・入力未読 | subprocess/direct main | test_max_count_syntax / usage_errors / digit_limit / priority | tests/test_cli.pyあり、新node pending_creation | pending |
-| 09-02-01 | 09-02 | 2 | REQ-20, REQ-21 | T-09-06 | 入力なしhelp・3幅・正しい意味 | subprocess/no-read | test_max_count_help_contract + 既存help | 同上 | pending |
-| 09-02-02 | 09-02 | 2 | REQ-19, REQ-21 | T-09-04, T-09-05 | 分母6/7・選別順・空/入力失敗分離 | subprocess/spy | test_max_count_composition / empty / input_errors / pipeline | 同上 | pending |
-| 09-03-01 | 09-03 | 3 | REQ-19, REQ-21 | T-09-07 | tracked旧版と同一条件比較・固定oracle・bytes不変 | real CLI differential | test_max_count_compatibility（quickはnot wave_terminal、全直積はfull） | 同上 | pending |
-| 09-03-02 | 09-03 | 3 | REQ-21 | T-09-08, T-09-09 | 7種個別AssertionError/復元・隔離 | isolated mutation | test_max_count_mutations（全7param、両版） | 同上 | pending |
+| 09-01-01 | 09-01 | 1 | REQ-19, REQ-21 | T-09-03 | 非破壊・Noneコピー・一度計数・分母identity | unit/E2E/spy | test_max_count_contract / test_max_count_tracer + 既存3pipeline | 両test file・node実在 | green / COVERED |
+| 09-01-02 | 09-01 | 1 | REQ-19, REQ-21 | T-09-01, T-09-02 | 全解析先行・原因付き桁数・入力未読 | subprocess/direct main | test_max_count_syntax / usage_errors / digit_limit / priority | tests/test_cli.py・node実在 | green / COVERED |
+| 09-02-01 | 09-02 | 2 | REQ-20, REQ-21 | T-09-06 | 入力なしhelp・3幅・正しい意味 | subprocess/no-read | test_max_count_help_contract + 既存help | 同上 | green / COVERED |
+| 09-02-02 | 09-02 | 2 | REQ-19, REQ-21 | T-09-04, T-09-05 | 分母6/7・選別順・空/入力失敗分離 | subprocess/spy | test_max_count_composition / empty / input_errors / pipeline | 同上 | green / COVERED |
+| 09-03-01 | 09-03 | 3 | REQ-19, REQ-21 | T-09-07 | tracked旧版と同一条件比較・固定oracle・bytes不変 | real CLI differential | test_max_count_compatibility（quickはnot wave_terminal、全直積はfull） | 同上 | green / COVERED |
+| 09-03-02 | 09-03 | 3 | REQ-21 | T-09-08, T-09-09 | 7種個別AssertionError/復元・隔離 | isolated mutation | test_max_count_mutations（全7param、両版） | 同上 | green / COVERED |
 
 Wave gateは各PLANのprior_verify_commands完全再使用の両版full。EVIDENCEは09-01-01がTMPDIR内へ一度作成してSUMMARYへ残し、後続は同値を復元する。前wave XML/logは退避してから同じ継承basenameを再使用し、PYTEST_ADDOPTSへ証拠optionを入れない。全suiteは3437 passed/10 subtestsの追加前baseline（RESEARCHの実行結果）を持つが、planningでは再実行していない。
 
@@ -85,7 +85,19 @@ Wave gateは各PLANのprior_verify_commands完全再使用の両版full。EVIDEN
 - [ ] 両版で全suite、全シナリオ、故障検査の実証
 - [ ] validate-phase監査後だけnyquist_compliantを更新
 
-**Approval:** pending
+**Approval:** 技術Nyquist監査validated（2026-12-08）。人の受入・help/通知の理解・利用者成果はpending。
+
+## Post-execution Nyquist verification — 2026-12-08
+
+- State A: 既存VALIDATIONへmerge。全3 PLAN・全3 SUMMARY、canonical spec全33見出し、実装と上限試験を読み、6 task→REQ-19/20/21→実nodeを照合した。active verify:postのnyquist hook有効を公式`loop render-hooks verify:post --raw`で確認。
+- nested delegateなし。指定gsd-nyquist-auditor personaを読み、依頼で許されたinline独立監査を実施。製品・試験を変更せず、coverage gapがないためworkflow Step 3→6（gap選択質問・gap修正は不要）。COVERED=REQ-19/20/21、PARTIAL=0、MISSING=0。
+- 新しい独立実行: `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$A/nyquist-temp" --junitxml="$A/nyquist.xml" tests/test_aggregator.py tests/test_cli.py -k 'max_count and not wave_terminal'` → **168 passed, 4043 deselected, 17.09s、exit0**。これは短い追加監査であり、全回帰の代替ではない。
+- `A=/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/cache/scratch/phase09-posthooks-y079Ux`。独立`A/audit.py`→`A/audit.json`、exit0。自己報告JSONだけでなく未加工JUnitを直接解析し、wave3の両Pythonそれぞれ4265 testcase、failure/error/skipped=0、wave2全nodeの包含、全33 Scenarioの実node、D-19の単独JSON1件を確認。S01/S02はtracer内の2つの固定assertionをsourceでも確認。
+- 省略互換648直積は各tupleで空・Unicode/casefold/tie入力を実行するsourceと両版実JUnitを照合。追加12失敗比較と4固定oracleも含む。新しい全直積/full再実行という主張ではなく、既存実行原本の独立監査。
+- 7変異×両版のfault/restored XMLとruns.jsonを直接照合。全てfault exit1・指定targetのAssertionError・error/skip0、復元は同一command/node集合でexit0・failure/error/skip0。失敗数/復元数はM1=2/2、M2=2/2、M3=4/4、M4=2/2、M5=2/2、M6=16/16、M7=3/3（各版）。新しい168件runも全7変異を再実行した。
+- 実full原本: `E/wave3/{312,314}-post-full.{xml,json,log}`、`E=/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/cache/scratch/phase09-execute-5ZewYN`。実時間はpytest 218.68秒/297.73秒。**Nyquist 8b latency WARNINGと既了承G2「Proceed anyway」を維持**し、30秒未満へ改称しない。試験削減・skipなし。
+- Wave0の4準備項目は実source/JUnitで全充足。Sign-Offの実task対応・各task自動検証・node実在・watch無し/0件成功無し・両版全suite/全Scenario/故障検出を確認。quick追加監査17.09秒。計画時の未チェック項目は履歴として保存する。
+- REQ-19/20/21 FLAGGED、先行human_needed、prohibitions未確認、Phase06 low OPEN2は解除しない。技術nyquist_compliantは人の受入ではない。既存dirty REQUIREMENTS/config/state.json、承認仕様/要求/設計/PLAN、製品・試験は無変更。commit/phase.complete/Kanban操作なし。
 
 ## Canonical Scenario → task/node audit（全33、実行はpending）
 
@@ -228,3 +240,11 @@ Canon breadcrumb: privacy/秘密/OS権限迂回は `/gsd-secure-phase` の対象
 - Reversibility: 公開flag/APIはone-wayだがD-02/D-11で既決、再質問なし。他はreversible。official structure validatorの09-01 warning1はこの既決例外を自動認識できない注意であり、未承認doorではない。
 - 全3PLANはfrontmatter schema plan valid=true、verify.plan-structure valid=true/exit0、各2tasks、closing output tag・write-continue無しを機械確認した。全18 automatedの直後fails_whenとbash-n exit0。新nodeは全て担当taskでpending_creation、実行済み主張なし。grep/count acceptance gateを作っていないためHEAD baseline記法の対象なし。
 - 既存3437 baseline全suiteはresearchから継承しplanningでは再実行しない。新製品/testは未変更。nyquist_compliant:false / wave_0_complete:false / status:draft / Approval:pendingは実行後監査まで維持。
+
+## Validation Audit 2026-12-07
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |

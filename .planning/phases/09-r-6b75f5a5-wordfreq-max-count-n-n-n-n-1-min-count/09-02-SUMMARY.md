@@ -18,7 +18,9 @@ tech-stack:
 key-files:
   created:
     - .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-02-SUMMARY.md
-  modified: [wordfreq/__main__.py, tests/test_cli.py]
+  modified:
+    - wordfreq/__main__.py
+    - tests/test_cli.py
 key-decisions:
   - 併用63件は09-01で既実現の初回GREENとして記録し、製品を故意に壊してREDを作らない。
   - REQ完了は禁止につきrequirements-coveredへIDを記録し、人の明瞭性・受入と技術成功を分離する。
@@ -79,6 +81,9 @@ completed: 2026-12-08
 - pipelineはmax明示/None×両形式×割合有無。一度の計数、除外後total=7、min→max→length→top→sort、各Counter別identityと入力不変、同一pairs参照・別total・選ばないformatter未呼出しを検査。
 
 ## Task Commits
+
+1. **Task 1: 上限help契約** — RED `63eeded2566ec32be247822a6fe3a85943719d40` → GREEN `ecbed3ebf072bb8788342569b0de5d6f678145ba`
+2. **Task 2: 併用固定回帰** — `550be96a353606dbf34fc1a1d62eaf1badacb370`
 
 | Task | Commit | 実結果 |
 |---|---|---|
