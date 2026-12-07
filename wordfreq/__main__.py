@@ -95,7 +95,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
     )
-    parser.add_argument("--max-count", type=max_count_integer, default=None, metavar="N")
+    parser.add_argument(
+        "--max-count", type=max_count_integer, default=None, metavar="N",
+        help=("keep words with count <= N; exclude words with count greater than N; "
+              "integer >= 1; no upper limit when omitted (default: none)"),
+    )
     parser.add_argument(
         "--min-length", type=int, default=1, metavar="N",
         help=("keep words with length >= N; integer >= 1; default: 1; "
