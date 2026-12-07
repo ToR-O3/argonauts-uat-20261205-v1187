@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 current_phase: 09
 current_phase_name: r-6b75f5a5 wordfreq --max-count
-status: Plans executed 3/3; independent verification and human acceptance pending
-stopped_at: Completed 09-03-PLAN.md; plans executed 3/3; independent phase verification and human acceptance pending
-last_updated: "2026-12-07T22:35:30.092Z"
-state_head: f1f9577b0c0bd511ad0cbf763547d4b24665f698
+status: Phase09 execution 3/3; technical verification 15/15; human_needed (7 UAT items pending)
+stopped_at: Phase09 implementation complete; human_needed; seven UAT items persisted for merge-time review
+last_updated: "2026-12-07T23:03:18.734Z"
+state_head: a56efd0d37bac41d682aff05fc9d5b8c2e0d64fe
 progress:
   total_phases: 7
   completed_phases: 6
@@ -24,7 +24,7 @@ See: .planning/PROJECT.md
 
 Phase: 09 (r-6b75f5a5 wordfreq --max-count) — EXECUTING
 Plan: 3 of 3
-Status: Plans executed 3/3; independent verification and human acceptance pending
+Status: Phase09 execution 3/3; technical verification 15/15; human_needed (7 UAT items pending)
 
 Progress: [█████████░] 86%
 
@@ -49,9 +49,9 @@ Progress: [█████████░] 86%
 
 ## Session
 
-**Last session:** 2026-12-07T22:35:29.937Z
-**Stopped at:** Completed 09-03-PLAN.md; plans executed 3/3; independent phase verification and human acceptance pending
-**Resume file:** None
+**Last session:** 2026-12-07T23:03:18.578Z
+**Stopped at:** Phase09 implementation complete; human_needed; seven UAT items persisted for merge-time review
+**Resume file:** .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-UAT.md
 
 ### Blockers
 
@@ -60,6 +60,7 @@ Progress: [█████████░] 86%
 - 以前の06-01-01権限制限はI1回答で仕様訂正タスクを明示skipして解消。承認済みOpenSpecは無変更、差は06-01-SUMMARYに記録。
 - Phase06は実装3/3、技術truth15/15、自動全suite1551 passed / 10 subtests。独立verifierはhuman_needed。06-UAT.mdの3項目はpendingであり、人の受入・利用者成果・2 prohibitionsの判断は未実施。Argonautsのマージ時案内へ引継ぎ、このパートは停止。
 - SECURITYはblocking OPEN0、non-blocking low OPEN2（T-06-04/07）。独断の受容は行っていない。
+- Phase09は実装3/3・技術truth15/15。両版全suite4265 passed / 10 subtests、独立verifierも4265 passed / 10 subtests。09-VERIFICATIONはhuman_needed、09-UATの7項目pending。REQ-19/20/21 FLAGGED・禁止条件・継承人受入・low OPEN2は未解除。マージ時案内へ引継ぎ、phase.completeと次工程は行わない。
 
 ## Decisions
 
