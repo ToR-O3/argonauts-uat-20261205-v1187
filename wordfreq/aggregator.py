@@ -23,6 +23,12 @@ def filter_min_count(counts: Counter[str], minimum: int) -> Counter[str]:
     return Counter({word: count for word, count in counts.items() if count >= minimum})
 
 
+def filter_max_count(counts: Counter[str], maximum: int | None) -> Counter[str]:
+    """Copy counts at most the validated maximum, or all counts for None."""
+    return Counter({word: count for word, count in counts.items()
+                    if maximum is None or count <= maximum})
+
+
 def filter_by_length(counts: Counter[str], min_length: int) -> Counter[str]:
     """Select normalized keys at least the validated length without mutation."""
     return Counter({word: count for word, count in counts.items() if len(word) >= min_length})
