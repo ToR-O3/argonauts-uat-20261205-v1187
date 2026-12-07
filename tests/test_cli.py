@@ -30,6 +30,61 @@ def test_max_count_tracer(tmp_path, output_format, expected):
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
 
 
+def assert_max_count_no_read(options, diagnostic, monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("input must not be read"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == 2 and result.stdout == ""
+    assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+    assert result.stderr.count("wordfreq: error:") == 1
+    assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    assert type(exited.value.code) is int and exited.value.code == 2
+    read.assert_not_called()
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+
+
+@pytest.fixture
+def max_count_digit_values():
+    limit = sys.get_int_max_str_digits()
+    assert limit > 0, "Verification environment requires a finite integer digit limit; STOP"
+    positive = "9" * (limit + 1)
+    negative = "-" + positive
+    for value in (positive, negative):
+        with pytest.raises(ValueError, match="limit"):
+            int(value)
+    return limit, positive, negative
+
+
+@pytest.mark.parametrize("sign", ["positive", "negative"], ids=["S15-positive", "S16-negative"])
+@pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
+@pytest.mark.parametrize("context", ["alone", "duplicate", "top-first", "top-last"],
+                         ids=["S15-S16-alone", "S13-duplicate", "S19-top-first", "S19-top-last"])
+def test_max_count_digit_limit(tmp_path, monkeypatch, capsys, max_count_digit_values,
+                               sign, equals, context):
+    limit, positive, negative = max_count_digit_values
+    value = positive if sign == "positive" else negative
+    options = (["--max-count=" + value] if equals else ["--max-count", value])
+    if context == "duplicate":
+        options += ["--max-count", "2"]
+    elif context == "top-first":
+        options = ["--top", "0"] + options
+    elif context == "top-last":
+        options += ["--top", "0"]
+    assert_max_count_no_read([str(tmp_path / "missing"), *options],
+                             "argument --max-count: integer conversion digit limit exceeded",
+                             monkeypatch, capsys)
+    assert sys.get_int_max_str_digits() == limit
+    for value in (positive, negative):
+        with pytest.raises(ValueError, match="limit"):
+            int(value)
+
+
 class MinLengthTracerTests(unittest.TestCase):
     def test_min_length_tracer(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
