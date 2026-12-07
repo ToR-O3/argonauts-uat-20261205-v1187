@@ -41,9 +41,11 @@ human_verification:
 
 # Phase 08: CLI試験のPython 3.12・3.14互換性 — 独立検証
 
-**Status:** human_needed  
-**Score:** 技術truth 6/6 VERIFIED、behavior_unverified=0。人判断・分類不能FLAGGEDは技術得点に含めない。  
-**Re-verification:** No — 本phaseの既存VERIFICATIONなし。  
+**Status:** human_needed
+
+**Score:** 技術truth 6/6 VERIFIED、behavior_unverified=0。人判断・分類不能FLAGGEDは技術得点に含めない。
+
+**Re-verification:** No — 本phaseの既存VERIFICATIONなし。
 **Checkout:** 供給root、branch `argonauts/line/r-90a78ef7`、検証時HEAD `88442696f0f7ffd17c9a8147a3983f53c391aeca`。
 
 ## Phase Goal / 目標の正本
