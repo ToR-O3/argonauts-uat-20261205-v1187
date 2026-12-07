@@ -1,15 +1,15 @@
 ---
 phase: "08"
 slug: "r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-08"
 ---
 
 # Phase 08 — Validation Strategy
 
-計画時の検証契約。変更後の試験は未実施であり、以下のpendingは合格を意味しない。
+公式 validate-phase 08 のState A監査結果。PLAN/SUMMARY、既存試験、版別実行原本を照合し、REQ-17/18の自動検証coverageに不足はない。nyquist_compliantはcoverage判定であり、下記の30秒超feedback latency WARNINGの解消や人の受入完了を意味しない。
 
 ## Test Infrastructure
 
@@ -48,9 +48,9 @@ PYTHONDONTWRITEBYTECODE=1 /home/Yuki/workspace/argonauts-uat-v111-20261122/home/
 
 | Task | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|
-| 変更前基準 | REQ-17, REQ-18 | T-08-01 | 環境障害と意図した失敗を区別 | full + targeted | 上記QuickおよびselectorなしFull（各版） | ✅ | pending（調査で現状基準あり、実装前の鮮度確認必要） |
-| 2か所の局所修正 | REQ-17, REQ-18 | T-08-02 | 製品を変更せず下限とUnicode境界を維持 | integration/mutation | 上記Quick（各版） | ✅ | pending |
-| 受入証拠 | REQ-17, REQ-18 | T-08-03 | 偽陽性・証拠上書きなし | full + XML + diff | 両版Full、標準ElementTreeによる試験外XML照合、git diff --check | ✅ | pending |
+| 08-01-01 変更前基準 | REQ-17, REQ-18 | T-08-01 | 環境障害と意図した失敗を区別 | full + targeted | PLAN:105,108のFullとselector付きpre-target（各版） | ✅ | COVERED — 312既知6件のみ、314失敗なし、8run環境照合GREEN |
+| 08-01-01 2か所の局所修正 | REQ-17, REQ-18 | T-08-02 | 製品を変更せず下限とUnicode境界を維持 | integration/mutation | PLAN:131,134のQuick（各版） | ✅ | COVERED — 両版6 passed、assert_min_count_no_read/JSON/終端保持 |
+| 08-01-02 受入証拠 | REQ-17, REQ-18 | T-08-03 | 偽陽性・証拠上書きなし | full + XML + diff | PLAN:159,162のFull、165のverify-evidence.py、168のgit diff --check | ✅ | COVERED — 両版3437 passed/10 subtests、Unicode3名/global診断/復元/全bytes/347 manifest PASS |
 
 task IDとthreat registerは最終PLANの値を正とする。新たなコード・新しい検出試験・fixture・依存は作らない。
 
@@ -60,7 +60,7 @@ task IDとthreat registerは最終PLANの値を正とする。新たなコード
 
 ## Manual-Only Verifications
 
-機能の人手確認は追加しない。試験コード外でJUnit・差分・失敗集合を機械照合し、版別の検証記録に残す。
+本phaseのmanual-only検証は0件。以下は試験コード外の自動scriptで照合済みで、人手検証の代用品ではない。先行phaseのhuman_needed、FLAGGED2件、未確認prohibitionsは変更しない。
 
 - runtime: test_exclude_parser[-\uff15-space---exclude]、test_exclude_parser[-\uff15-space---e]、test_exclude_parser[-\uff15-space---ex] の3件を両版のfault.xmlに必須照合。全失敗名も列挙する。
 - global: exclusion0〜3の失敗名と --top -５ の下限診断不一致のAssertionErrorを照合。
@@ -70,12 +70,29 @@ task IDとthreat registerは最終PLANの値を正とする。新たなコード
 
 ## Validation Sign-Off
 
-- [ ] 最終PLANの各taskにautomated verifyと直後のfails_whenがある
-- [ ] Sampling continuityに欠落がない
-- [ ] Wave 0の不足・MISSING参照がない
-- [ ] watch modeなし
-- [ ] 両版で対象6件GREEN、前後比較で新規失敗なし
-- [ ] 両版JUnitの必須失敗名と復元GREENを照合
-- [ ] nyquist_compliant: true（実行・検証後にのみ設定）
+- [x] 最終PLANの各taskにautomated verifyと直後のfails_whenがある
+- [x] Sampling continuityに欠落がない
+- [x] Wave 0の不足・MISSING参照がない
+- [x] watch modeなし
+- [x] 両版で対象6件GREEN、前後比較で新規失敗なし
+- [x] 両版JUnitの必須失敗名と復元GREENを照合
+- [x] nyquist_compliant: true（自動coverageのみ、latency WARNING保持）
 
-**Approval:** pending — 計画段階。実装修正・変更後合格は未実施。
+**Audit sign-off:** 自動coverage検証済み。human acceptanceは未実施。Fullの30秒超WARNINGは依頼者が計画時に「Proceed anyway」を選択済みの条件として保持し、再選択・削減はしない。
+
+## Audit Evidence
+
+- 生証拠root E: `/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/cache/scratch/phase08-execute-M2vhJs`。
+- `E/verification-final.json`、`E/verify-evidence.py`と8runのlog/exit/json/xmlを読取。公式State Aのgap分類: REQ-17=COVERED、REQ-18=COVERED、PARTIAL=0、MISSING=0。wave=1、plan=08-01、task=08-01-01/02ともautomated commandあり。
+- 監査leafが `/usr/bin/python3 "$E/verify-evidence.py" --mode final --evidence "$E"` を再実行しexit0。ログ: `/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/cache/scratch/phase08-nyquist-final-check.log`。調査runの転用なし。
+- 両版Quickのrunner実測8.562/10.136秒、Full pytest実測134.02/175.25秒。Full latency WARNINGは残す。suiteを削減せず、親literal suiteの3437 passed/10 subtests（135.43秒、exit0）も補助証拠とする。
+- tests/test_cli.py:457-473/533-554/693-736/1666-1686とwordfreq/__main__.pyを照合。新テスト不要のためworkflow Step 3のno-gap分岐でStep 6へ進行（auditor追加生成なし）。実装・試験・依存の変更なし。
+- 正式gate更新後は開始manifest内の本VALIDATION文書が意図して変わるため、初回実行専用verify-evidence.pyの無変更manifest条件をそのまま再適用しない。元証拠のPASSと本artifact差分を分離する。
+
+## Validation Audit 2026-12-07
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
