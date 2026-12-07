@@ -126,6 +126,7 @@ S番号は `openspec/changes/r-6b75f5a5/specs/maximum-word-count/spec.md` のSce
 | S31 | 有効な上限でも入力エラーを隠さない | 09-02-02 | input_errors: missing/hello+不正UTF-8×両形式、max2有効、stdout空/stderr通知/exit1 |
 | S32 | 入力なしのヘルプ | 09-02-01 | help_contract: 3幅、全意味要素、filename不要、stdout/exit0/read0 |
 | S33 | 誤実装を検出できる試験 | 09-03-02 | mutations: M1〜M7別々のtarget AssertionError RED→同selector復元GREEN |
+| D-19 | 依頼者追加のmax-count＋JSON受入例（既存33 Scenarioとは別の1ケース） | 09-02-02 | composition[D-19-json]: 入力 `x x y`、`--max-count 1 --format json` → stdout厳密に `[{"word": "y", "count": 1}]\n` の1行、stderr空・終了0。既存両版composition commandで実行、未実行/skip/不一致は不合格。pending_creation |
 
 ## Seven-fault audit
 
@@ -181,6 +182,7 @@ S番号は `openspec/changes/r-6b75f5a5/specs/maximum-word-count/spec.md` のSce
 | CONTEXT | D-16 | 上下限/除外長さの正本例 | 09-02-02 | COVERED |
 | CONTEXT | D-17 | 上限前top禁止/選択後wordの正本例 | 09-02-02 | COVERED |
 | CONTEXT | D-18 | 33.33/28.57と分母6/7の正本例 | 09-02-02 | COVERED |
+| CONTEXT | D-19 | x x y / max1 / JSON → y1と末尾改行、stderr空・終了0の試験を1ケースだけ追加し、その他は不変更 | 09-02-02（composition[D-19-json]、両版の既存command） | COVERED |
 
 差分RULE-201〜206はD-01/03/06/07/08、AD-201〜204はD-11/07/12/02〜05/10/13/14に対応し上表で全件COVERED。親AD-1〜10は変更しない。Deferredは最大長/新sort/除外照合/形式/正規化/外部入力/DB/cache/auth/依存追加/配布性能/出力書込保証/不正内部入力保証の全てを除外し、欠落扱いにしない。裁量は新helper名・maximum_filtered_counts・既存testファイル内配置を選択した。
 
