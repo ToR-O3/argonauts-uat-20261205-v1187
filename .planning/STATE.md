@@ -1,16 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 08
-status: completed
-stopped_at: Phase 08 complete — all phases complete
-last_updated: "2026-12-07T19:06:42.890Z"
-state_head: 38435ae0464453fb5571ade9f40e54ec3caba451
+current_phase: 09
+current_phase_name: r-6b75f5a5 wordfreq に --max-count N の選択肢を足す。出現回数が N 回より多い単語を結果から外す（ちょうど N 回の単語は残す）。指定しない時の結果は今と同じ。N が 1 より小さい時は、--min-count と同じく分かる
+status: ready_to_execute
+stopped_at: Phase 09 planned — accepted with latency warning; implementation not started
+last_updated: "2026-12-07T20:58:45.631Z"
+state_head: 3aa60d832d0cf3710d9ef30c4d8c3030b351cff4
 progress:
-  total_phases: 6
+  total_phases: 7
   completed_phases: 6
-  total_plans: 12
+  total_plans: 15
   completed_plans: 12
-  percent: 100
+  percent: 80
 ---
 
 # Project State
@@ -21,11 +22,11 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 08
-Plan: Not started
-Status: All phases complete
+Phase: 09 (r-6b75f5a5 wordfreq に --max-count N の選択肢を足す。出現回数が N 回より多い単語を結果から外す（ちょうど N 回の単語は残す）。指定しない時の結果は今と同じ。N が 1 より小さい時は、--min-count と同じく分かる) — READY TO EXECUTE
+Plan: 0/3 — not started
+Status: Ready to execute (planning only; implementation not started)
 
-Progress: [██████████] 100%
+Progress: [████████░░] 80%
 
 ## Accumulated Context
 
@@ -46,8 +47,8 @@ Progress: [██████████] 100%
 ## Session
 
 **Last session:** 2026-12-07T18:59:43.169Z
-**Stopped at:** Phase 08 complete — all phases complete
-**Resume file:** .planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-UAT.md
+**Stopped at:** Phase 09 planned — accepted with latency warning; implementation not started
+**Resume file:** .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-01-PLAN.md
 
 ### Blockers
 
@@ -58,6 +59,9 @@ Progress: [██████████] 100%
 - SECURITYはblocking OPEN0、non-blocking low OPEN2（T-06-04/07）。独断の受容は行っていない。
 
 ## Decisions
+
+- [Phase 09]: framework-answers.json G2の同一stall gate（Issues remain after 2 revision attempts with no progress. Proceed with current output?）への回答「Proceed anyway」で既存3計画・3wavesを採用。Nyquist 8bの全回帰30秒超WARNING 1件は了承済みとして保持し、Python 3.12/3.14の全回帰・全33シナリオ・7故障検出を削減しない。新計画追加・再計画・実装は行わない。REQ-19〜21は計画で3/3 coverage、実装はPendingのまま。
+- [Phase 09]: post-planning gap analysisはREQ-19〜21を3/3 coveredと判定。CONTEXT決定抽出は0件でformat mismatch advisory、decision coverage gateは既存configで無効のため自動合格とは扱わない。D-01〜18は09-01/02/03のobjective・task・must_havesで照合した。verify-command-pathsはPython commandsをnot_applicableと返し、実行可能性の証明ではない。18 commandのfails_when検査は全件ok。製品の新試験はまだ実行していない。
 
 - [Phase 08]: framework-answers.json G2の同一stall gateへの回答「Proceed anyway」により現在の1計画を採用。Nyquist 8bの全試験30秒超WARNING 1件は残す。Python 3.12/3.14の全試験と版別前後比較を必須のまま維持し、新計画・実装は開始しない。
 
