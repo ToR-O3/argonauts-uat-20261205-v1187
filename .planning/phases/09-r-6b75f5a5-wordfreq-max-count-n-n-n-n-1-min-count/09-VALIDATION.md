@@ -43,6 +43,12 @@ PYTHONDONTWRITEBYTECODE=1 /home/Yuki/workspace/argonauts-uat-v111-20261122/home/
 - 最終gate: 両版全回帰、差分仕様全33シナリオの対応と指定7種類の誤実装検出・復元を照合。
 - Max feedback latency: quick対象は30秒未満に分割。全suiteは別の長時間gate。
 
+### WARNING — Nyquist 8b: 自動検証の待ち時間30秒超
+
+severity: warning。09-01/09-02/09-03の各wave終端にある両Python全回帰gateは、30秒を超える既知の待ち時間リスクを持つ。根拠は `09-RESEARCH.md:293-300` の追加前実測で、Python 3.12は142.81秒（約143秒）、Python 3.14は173.72秒（約174秒）。今回は製品・試験を実行しておらず、追加後の実測や成功結果ではない。coverage欠落ではなく長時間gateの警告であり、待ち時間を低減済み・30秒未満とは表示しない。
+
+短時間task feedbackと両版の全回帰gateを分離したまま、全回帰・必須ケースを削減・skip・timeout打切りせず維持する。実行担当は各waveの対応する `09-01-SUMMARY.md` / `09-02-SUMMARY.md` / `09-03-SUMMARY.md` に、Python版別の実経過時間・command・終了コード・JUnit/logの証拠pathを記録する。未実行なら未実行と記録し、追加前baselineを転用しない。30秒超の実態は引き続き警告として報告する。draft/nyquist_compliant:false等の監査待ち状態は変更しない。
+
 ## Per-Task Verification Map
 
 PLANの実taskへ対応済み。全新nodeは `pending_creation`、各担当taskのRED/最初の試験追加で作成する。計画時にnodeが実行済みとは扱わない。下記selectorは各PLANの完全な両版commandへ対応する（既存init commandの実行ファイル・環境を再使用、変更は対象selectorとscratch証拠basenameだけ）。各runnable automatedは直後にfails_whenを持つ。shell層は全18 commandを実際にbash -nでexit0確認、将来nodeのbehavior実行は未検証。
