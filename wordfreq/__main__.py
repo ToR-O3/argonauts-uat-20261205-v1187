@@ -4,7 +4,7 @@ import re
 import sys
 import textwrap
 
-from .aggregator import count_words, exclude_counts, filter_by_length, filter_min_count, top_words, total_words
+from .aggregator import count_words, exclude_counts, filter_by_length, filter_max_count, filter_min_count, top_words, total_words
 from .formatters import format_json, format_text
 from .sources import FileSource, InputError
 from .tokenizer import iter_tokens, normalize_exclusions
@@ -15,6 +15,16 @@ def ascii_integer(value: str) -> int:
     if re.fullmatch(r"[0-9]+|-[0-9]+", value) is None:
         raise argparse.ArgumentTypeError("expected an ASCII integer")
     return int(value)
+
+
+def max_count_integer(value: str) -> int:
+    """Parse maximum counts while preserving the runtime digit-limit cause."""
+    if re.fullmatch(r"[0-9]+|-[0-9]+", value) is None:
+        raise argparse.ArgumentTypeError("expected an ASCII integer")
+    try:
+        return int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("integer conversion digit limit exceeded") from error
 
 
 class ExclusionHelpFormatter(argparse.HelpFormatter):
@@ -60,7 +70,7 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
-        return [item for item in candidates if item[1] not in {"--min-count", "--min-length"}]
+        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count"}]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -84,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
+    )
+    parser.add_argument(
+        "--max-count", type=max_count_integer, default=None, metavar="N",
+        help=("keep words with count <= N; exclude words with count greater than N; "
+              "integer >= 1; no upper limit when omitted (default: none)"),
     )
     parser.add_argument(
         "--min-length", type=int, default=1, metavar="N",
@@ -115,6 +130,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--min-count must be >= 1")
     if args.min_length < 1:
         parser.error("--min-length must be >= 1")
+    if args.max_count is not None and args.max_count < 1:
+        parser.error("--max-count must be >= 1")
     excluded = normalize_exclusions(args.exclude)
     try:
         text = FileSource(args.filename).read_text()
@@ -125,7 +142,8 @@ def main(argv: list[str] | None = None) -> None:
     remaining_counts = exclude_counts(counts, excluded)
     total_count = total_words(remaining_counts) if args.percent else None
     filtered_counts = filter_min_count(remaining_counts, args.min_count)
-    length_filtered_counts = filter_by_length(filtered_counts, args.min_length)
+    maximum_filtered_counts = filter_max_count(filtered_counts, args.max_count)
+    length_filtered_counts = filter_by_length(maximum_filtered_counts, args.min_length)
     pairs = top_words(length_filtered_counts, args.top)
     if args.sort == "word":
         pairs = sorted(pairs, key=lambda wc: wc[0])

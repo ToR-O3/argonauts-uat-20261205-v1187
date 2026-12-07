@@ -1,15 +1,15 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 08
+current_phase: 09
 status: completed
-stopped_at: Phase 08 complete — all phases complete
-last_updated: "2026-12-07T19:06:42.890Z"
-state_head: 38435ae0464453fb5571ade9f40e54ec3caba451
+stopped_at: Phase 09 complete — all phases complete
+last_updated: "2026-12-07T23:22:13.775Z"
+state_head: ae313dea2e650fa6dbd5eb0be080960b2f8609bb
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 12
-  completed_plans: 12
+  total_phases: 7
+  completed_phases: 7
+  total_plans: 15
+  completed_plans: 15
   percent: 100
 ---
 
@@ -21,7 +21,7 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 08
+Phase: 09
 Plan: Not started
 Status: All phases complete
 
@@ -42,12 +42,15 @@ Progress: [██████████] 100%
 | Phase 07 P02 | 11min 33s | 2 tasks | 2 files |
 | Phase 07 P03 | 13min 30s | 2 tasks | 1 files |
 | Phase 08 P01 | 1301s | 2 tasks | 4 files |
+| Phase 09 P01 | 746s | 2 tasks | 4 files |
+| Phase 09 P02 | 682s | 2 tasks | 2 files |
+| Phase 09 P03 | 1057s | 2 tasks | 1 files |
 
 ## Session
 
-**Last session:** 2026-12-07T18:59:43.169Z
-**Stopped at:** Phase 08 complete — all phases complete
-**Resume file:** .planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-UAT.md
+**Last session:** 2026-12-07T23:03:18.578Z
+**Stopped at:** Phase 09 complete — all phases complete
+**Resume file:** .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-UAT.md
 
 ### Blockers
 
@@ -56,11 +59,20 @@ Progress: [██████████] 100%
 - 以前の06-01-01権限制限はI1回答で仕様訂正タスクを明示skipして解消。承認済みOpenSpecは無変更、差は06-01-SUMMARYに記録。
 - Phase06は実装3/3、技術truth15/15、自動全suite1551 passed / 10 subtests。独立verifierはhuman_needed。06-UAT.mdの3項目はpendingであり、人の受入・利用者成果・2 prohibitionsの判断は未実施。Argonautsのマージ時案内へ引継ぎ、このパートは停止。
 - SECURITYはblocking OPEN0、non-blocking low OPEN2（T-06-04/07）。独断の受容は行っていない。
+- Phase09は実装3/3・技術truth15/15。両版全suite4265 passed / 10 subtests、独立verifierも4265 passed / 10 subtests。09-VERIFICATIONはhuman_needed、09-UATの7項目pending。REQ-19/20/21 FLAGGED・禁止条件・継承人受入・low OPEN2は未解除。マージ時案内へ引継ぎ、phase.completeと次工程は行わない。
 
 ## Decisions
+
+- [Phase 09 replan]: PRD末尾の追加指示をD-19として反映。09-02-02へ入力 `x x y` / `--max-count 1 --format json` / stdout `[{"word": "y", "count": 1}]\n`・stderr空・終了0の試験1ケースだけを追加する計画とし、それ以外の3計画・3waves・契約・全18検証commandは不変更。独立checkerは新規BLOCKER/WARNINGなし、既了承のNyquist 8b WARNING 1件のみ。下記の同一警告への「Proceed anyway」を引き継ぎ警告は保持する。REQ-19〜21は3/3 coverage、D-01〜19は独立checkerで照合（自動decision gateは無効、gap-analysisは決定抽出0件の形式注意）。製品・試験未変更、実装未開始。
+
+- [Phase 09]: framework-answers.json G2の同一stall gate（Issues remain after 2 revision attempts with no progress. Proceed with current output?）への回答「Proceed anyway」で既存3計画・3wavesを採用。Nyquist 8bの全回帰30秒超WARNING 1件は了承済みとして保持し、Python 3.12/3.14の全回帰・全33シナリオ・7故障検出を削減しない。新計画追加・再計画・実装は行わない。REQ-19〜21は計画で3/3 coverage、実装はPendingのまま。
+- [Phase 09]: post-planning gap analysisはREQ-19〜21を3/3 coveredと判定。CONTEXT決定抽出は0件でformat mismatch advisory、decision coverage gateは既存configで無効のため自動合格とは扱わない。D-01〜18は09-01/02/03のobjective・task・must_havesで照合した。verify-command-pathsはPython commandsをnot_applicableと返し、実行可能性の証明ではない。18 commandのfails_when検査は全件ok。製品の新試験はまだ実行していない。
 
 - [Phase 08]: framework-answers.json G2の同一stall gateへの回答「Proceed anyway」により現在の1計画を採用。Nyquist 8bの全試験30秒超WARNING 1件は残す。Python 3.12/3.14の全試験と版別前後比較を必須のまま維持し、新計画・実装は開始しない。
 
 - [Phase 07]: 07-01はD-17〜19に従い除外後Counterを既存総数・両下限前へ接続。REQ-14/16は部分coverageでPending維持、既存本体・承認文書・人判断は変更なし。
 - [Phase 07]: 07-02はA1の除外action限定分類hookと幅20/40/80の非分割helpを実装。REQ-14/15の共有残作業・人の明瞭性判断は未完了のまま保持。
 - [Phase 07]: 07-03は既実現の接合を固定oracle・全互換直積1296件・隔離5故障で検証。製品と承認文書無変更、requirements完了・人の受入・prohibitions解除は行わない。
+- [Phase 09]: 09-01実装2/2、包含上限・None独立Counter・全解析先行・正負桁数原因を両版検証。全suiteは各3528 passed/10 subtests（148.01s/187.73s）、Nyquist待時間WARNING保持。REQ-19/21は部分技術coverageで人受入/FLAGGED未解除、REQ mark-completeなし。09-02/03とphase verificationは親担当。
+- [Phase 09]: 09-02実装2/2。help実RED→GREENと併用63件の初回GREENを分離。両版全3594 passed/10 subtests（144.62s/188.48s）、D-19単独JSON例を実証。REQ FLAGGED/人受入/low OPEN2未解除、09-03は未実行。既存state.json保護のためadvance-planではなく公式state.updateを使用。
+- [Phase 09]: 09-03実行2/2、Phase09計画実行3/3。固定追加前製品との648互換直積と7隔離故障AssertionError/同selector復元を両版実証。全4265 passed/10 subtests（218.68s/297.73s）、全33 Scenario追跡と旧3594 node全保持。Nyquist 30秒超WARNING、REQ FLAGGED、人受入、low OPEN2未解除。requirements完了・phase.complete・独立verificationは行わない。既存state.json保護のため公式state.updateを使用。

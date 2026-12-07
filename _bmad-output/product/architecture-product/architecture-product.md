@@ -4,12 +4,19 @@ type: architecture-spine
 purpose: build-substrate
 altitude: initiative
 paradigm: pipes-and-filters with functional core / imperative shell
-scope: FR-1〜FR-8 と RULE-1〜RULE-7 の機能間整合
+scope: FR-1〜FR-9 と RULE-1〜RULE-8 の機能間整合
 status: final
 created: '2026-12-05'
 updated: '2026-12-08'
-binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, RULE-1, RULE-2, RULE-3, RULE-4, RULE-5, RULE-6, RULE-7]
+binds: [FR-1, FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-8, FR-9, RULE-1, RULE-2, RULE-3, RULE-4, RULE-5, RULE-6, RULE-7, RULE-8]
 sources:
+  - ../../initiative-r-6b75f5a5/prd/prd-r-6b75f5a5.md
+  - ../../initiative-r-6b75f5a5/architecture-r-6b75f5a5/architecture-r-6b75f5a5.md
+  - ../../../openspec/specs/maximum-word-count/spec.md
+  - ../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-CONTEXT.md
+  - ../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-03-SUMMARY.md
+  - ../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-VERIFICATION.md
+  - ../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-UAT.md
   - ../../initiative-r-90a78ef7/prd/prd-r-90a78ef7.md
   - ../../initiative-r-90a78ef7/architecture-r-90a78ef7/architecture-r-90a78ef7.md
   - ../../../openspec/specs/cli-parser-test-compatibility/spec.md
@@ -52,9 +59,11 @@ sources:
 下図は依存許可方向。葉同士の相互依存と、葉から CLI への依存は認めない。
 最小出現回数 FR-6 / RULE-5 は r-27ff147e の実装を AD-8 として採録する。追加PRD・feature spine の「sort / percent 未実装・対象外」は作成時点の来歴であり、現在は製品PRD・実コード・Phase 04検証に従い既存の両機能との接続を保持する。これらの下位文書と AD-101・AD-102 は変更しない。
 
-除外語指定 FR-8 / RULE-7 は AD-10 として採録する。Phase 07 CONTEXT D-17〜19 の回答に従い、既存 sort/percent との接続・併用を適用し、AD-5 の分母を除外後・両下限/top前とする。除外featureのAD-101〜104と採用仕様の導入前記述は来歴であり、本文・番号は訂正しない。新規実装や既存機能本体の再設計は行わない。
+除外語指定 FR-8 / RULE-7 は AD-10 として採録する。Phase 07 CONTEXT D-17〜19 の回答に従い、既存 sort/percent との接続・併用を適用し、AD-5 の分母を除外後・全回数・長さ選別/top前とする。除外featureのAD-101〜104と採用仕様の導入前記述は来歴であり、本文・番号は訂正しない。新規実装や既存機能本体の再設計は行わない。
 
 r-90a78ef7 の Python 3.12・3.14 試験互換性保守は機能追加ではない。FR-1〜FR-8・RULE-1〜RULE-7 と AD-1〜AD-10 の番号・契約をそのまま保持し、製品のAPI・状態・依存方向を増やさない。試験保守の境界は下位 feature spine の AD-201〜AD-204 と採用仕様に固定済みのため、新しい initiative AD は追加しない。下位IDは移動・改番しない。本更新は現状・出典の採録だけとする。
+
+最大出現回数 FR-9 / RULE-8 は r-6b75f5a5 の現行実装を AD-11 として採録する。既存 AD-1〜10 の番号を維持し、回数選別段階への上限接続だけを明確化する。feature AD-201〜204 の番号・本文は変更しない。追加PRD・featureの実装前記述と旧OpenSpec差分パスは来歴であり、現状はコード・採用済みmaximum-word-count仕様・Phase09検証に従う。
 
 ```mermaid
 flowchart TD
@@ -68,9 +77,9 @@ flowchart TD
 
 ### AD-1 — 配線と計算責務の単独所有 [ADOPTED]
 
-- **Binds:** FR-1〜FR-8、全モジュール。
+- **Binds:** FR-1〜FR-9、全モジュール。
 - **Prevents:** 入出力処理の計算層への混入と、形式ごとの独自集計経路。
-- **Rule:** CLI のみが入力取得→字句抽出・正規化→計数→指定語除外→回数選別→長さ選別→上位選択→表示整列→整形→出力を配線する。入力取得は sources、本文・除外値の正規化は tokenizer、計数・指定語除外・回数選別・長さ選別・上位選択順位は aggregator、選択後の表示順は CLI、文字列化は formatters が所有する。aggregator と formatters はファイル・標準ストリームを操作せず、終了を決めない。依存は上図に従う。
+- **Rule:** CLI のみが入力取得→字句抽出・正規化→計数→指定語除外→最小回数選別→最大回数選別→長さ選別→上位選択→表示整列→整形→出力を配線する。入力取得は sources、本文・除外値の正規化は tokenizer、計数・指定語除外・回数選別・長さ選別・上位選択順位は aggregator、選択後の表示順は CLI、文字列化は formatters が所有する。aggregator と formatters はファイル・標準ストリームを操作せず、終了を決めない。依存は上図に従う。
 
 ### AD-2 — 集計キーと順位の共通契約 [ADOPTED]
 
@@ -86,7 +95,7 @@ flowchart TD
 
 ### AD-4 — ローカル実行単位と状態の寿命 [ADOPTED]
 
-- **Binds:** FR-1〜FR-8、実行・運用・セキュリティ境界。
+- **Binds:** FR-1〜FR-9、実行・運用・セキュリティ境界。
 - **Prevents:** 前回の集計の混入と、機能ごとに未承認の保存先・外部サービスを要求すること。
 - **Rule:** 処理はローカルの単一同期プロセス内で完結し、集計状態の寿命は一回の呼出しに限る。入力は読取りのみとする。永続 DB・共有キャッシュ・ネットワーク・外部 provider を導入しない。ファイルアクセスは実行ユーザーの OS 権限に従い、独自の認証・認可基盤を追加しない。GUI、標準入力、複数ファイルは初回の経路に加えない。
 
@@ -94,7 +103,7 @@ flowchart TD
 
 - **Binds:** FR-4、FR-6、FR-7、FR-8、RULE-4、RULE-7、CLI・aggregator・両 formatter。
 - **Prevents:** 表示対象の回数合計を分母にする誤り、再計数、共通ペアの破壊、形式ごとの配線不一致。
-- **Rule:** aggregator が指定語除外後の全件 Counter の回数総和（空なら0）を所有する。CLI は一度だけ計数し、AD-10 の新しい除外後 Counter から割合指定時だけ総数を得て、同じ Counter を AD-8・AD-9 の両選別と上位選択へ渡して pairs を得る。元 counts と除外後 Counter は変更しない。総数は回数選別・長さ選別・上位選択に依存せず、除外指定なしでは従来の全件総数となる。AD-2 の pairs は拡張せず、両 formatter に共通の keyword-only `total_count: int | None = None` として総数を別渡しする。`None` は割合なし、非負整数は割合あり。非空 pairs では総数は正かつ各回数以上で、除外後・両下限/top前の全件総和でなければならない。CLI が事前条件を保証し、formatter は再取得・再計数しない。空 pairs では総数0でも百分率を計算せず従来の空出力を返す。一引数の formatter 呼出しは維持する。
+- **Rule:** aggregator が指定語除外後の全件 Counter の回数総和（空なら0）を所有する。CLI は一度だけ計数し、AD-10 の新しい除外後 Counter から割合指定時だけ総数を得て、同じ Counter を起点に AD-8→AD-11→AD-9 の最小回数・最大回数・最小長選別と上位選択へ順に接続して pairs を得る。元 counts と除外後 Counter は変更しない。総数は回数選別・長さ選別・上位選択に依存せず、除外指定なしでは従来の全件総数となる。AD-2 の pairs は拡張せず、両 formatter に共通の keyword-only `total_count: int | None = None` として総数を別渡しする。`None` は割合なし、非負整数は割合あり。非空 pairs では総数は正かつ各回数以上で、除外後・全回数・長さ選別/top前の全件総和でなければならない。CLI が事前条件を保証し、formatter は再取得・再計数しない。空 pairs では総数0でも百分率を計算せず従来の空出力を返す。一引数の formatter 呼出しは維持する。
 
 ### AD-6 — 百分率の意味・精度・互換性を共有する [ADOPTED]
 
@@ -112,19 +121,25 @@ flowchart TD
 
 - **Binds:** FR-6、RULE-2、RULE-4、RULE-5、CLI・aggregator・両 formatter。
 - **Prevents:** 正規化前または上位選択後の選別、選別で割合分母を減らすこと、形式ごとの独自選別と破壊的変更。
-- **Rule:** aggregator の回数選別は、正規化・合算済みの全件 `Counter[str]` と CLI 検証済みの整数 N（1以上、既定1）を受け、回数が N 以上の項目だけを持つ新しい `Counter[str]` を返す純粋処理とする。元 counts と実回数を変更しない。CLI は一度だけ計数し、AD-10 の除外後 Counter を回数選別の入力とし、割合指定時はその残存全件総数を AD-5 に従って取得し、別 Counter の選別結果を AD-9 の長さ選別へ渡してから既存の上位選択へ渡し、その後だけ AD-7 の表示整列を行う。除外語で件数不足を補わず、両 formatter には同じ選択済み列とAD-5 の除外後全件総数を渡す。全除外・空では既存の空出力と正常終了を維持し、割合計算は行わない。省略と N=1 は同じ入力・既存オプションの追加前 stdout / stderr / 終了コードを維持する。CLI の引数解析・検査・終了の所有を維持し、指定形式・重複・解析→top下限→N下限→入力の順序・ヘルプは最小出現回数 feature AD-101 と [採用済み OpenSpec](../../../openspec/specs/minimum-word-count/spec.md) に従う。
+- **Rule:** aggregator の回数選別は、正規化・合算済みの全件 `Counter[str]` と CLI 検証済みの整数 N（1以上、既定1）を受け、回数が N 以上の項目だけを持つ新しい `Counter[str]` を返す純粋処理とする。元 counts と実回数を変更しない。CLI は一度だけ計数し、AD-10 の除外後 Counter を回数選別の入力とし、割合指定時はその残存全件総数を AD-5 に従って取得し、別 Counter の選別結果を AD-11 の最大回数選別→AD-9 の長さ選別へ渡してから既存の上位選択へ渡し、その後だけ AD-7 の表示整列を行う。除外語で件数不足を補わず、両 formatter には同じ選択済み列とAD-5 の除外後全件総数を渡す。全除外・空では既存の空出力と正常終了を維持し、割合計算は行わない。省略と N=1 は同じ入力・既存オプションの追加前 stdout / stderr / 終了コードを維持する。CLI の引数解析・検査・終了の所有を維持し、指定形式・重複・解析→top下限→N下限→入力の順序・ヘルプは最小出現回数 feature AD-101 と [採用済み OpenSpec](../../../openspec/specs/minimum-word-count/spec.md) に従う。
 
 ### AD-9 — 正規化済みキーの長さを非破壊で選別する [ADOPTED]
 
 - **Binds:** FR-7、RULE-1、RULE-2、RULE-4、RULE-5、RULE-6、CLI・aggregator・両 formatter。
 - **Prevents:** casefold 前の長さ判定、top 後の除外、選別後の割合分母、形式別の独自選別と元計数の破壊。
-- **Rule:** aggregator が純粋な `filter_by_length(counts: Counter[str], min_length: int) -> Counter[str]` を所有する。入力キーは tokenizer の casefold 済み文字列、下限 N は CLI 検証済みの1以上の整数（既定1）とする。`len(word) >= N` のキーと元の回数を新しい Counter に保持し、入力を変更せず再正規化・再トークン化しない。長さは Unicode 符号位置数で、NFC・書記素・バイト数を導入しない。CLI は一度だけ全件計数し、AD-10 の指定語除外後に、割合指定時は両選別前の残存 Counter から総数を取り、回数選別→長さ選別→既存 top→AD-7 の表示整列→共通 formatter と接続する。両下限を満たす候補だけから選び、除外語で枠を補わず、count_words/top_words と共通 pairs の公開契約を変えない。省略・明示1は同じ入力と既存オプションの従来 stdout / stderr / 終了コードを維持し、空は既存の正常空出力、入力失敗は AD-3 に従う。引数・help の詳細は最小単語長 feature AD-101 と採用仕様を参照するが、省略形だけは下記の G2/I1 回答による適用除外を優先する。
+- **Rule:** aggregator が純粋な `filter_by_length(counts: Counter[str], min_length: int) -> Counter[str]` を所有する。入力キーは tokenizer の casefold 済み文字列、下限 N は CLI 検証済みの1以上の整数（既定1）とする。`len(word) >= N` のキーと元の回数を新しい Counter に保持し、入力を変更せず再正規化・再トークン化しない。長さは Unicode 符号位置数で、NFC・書記素・バイト数を導入しない。CLI は一度だけ全件計数し、AD-10 の指定語除外後に、割合指定時は全回数・長さ選別前の残存 Counter から総数を取り、最小回数選別→最大回数選別→長さ選別→既存 top→AD-7 の表示整列→共通 formatter と接続する。両下限を満たす候補だけから選び、除外語で枠を補わず、count_words/top_words と共通 pairs の公開契約を変えない。省略・明示1は同じ入力と既存オプションの従来 stdout / stderr / 終了コードを維持し、空は既存の正常空出力、入力失敗は AD-3 に従う。引数・help の詳細は最小単語長 feature AD-101 と採用仕様を参照するが、省略形だけは下記の G2/I1 回答による適用除外を優先する。
 
 ### AD-10 — 除外値の正規化と非破壊除外の単独所有 [ADOPTED]
 
 - **Binds:** FR-8、RULE-1、RULE-2、RULE-4、RULE-7、CLI・tokenizer・aggregator・両 formatter。
 - **Prevents:** 値分割・trim・追加正規化、形式別除外、top後除外、元計数の破壊、除外前や下限後の割合分母。
-- **Rule:** tokenizer の純粋関数 `normalize_exclusions(values: Iterable[str]) -> frozenset[str]` は各指定値全体の casefold だけを行う。本文の抽出は変えず、指定値を語分割・trim・NFC/NFD正規化しない。CLI が解析・下限検証後に一度呼び、集合を aggregator の純粋関数 `exclude_counts(counts: Counter[str], excluded: frozenset[str]) -> Counter[str]` に渡す。aggregator は正規化済みキーを完全一致で照合し、非一致キーと元の回数を新 Counter に保持する。元 counts・集合を変更しない。CLI は計数→除外→割合指定時だけ残存全件総数→回数選別→長さ選別→頻度top→表示整列→共通 formatter の順に一度ずつ接続する。重複・不一致は無通知で結果を重ねて変えず、除外なしも空集合で同経路を通して従来の出力・通知・終了を維持する。両形式は同じ pairs と AD-5 の総数を使い、formatter の公開契約を変えない。全除外・空入力・語なしは割合指定の有無によらず text 0バイト、JSON `[]\n`、stderr 空・終了0とし、0除算・NaNを出さない。ただし別の引数・入力エラーは既存失敗契約を優先する。入力は読取りのみとし、既定除外・意味判断・部分一致・正規表現・除外ファイルを追加しない。
+- **Rule:** tokenizer の純粋関数 `normalize_exclusions(values: Iterable[str]) -> frozenset[str]` は各指定値全体の casefold だけを行う。本文の抽出は変えず、指定値を語分割・trim・NFC/NFD正規化しない。CLI が解析・下限検証後に一度呼び、集合を aggregator の純粋関数 `exclude_counts(counts: Counter[str], excluded: frozenset[str]) -> Counter[str]` に渡す。aggregator は正規化済みキーを完全一致で照合し、非一致キーと元の回数を新 Counter に保持する。元 counts・集合を変更しない。CLI は計数→除外→割合指定時だけ残存全件総数→最小回数選別→最大回数選別→長さ選別→頻度top→表示整列→共通 formatter の順に一度ずつ接続する。重複・不一致は無通知で結果を重ねて変えず、除外なしも空集合で同経路を通して従来の出力・通知・終了を維持する。両形式は同じ pairs と AD-5 の総数を使い、formatter の公開契約を変えない。全除外・空入力・語なしは割合指定の有無によらず text 0バイト、JSON `[]\n`、stderr 空・終了0とし、0除算・NaNを出さない。ただし別の引数・入力エラーは既存失敗契約を優先する。入力は読取りのみとし、既定除外・意味判断・部分一致・正規表現・除外ファイルを追加しない。
+
+### AD-11 — 非破壊の包含上限と共通経路 [ADOPTED]
+
+- **Binds:** FR-9、RULE-2、RULE-4、RULE-7、RULE-8、CLI・aggregator・両 formatter。
+- **Prevents:** 正規化前やtop後の上限除外、有限の既定上限、元計数の破壊、上限後の分母、形式別選別、上下限逆転の誤エラー化。
+- **Rule:** aggregator が純粋な `filter_max_count(counts: Counter[str], maximum: int | None) -> Counter[str]` を所有する。正規化・合算済みの正回数Counterを受け、`None` は全件コピー、CLI検証済み1以上の整数は `count <= maximum` の項目だけを新Counterへ残す。入力・実回数を変更せず、空も新Counterとし再抽出・再正規化しない。CLI は一度の計数→指定語除外→割合指定時だけ残存総数取得→最小回数→最大回数→最小長→頻度top→AD-7の表示整列→共通formatterを一度ずつ接続する。省略も `None` で同経路を通し、追加help/usage以外の従来stdout/stderr/終了動作を保つ。上限＜下限でも補正・引数エラー・早期空終了にせず入力を取得し、有効入力は正常な空結果とする。条件外の語で補わない。両形式へ同じpairsとAD-5の除外後・全選別/top前総数を別渡しし、formatterに上限引数・再選別を追加しない。空はtext 0バイト・JSON `[]\n`、stderr空・終了0で割合計算なし。別の引数・入力失敗は既存失敗契約を優先する。引数・help・試験境界は最大回数feature AD-203・AD-204と採用仕様の既決を維持する。
 
 ## Stack
 
@@ -147,6 +162,8 @@ flowchart TD
 
 試験保守も依存追加・版固定なし。2026-12-08に公式 [Python 3.12 argparse](https://docs.python.org/3.12/library/argparse.html)・[Python 3.14 argparse](https://docs.python.org/3.14/library/argparse.html)・[pytest出力文書](https://docs.pytest.org/en/stable/how-to/output.html) の存在を再確認し、現コードのparser・同版子プロセス・JUnit証拠検査を照合した。公式文書の表示版3.12.16・3.14.10と上表のPhase08実行記録の版を区別する。指定実行条件は保守featureのStructural Seedに従い、環境変更時は実行ファイルとpytestの存在・版を再確認する。
 
+最大回数も標準ライブラリのみ。2026-12-08にPython3.14公式 [Counter](https://docs.python.org/3.14/library/collections.html#collections.Counter)・[argparse](https://docs.python.org/3.14/library/argparse.html) の存在・用途をweb確認し、新Counter生成とCLI配線・検証を現コードに照合した。公式文書表示3.14.10と実測Python3.14.9/pytest9.2.0は区別する。新依存・版固定・全Python対応保証は追加しない。
+
 ## Structural Seed
 
 除外語も依存追加なし。2026-12-07にPython3.14公式のcasefold・Counter・argparse文書の存在と用途を再確認し、値全体のcasefold集合・新Counter・既存parserの責務を実コードと照合した。公式文書は3.14.10、検証環境は3.14.9であり、最新版採用や他環境保証ではない。
@@ -162,9 +179,10 @@ flowchart LR
     ARGS[exclude values] --> NORM[tokenizer: whole-value casefold to frozenset]
     NORM --> EXCLUDE
     EXCLUDE --> FILTER[aggregator: new Counter with count >= N]
-    FILTER --> LENGTH[aggregator: new Counter with len of normalized word >= N]
+    FILTER --> MAX[aggregator: new Counter with count <= maximum or all for None]
+    MAX --> LENGTH[aggregator: new Counter with len of normalized word >= N]
     LENGTH --> TOP[Ordered top pairs]
-    EXCLUDE -->|only when percent selected| TOTAL[Remaining full count sum before minima and top]
+    EXCLUDE -->|only when percent selected| TOTAL[Remaining full count sum before all filters and top]
     TOP --> ORDER[CLI: count unchanged / word ascending]
     ORDER --> FORMAT[Text or JSON serialization]
     TOTAL -->|CLI only when percent selected| FORMAT
@@ -186,14 +204,17 @@ flowchart LR
 | FR-6 最小出現回数の指定 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-8 |
 | FR-7 最小単語長の指定 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-9 |
 | FR-8 複数の指定語の除外 | CLI、tokenizer、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-10 |
+| FR-9 最大出現回数の指定 | CLI、aggregator、formatters | AD-1、AD-2、AD-4、AD-5、AD-7、AD-11 |
 | r-90a78ef7 FR-201・FR-202 / RULE-201・RULE-202 / SM-201・SM-202 試験互換性保守（機能追加なし） | tests/test_cli.py、版別の試験外検証記録 | 製品AD-1〜10を維持、保守feature AD-201〜204・採用cli-parser-test-compatibility仕様、Phase08検証 |
 | RULE-1 casefold、追加 Unicode 正規化なし | tokenizer、aggregator | AD-2 |
 | RULE-2 頻度上位選択と選択後の表示順 | aggregator、CLI、formatters | AD-2、AD-7 |
 | RULE-3 入力失敗時の通知・失敗終了 | sources、CLI | AD-3 |
-| RULE-4 除外後・両下限/top前の全件分母・未指定互換 | aggregator、CLI、formatters | AD-5、AD-6、AD-10 |
+| RULE-4 除外後・全選別/top前の全件分母・未指定互換 | aggregator、CLI、formatters | AD-5、AD-6、AD-10、AD-11 |
 | RULE-5 正規化・合算後の包含下限と実回数保持 | aggregator、CLI | AD-8 |
 | RULE-6 casefold後の符号位置数の包含下限・既定互換 | aggregator、CLI | AD-9 |
-| RULE-7 値全体casefold完全一致・両下限/top前の非破壊除外 | tokenizer、aggregator、CLI | AD-10 |
+| RULE-7 値全体casefold完全一致・全回数・長さ選別/top前の非破壊除外 | tokenizer、aggregator、CLI | AD-10 |
+| RULE-8 合算後の包含上限・省略時上限なし・上下限逆転は空 | aggregator、CLI | AD-11 |
+| 最大回数追加PRD FR-202 help・RULE-203引数・FR-203試験 | CLI、tests | 最大回数feature AD-203・AD-204、採用maximum-word-count仕様、Phase09 CONTEXT D-01〜19 |
 | 除外追加PRD FR-102 help・引数境界・FR-103併用 | CLI、tests | 除外feature AD-101〜104、採用word-exclusion仕様、Phase07 CONTEXT D-17〜19の適用優先 |
 | 最小単語長PRD FR-102 help・RULE-103引数 | CLI、tests | 最小単語長 feature AD-101、採用 minimum-word-length 仕様。ただし前方一致は下記 G2/I1 を優先 |
 | 最小出現回数PRD FR-102 ヘルプ・RULE-105 引数検査 | CLI、tests | 最小出現回数 feature AD-101 と採用済み minimum-word-count 仕様。下記の受入境界 |
@@ -205,11 +226,15 @@ flowchart LR
 
 最小出現回数の追加範囲は r-27ff147e の FR-6 / RULE-5 と RULE-2 / RULE-4 の接続であり、成果指標の受入除外は維持する。実装の整合は `tests/test_aggregator.py` と `tests/test_cli.py` の包含境界、casefold 合算、新 Counter・元計数不変、選別→top→sort、選別前の割合分母、既定互換、両形式・空・引数検査・help・入力失敗で確認する。Phase 04 の [検証本文](../../../.planning/phases/04-r-27ff147e-wordfreq-min-count-n-n-n-1-n-1-top/04-VERIFICATION.md) は自動機能検証成功と `human_needed` を区別している。英語help・エラーの明瞭性、成果や受入の誤称がないかの人の確認は未実施で、transparency禁止の `unverified` / `flagged` を保持する。UAT の pass・完了表示や本書の final を人の承認に変換しない。
 
+最大回数の追加範囲は r-6b75f5a5 の FR-9 / RULE-8 と、RULE-2・RULE-4・RULE-7への接続である。初回範囲の回答・成果指標の受入除外は変えない。
+
 ## Deferred
+
+- **最大回数の下位契約:** [feature AD-201〜204](../../initiative-r-6b75f5a5/architecture-r-6b75f5a5/architecture-r-6b75f5a5.md) と [採用仕様](../../../openspec/specs/maximum-word-count/spec.md) の既決を維持する。完全名と等号形式のみ、ASCII `[0-9]+|-[0-9]+` の全体一致・先頭ゼロ許可、各重複値を解析して最後だけ下限検査、解析→top→min-count→min-length→指定時max-count→入力の順と単一通知・stdout空・終了2を変えない。製品固有上限・桁数制限解除なし、正負の整数変換桁数超過は対象名と原因を範囲検査より先に示す。helpは入力不要で包含上限・超過除外・整数1以上・上限なし・`default: none`を示す。省略互換・全33Scenario・7故障/同一試験復元とCONTEXT D-19の単独JSON例は下位試験契約に従う。局所hook・変数・試験分割だけをコードに委ね、意味は未決に戻さない。旧実装前記述と差分仕様パスは来歴として変更しない。
 
 - **試験互換性保守の下位契約:** [保守feature AD-201〜204](../../initiative-r-90a78ef7/architecture-r-90a78ef7/architecture-r-90a78ef7.md) と [採用仕様](../../../openspec/specs/cli-parser-test-compatibility/spec.md) を既決として維持する。実施済みのコード差分は `tests/test_cli.py` の境界値 `--min-length -1_0` → `-10` と runtime-exclusion target `test_exclude_parser_tracer` → `test_exclude_parser` の2か所のみ。既存の `--top -５`、省略形・引数終端・入力未読、global/help target、検出先・tracer・変異注入・証拠検査・同じ `sys.executable` を保持し、製品・依存・他試験を変えない。版別の対象6件・全試験前後差集合、runtimeの指定Unicode3失敗名・globalの全角top診断不一致・子終了1・failureあり/errorなし・復元終了0は試験外記録で照合する。起動障害を誤修正検出とせず、削除・skip・期待弱化・製品の版別分岐で通さない。これらの意味は下位へ委譲し直さず、局所実装と証拠ファイル名だけをコード・検証記録に委ねる。下位文書の実装前記述・旧差分仕様パスは来歴で、現在は採用仕様とPhase08記録を参照する。他Python/OS・CI導入や将来の恒久互換性方針は別の承認要求時のみ検討し、今回の両指定ローカル環境の成功で保証しない。
 
-- **除外語の下位契約:** 繰り返しappend・既定空・一意な `--e`/`--ex` と既存 `--t`/`--f`、値欠落・ハイフン値・ASCII負数形・等号形式、helpの説明要素・2語例1つ・トークン非分割折返しと幅20/40/80の検査は除外feature AD-101〜103 と [採用仕様](../../../openspec/specs/word-exclusion/spec.md) の既決に従う。最小回数・長さの完全名限定と既存の検査順は現コードのまま保持する。AD-104や仕様のsort/percent未導入・今回受入外は Phase07 CONTEXT D-17〜19 により現状には適用しない。既存両機能との併用・除外後かつ両下限/top前分母は AD-5・AD-7・AD-10 に従い、旧承認文書は訂正せず再質問しない。局所helperや試験分割だけをコードへ委ねる。
+- **除外語の下位契約:** 繰り返しappend・既定空・一意な `--e`/`--ex` と既存 `--t`/`--f`、値欠落・ハイフン値・ASCII負数形・等号形式、helpの説明要素・2語例1つ・トークン非分割折返しと幅20/40/80の検査は除外feature AD-101〜103 と [採用仕様](../../../openspec/specs/word-exclusion/spec.md) の既決に従う。最小回数・長さの完全名限定と既存の検査順は現コードのまま保持する。AD-104や仕様のsort/percent未導入・今回受入外は Phase07 CONTEXT D-17〜19 により現状には適用しない。既存両機能との併用・除外後かつ全回数・長さ選別/top前分母は AD-5・AD-7・AD-10 に従い、旧承認文書は訂正せず再質問しない。局所helperや試験分割だけをコードへ委ねる。
 
 - **最小単語長の下位契約:** 引数の十進 int 表記・重複・下限・help は feature AD-101 と [採用仕様](../../../openspec/specs/minimum-word-length/spec.md) に従う。ただし同ADと仕様81〜94行の省略形受理・曖昧エラーは、[06-CONTEXT](../../../.planning/phases/06-r-4cbf5335-wordfreq-min-length-n-n-n-1/06-CONTEXT.md) D-07・I1 の明示回答を優先して適用しない。現コードは `--min-length` の完全名のみ受理し、`--min`・`--min-c`・`--min-l` は stdout 空・stderr に `unrecognized arguments`・終了2。既存 min-count と他オプションの文法は変えない。仕様は無訂正という回答を維持し、旧記述を新たな未決・改訂許可へ変換しない。追加PRD・feature AD-103 の sort/percent 未導入は来歴であり、現環境では両者と min-count が導入済みのため AD-5・7・8・9 の併用を適用する。局所実装・試験分割はコードに委ね、両条件・分母・top前選別の意味は委ねない。
 
@@ -227,6 +252,8 @@ flowchart LR
 最小単語長 FR-7 / RULE-6 は r-4cbf5335 の現行実装を AD-9 として採録した。`tests/test_aggregator.py`・`tests/test_cli.py` で Unicode 包含境界、casefold成長、非破壊、両選別→top→sort、全件分母、既定互換、完全名・重複・整数表記・空・入力失敗・helpを確認する。[Phase06検証本文](../../../.planning/phases/06-r-4cbf5335-wordfreq-min-length-n-n-n-1/06-VERIFICATION.md) の技術truth15/15は人の受入ではなく、本文の `human_needed` を維持する。人確認3項目（help明瞭性・符号位置単位の誤読防止、不正引数通知の明瞭性、試験成功と受入・利用者成果の区別）は未実施。禁止条件2件の `unverified` / `flagged` を保持し、06-UATのpass・完了表示や本書finalで解除しない。PRD補足前提の実装照合を依頼者の明示承認とはしない。
 
 除外の整合は `tests/test_exclusion.py` と `tests/test_cli.py` の純粋契約・値全体casefold・非破壊・両形式・補充・順序/identity・除外後分母・空・互換・引数境界・helpの試験で確認する。[Phase07検証本文](../../../.planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-VERIFICATION.md) の技術truth12/12でも `human_needed` を保持する。人確認7項目（help理解、エラー修正理解、未分類仮定3件の確認、禁止条件3件の各確認、先行受入の引継ぎ）は未実施。未分類仮定の `unclassified/unresolved/null/flagged` と禁止条件の `unverified/flagged` を保持し、研究A1の解消・試験成功・UATのpass/complete・本書finalを解除や人の承認へ変換しない。先行Phase01/02/04/06の人確認も持ち越す。これらはマージ時の受入項目であり、新しい製品方針の未決ではない。
+
+最大回数の整合は `tests/test_aggregator.py`・`tests/test_cli.py` の包含上限・Noneの独立コピー・入力不変・casefold合算・両形式・選別順/identity・全選別前分母・上下限逆転時の読込み・空・失敗・引数・help・追加前との省略互換・7故障検出/復元で確認する。[Phase09 SUMMARY](../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-03-SUMMARY.md) と [独立VERIFICATION](../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-VERIFICATION.md) の既存実行記録では、両指定Python各4265 passed・10 subtests、技術truth15/15である。本更新自身の全suite再実行とは呼ばない。本文の `human_needed` と人確認7項目（help理解、通知理解、REQ-19/20/21未分類3件、禁止条件1件、先行受入継承）を保持する。未分類は `unclassified/unresolved/null/flagged`、禁止は `unverified/flagged`、先行人確認とPhase06 low security OPEN2も未解除のまま。[09-UAT](../../../.planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-UAT.md) のpass/completeはマージ時の人確認への引継ぎであり、現時点の人承認・分類解消・成果実証とはしない。新たな製品方針の未決へも変換しない。
 
 ## Open Questions
 
