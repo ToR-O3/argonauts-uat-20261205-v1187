@@ -8,6 +8,26 @@ import sys
 import tomllib
 import tempfile
 import unittest
+import pytest
+
+
+@pytest.mark.parametrize("output_format,expected", [
+    ("text", "2\tbanana\n1\tcherry\n"),
+    ("json", '[{"word": "banana", "count": 2}, {"word": "cherry", "count": 1}]\n'),
+])
+def test_max_count_tracer(tmp_path, output_format, expected):
+    path = tmp_path / "input.txt"
+    path.write_text("apple apple apple banana banana cherry", encoding="utf-8")
+    result = run_cli(path, "--max-count", "2", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    path.write_text("Apple apple BANANA", encoding="utf-8")
+    expected = "1\tbanana\n" if output_format == "text" else '[{"word": "banana", "count": 1}]\n'
+    result = run_cli(path, "--max-count", "1", "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    path.write_text("b a a", encoding="utf-8")
+    expected = "2\ta\n1\tb\n" if output_format == "text" else '[{"word": "a", "count": 2}, {"word": "b", "count": 1}]\n'
+    result = run_cli(path, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
 
 
 class MinLengthTracerTests(unittest.TestCase):
