@@ -17,6 +17,16 @@ def ascii_integer(value: str) -> int:
     return int(value)
 
 
+def max_count_integer(value: str) -> int:
+    """Parse maximum counts while preserving the runtime digit-limit cause."""
+    if re.fullmatch(r"[0-9]+|-[0-9]+", value) is None:
+        raise argparse.ArgumentTypeError("expected an ASCII integer")
+    try:
+        return int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("integer conversion digit limit exceeded") from error
+
+
 class ExclusionHelpFormatter(argparse.HelpFormatter):
     """Wrap descriptions only at whitespace, never inside CLI tokens."""
 
@@ -85,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-count", type=ascii_integer, default=1, metavar="N",
         help="keep words with count >= N (default: 1)",
     )
-    parser.add_argument("--max-count", type=ascii_integer, default=None, metavar="N")
+    parser.add_argument("--max-count", type=max_count_integer, default=None, metavar="N")
     parser.add_argument(
         "--min-length", type=int, default=1, metavar="N",
         help=("keep words with length >= N; integer >= 1; default: 1; "

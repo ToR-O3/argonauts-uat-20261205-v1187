@@ -85,6 +85,62 @@ def test_max_count_digit_limit(tmp_path, monkeypatch, capsys, max_count_digit_va
             int(value)
 
 
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,rows", [
+    pytest.param("apple apple banana", ("--max-count", "02"), [("apple", 2), ("banana", 1)], id="S08-leading-zero"),
+    pytest.param("apple apple banana", ("--max-count=02",), [("apple", 2), ("banana", 1)], id="S08-equals"),
+    pytest.param("apple apple banana", ("--max-count", "1" + "0" * 100), [("apple", 2), ("banana", 1)], id="S06-huge"),
+    pytest.param("a a a b b c", ("--max-count", "2", "--max-count", "5"), [("a", 3), ("b", 2), ("c", 1)], id="S10-last-five"),
+    pytest.param("a a b", ("--max-count", "0", "--max-count", "2"), [("a", 2), ("b", 1)], id="S11-last-two"),
+    pytest.param("a a b", ("--max-count=-1", "--max-count=02"), [("a", 2), ("b", 1)], id="S11-equals-last-two"),
+])
+def test_max_count_syntax(tmp_path, output_format, content, options, rows):
+    path = tmp_path / "input.txt"
+    path.write_text(content, encoding="utf-8")
+    expected = ("".join(f"{count}\t{word}\n" for word, count in rows) if output_format == "text"
+                else json.dumps([dict(word=word, count=count) for word, count in rows]) + "\n")
+    result = run_cli(path, *options, "--format", output_format)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    *(pytest.param(args, "argument --max-count: expected an ASCII integer", id=f"S07-S09-{index}-{form}")
+      for index, value in enumerate(("abc", "1.5", "+2", "２", "١", "1_0", " 2", "2 ", "", "2\n"))
+      for form, args in (("space", ("--max-count", value)), ("equals", ("--max-count=" + value,)))),
+    *(pytest.param(args, "--max-count must be >= 1", id=f"S14-{value}-{form}")
+      for value in ("0", "-1", "-01", "-0")
+      for form, args in (("space", ("--max-count", value)), ("equals", ("--max-count=" + value,)))),
+    *(pytest.param(args, "unrecognized arguments: " + " ".join(args), id=f"S05-{flag}-{form}")
+      for flag in ("--max-count"[:end] for end in range(3, len("--max-count")))
+      for form, args in (("space", (flag, "2")), ("equals", (flag + "=2",)))),
+    pytest.param(("--max-count",), "argument --max-count: expected one argument", id="S07-missing"),
+    pytest.param(("--max-count", "2", "--max-count", "0"), "--max-count must be >= 1", id="S12-last-zero"),
+    *(pytest.param(("--max-count", value, "--max-count", "2"),
+                  "argument --max-count: expected an ASCII integer", id=f"S13-invalid-{value}")
+      for value in ("abc", "1_0")),
+    pytest.param(("--max-count", "--max-count", "2"), "argument --max-count: expected one argument", id="S13-first-missing"),
+    pytest.param(("--max-count", "2", "--max-count"), "argument --max-count: expected one argument", id="S13-last-missing"),
+])
+def test_max_count_usage_errors(tmp_path, monkeypatch, capsys, options, diagnostic):
+    assert_max_count_no_read([str(tmp_path / "missing"), *options], diagnostic, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize("options,diagnostic", [
+    pytest.param(("--top", "0", "--min-count", "0", "--min-length", "0", "--max-count", "0"), "--top must be >= 1", id="S17-all-ranges"),
+    pytest.param(("--max-count", "0", "--min-length", "0", "--min-count", "0", "--top", "0"), "--top must be >= 1", id="S17-reverse"),
+    pytest.param(("--min-count", "0", "--min-length", "0", "--max-count", "0"), "--min-count must be >= 1", id="S18-min-first"),
+    pytest.param(("--max-count", "0", "--min-count", "0"), "--min-count must be >= 1", id="S18-min-only"),
+    pytest.param(("--min-length", "0", "--max-count", "0"), "--min-length must be >= 1", id="S18-length-only"),
+    pytest.param(("--top", "0", "--max-count", "abc"), "argument --max-count: expected an ASCII integer", id="S19-top-first"),
+    pytest.param(("--max-count", "abc", "--top", "0"), "argument --max-count: expected an ASCII integer", id="S19-top-last"),
+    pytest.param(("--top", "0", "--max-count"), "argument --max-count: expected one argument", id="S19-missing"),
+    pytest.param(("--max-count", "--top", "0"), "argument --max-count: expected one argument", id="S19-missing-before-top"),
+    pytest.param(("--max-count", "0", "--min-count", "abc"), "argument --min-count: expected an ASCII integer", id="S20-min-parse"),
+])
+def test_max_count_priority(tmp_path, monkeypatch, capsys, options, diagnostic):
+    assert_max_count_no_read([str(tmp_path / "missing"), *options], diagnostic, monkeypatch, capsys)
+
+
 class MinLengthTracerTests(unittest.TestCase):
     def test_min_length_tracer(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
@@ -109,8 +165,6 @@ class MinCountTracerTests(unittest.TestCase):
             ):
                 result = run_cli(path, "--min-count", "2", "--format", output_format)
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (0, expected, ""))
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
