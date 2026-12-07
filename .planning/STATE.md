@@ -4,8 +4,8 @@ current_phase: 09
 current_phase_name: r-6b75f5a5 wordfreq に --max-count N の選択肢を足す。出現回数が N 回より多い単語を結果から外す（ちょうど N 回の単語は残す）。指定しない時の結果は今と同じ。N が 1 より小さい時は、--min-count と同じく分かる
 status: ready_to_execute
 stopped_at: Phase 09 planned — accepted with latency warning; implementation not started
-last_updated: "2026-12-07T20:58:45.631Z"
-state_head: 3aa60d832d0cf3710d9ef30c4d8c3030b351cff4
+last_updated: "2026-12-07T21:28:39.415Z"
+state_head: af0335f614cf31d46756f5f611a56446b563af2a
 progress:
   total_phases: 7
   completed_phases: 6
@@ -59,6 +59,8 @@ Progress: [████████░░] 80%
 - SECURITYはblocking OPEN0、non-blocking low OPEN2（T-06-04/07）。独断の受容は行っていない。
 
 ## Decisions
+
+- [Phase 09 replan]: PRD末尾の追加指示をD-19として反映。09-02-02へ入力 `x x y` / `--max-count 1 --format json` / stdout `[{"word": "y", "count": 1}]\n`・stderr空・終了0の試験1ケースだけを追加する計画とし、それ以外の3計画・3waves・契約・全18検証commandは不変更。独立checkerは新規BLOCKER/WARNINGなし、既了承のNyquist 8b WARNING 1件のみ。下記の同一警告への「Proceed anyway」を引き継ぎ警告は保持する。REQ-19〜21は3/3 coverage、D-01〜19は独立checkerで照合（自動decision gateは無効、gap-analysisは決定抽出0件の形式注意）。製品・試験未変更、実装未開始。
 
 - [Phase 09]: framework-answers.json G2の同一stall gate（Issues remain after 2 revision attempts with no progress. Proceed with current output?）への回答「Proceed anyway」で既存3計画・3wavesを採用。Nyquist 8bの全回帰30秒超WARNING 1件は了承済みとして保持し、Python 3.12/3.14の全回帰・全33シナリオ・7故障検出を削減しない。新計画追加・再計画・実装は行わない。REQ-19〜21は計画で3/3 coverage、実装はPendingのまま。
 - [Phase 09]: post-planning gap analysisはREQ-19〜21を3/3 coveredと判定。CONTEXT決定抽出は0件でformat mismatch advisory、decision coverage gateは既存configで無効のため自動合格とは扱わない。D-01〜18は09-01/02/03のobjective・task・must_havesで照合した。verify-command-pathsはPython commandsをnot_applicableと返し、実行可能性の証明ではない。18 commandのfails_when検査は全件ok。製品の新試験はまだ実行していない。
