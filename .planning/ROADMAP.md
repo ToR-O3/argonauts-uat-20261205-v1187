@@ -15,6 +15,7 @@
 | 4. r-27ff147e wordfreq に --min-count N の選択肢を足す。出現回数が N 回より少ない単語を結果から外す（ちょうど N 回の単語は残す）。既定は 1 で、指定しない時の結果は今と同じ。N が 1 より小さい時は、--top と同じく | 2/2 | Complete    | 2026-12-06 |
 | 6. r-4cbf5335 wordfreq に --min-length N の選択肢を足す。文字数が N より少ない単語を結果から外す（ちょうど N 文字の単語は残す）。文字数は、今の数え方で大文字小文字をそろえた後の単語の文字数で数える。既定は 1 で、指定しな | 3/3 | Complete    | 2026-12-06 |
 | 7. r-b97b2e06 wordfreq に --exclude WORD の選択肢を足す。何回でも指定でき、指定した単語を結果から外す。大文字小文字は区別しない（今の数え方と同じく、そろえてから比べる）。指定しない時の結果は今と同じ。--top と一緒に指定され | 3/3 | Complete    | 2026-12-07 |
+| 8. r-90a78ef7 試験用の main で、プロジェクトの試験（PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q、Python 3.1 | 0/0 | Not started | - |
 
 ### Phase 1: r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち
 
@@ -89,3 +90,14 @@ Plans:
 - [x] 07-03-PLAN.md — D-17/18承認済みsort/percent併用tracer→分母0・無除外互換・入力不変（2 tasks、depends_on 07-02、REQ-14/16）
 
 Planning audit: `.planning/phases/07-r-b97b2e06-wordfreq-exclude-word-top/07-SOURCE-AUDIT.md`。D-17〜19を旧条件付き記述より優先し、承認済み製品文書・既存両下限/sort/percent本体は無変更。実装・受入は未実施。
+
+### Phase 8: r-90a78ef7 試験用の main で、プロジェクトの試験（PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q、Python 3.1
+
+**Goal:** 試験用の main で、プロジェクトの試験（PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q、Python 3.1
+**Requirements**: REQ-17, REQ-18
+**Depends on:** Phase 7
+**Plans:** 1 plan
+
+Plans:
+**Wave 1**
+- [ ] 08-01-PLAN.md — 両版baseline→固定2か所の一括tracer→対象6件・外部JUnit・全試験前後集合差・厳密diffと引継ぎ（2 tasks、REQ-17/REQ-18）
