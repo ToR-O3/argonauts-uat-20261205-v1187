@@ -2,15 +2,15 @@
 gsd_state_version: "1.0"
 current_phase: 08
 current_phase_name: CLI試験のPython 3.12・3.14互換性
-status: ready_to_execute
-stopped_at: Phase 08 planning complete — implementation not started
-last_updated: "2026-12-07T18:08:22.826Z"
-state_head: 59dc84b21a48b7690e1f2739fb59004ace444150
+status: human_needed
+stopped_at: Phase 08 implementation and automated verification complete; human_needed; merge-time handoff
+last_updated: "2026-12-07T18:59:43.310Z"
+state_head: 88442696f0f7ffd17c9a8147a3983f53c391aeca
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 12
-  completed_plans: 11
+  completed_plans: 12
   percent: 83
 ---
 
@@ -22,9 +22,9 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 08 (CLI試験のPython 3.12・3.14互換性) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute — 1 plan; planning only, implementation not started
+Phase: 08 (CLI試験のPython 3.12・3.14互換性) — HUMAN VERIFICATION PENDING
+Plan: 1 of 1
+Status: Implementation 1/1 complete; technical truths 6/6 verified; human_needed — 08-UAT.mdの4項目はpending。人確認はArgonautsのマージ時案内へ引き継ぎ、このパートは停止。
 
 Progress: [████████░░] 83%
 
@@ -42,14 +42,17 @@ Progress: [████████░░] 83%
 | Phase 07 P01 | 9min 4s | 2 tasks | 5 files |
 | Phase 07 P02 | 11min 33s | 2 tasks | 2 files |
 | Phase 07 P03 | 13min 30s | 2 tasks | 1 files |
+| Phase 08 P01 | 1301s | 2 tasks | 4 files |
 
 ## Session
 
-**Last session:** 2026-12-06T17:33:05.680Z
-**Stopped at:** Phase 08 planning complete — implementation not started
-**Resume file:** .planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-01-PLAN.md
+**Last session:** 2026-12-07T18:59:43.169Z
+**Stopped at:** Phase 08 implementation and automated verification complete; human_needed; merge-time handoff
+**Resume file:** .planning/phases/08-r-90a78ef7-main-pythonpath-home-yuki-local-lib-python3-12-si/08-UAT.md
 
 ### Blockers
+
+- Phase08は実装1/1・技術truth6/6。両版全suite3437 passed / 10 subtests、親回帰6files3434 passed / 10 subtests。独立verificationはhuman_needed。REQ-17/18のFLAGGEDと継承人受入・禁止条件は未確認、requirements完了・phase.completeは行わない。
 
 - 以前の06-01-01権限制限はI1回答で仕様訂正タスクを明示skipして解消。承認済みOpenSpecは無変更、差は06-01-SUMMARYに記録。
 - Phase06は実装3/3、技術truth15/15、自動全suite1551 passed / 10 subtests。独立verifierはhuman_needed。06-UAT.mdの3項目はpendingであり、人の受入・利用者成果・2 prohibitionsの判断は未実施。Argonautsのマージ時案内へ引継ぎ、このパートは停止。
