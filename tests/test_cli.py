@@ -11,6 +11,81 @@ import unittest
 import pytest
 
 
+@pytest.fixture(scope="session")
+def max_count_legacy_repo(tmp_path_factory):
+    """Pin the prefeature product to six tracked sources, never the current HEAD."""
+    repo = tmp_path_factory.mktemp("max-count-baseline") / "legacy-product"
+    for name in ("__init__.py", "__main__.py", "aggregator.py", "formatters.py", "sources.py", "tokenizer.py"):
+        relative = "wordfreq/" + name
+        result = subprocess.run(
+            ["git", "show", "d1dca5c0a6d6c62fd1157b0b00c3993666a080e1:" + relative],
+            cwd=ROOT, capture_output=True, timeout=10,
+        )
+        if result.returncode != 0:
+            pytest.fail(f"Pinned prefeature source unavailable: {relative}: {result.stderr!r}")
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(result.stdout)
+    return repo
+
+
+_MAX_COUNT_COMPATIBILITY = [
+    pytest.param(("b a a", ("--format", "text"), "2\ta\n1\tb\n"), id="S03-text"),
+    pytest.param(("b a a", ("--format", "json"),
+                  '[{"word": "a", "count": 2}, {"word": "b", "count": 1}]\n'), id="S03-json"),
+    pytest.param(("Straße STRASSE Σ σ ς", (), "3\tσ\n2\tstrasse\n"), id="unicode-fixed"),
+    pytest.param(("z z z b b a", ("--top", "2", "--sort", "word", "--percent"),
+                  "2\tb\t33.33%\n3\tz\t50.00%\n"), id="top-word-percent-fixed"),
+    *(pytest.param((None, options, None), id=f"wave_terminal-S04-{fmt}-{percent}-{sort}-{top}-{minimum}-{length}-{exclude}")
+      for fmt in ("text", "json") for percent in (False, True)
+      for sort in (None, "count", "word") for top in (None, 1, 2)
+      for minimum in (None, 1, 2) for length in (None, 1, 2) for exclude in (None, "THE")
+      for options in [tuple(["--format", fmt] + (["--percent"] if percent else [])
+                            + [item for flag, value in (("--sort", sort), ("--top", top),
+                               ("--min-count", minimum), ("--min-length", length), ("--exclude", exclude))
+                               if value is not None for item in (flag, str(value))])]),
+    *(pytest.param(("b a a", options, None), id=f"wave_terminal-S04-error-{index}")
+      for index, options in enumerate((("--top", "0"), ("--min-count", "0"),
+          ("--min-length", "0"), ("--min-count", "abc"), ("--min-length", "abc"),
+          ("--top", "abc"), ("--sort", "invalid"), ("--format", "invalid"),
+          ("--exclude",), ("--unknown", "x"), ("--min-count",),
+          ("--top", "0", "--min-count", "abc")))),
+]
+
+
+@pytest.mark.parametrize("case", _MAX_COUNT_COMPATIBILITY)
+def test_max_count_compatibility(tmp_path, request, case):
+    content, options, expected = case
+    path = (tmp_path / "input.txt").resolve()
+    if expected is not None:
+        before = content.encode("utf-8")
+        path.write_bytes(before)
+        result = run_cli(path, *options)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+        assert path.read_bytes() == before
+        return
+    legacy = request.getfixturevalue("max_count_legacy_repo")
+    # Every valid option tuple also sees empty, Unicode/casefold and frequency ties.
+    contents = ("", "THE the Straße STRASSE Σ σ ς z z b b a cc") if content is None else (content,)
+    for text in contents:
+        before = text.encode("utf-8")
+        path.write_bytes(before)
+        argv = [sys.executable, "-m", "wordfreq", str(path), *options]
+        old = subprocess.run(argv, cwd=legacy, capture_output=True, timeout=10)
+        new = subprocess.run(argv, cwd=ROOT, capture_output=True, timeout=10)
+        assert path.read_bytes() == before
+        assert (new.returncode, new.stdout) == (old.returncode, old.stdout)
+        if old.returncode == 2:
+            # The newly documented usage is excluded, never the final diagnostic.
+            assert old.stdout == new.stdout == b""
+            assert new.stderr.splitlines()[-1:] == old.stderr.splitlines()[-1:]
+            assert new.stderr.count(b"wordfreq: error:") == old.stderr.count(b"wordfreq: error:") == 1
+            assert b"Traceback" not in new.stderr + old.stderr
+        else:
+            assert old.returncode == 0
+            assert new.stderr == old.stderr == b""
+
+
 @pytest.mark.parametrize("output_format,expected", [
     ("text", "2\tbanana\n1\tcherry\n"),
     ("json", '[{"word": "banana", "count": 2}, {"word": "cherry", "count": 1}]\n'),
