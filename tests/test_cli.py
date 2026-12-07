@@ -30,6 +30,33 @@ def test_max_count_tracer(tmp_path, output_format, expected):
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
 
 
+@pytest.mark.parametrize("columns", [20, 40, 80], ids=lambda value: f"S32-columns-{value}")
+def test_max_count_help_contract(monkeypatch, capsys, columns):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    monkeypatch.setenv("COLUMNS", str(columns))
+    result = run_cli("--help")  # Inherits the environment; filename deliberately absent.
+    assert (result.returncode, result.stderr) == (0, "")
+    read = Mock(side_effect=AssertionError("help must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
+    read.assert_not_called()
+    # Do not mistake a usage occurrence or a different option's text for this description.
+    section = result.stdout.split("\n  --max-count N", 1)[1].split("\n  --min-length N", 1)[0]
+    description = " ".join(section.split())
+    for meaning in ("count <= N", "exclude words with count greater than N", "integer >= 1",
+                    "no upper limit", "default: none"):
+        assert meaning in description
+    assert "--max-count N" in " ".join(result.stdout.split())
+    assert "--max-count" in result.stdout  # The raw token must never wrap internally.
+    import re
+    assert re.search(r"--\s+max-count|--max-\s+count", result.stdout) is None
+
+
 def assert_max_count_no_read(options, diagnostic, monkeypatch, capsys):
     from unittest.mock import Mock
     from wordfreq.__main__ import FileSource, main
