@@ -42,7 +42,7 @@ PYTHONDONTWRITEBYTECODE=1 /home/Yuki/workspace/argonauts-uat-v111-20261122/home/
 - wave完了時: 両版Full、同一版のpost_failures - pre_failuresが空であること、各版Quickの6 passedを照合。
 - 変異検出: 外側GREENだけで代用しない。fault.xmlのfailure/errorと失敗名・理由、復元GREENを確認。
 - 既存失敗がある場合: 対象6件GREENかつ新規失敗なしを必要条件とし、既存失敗を別記。一般的なfull green規則で既定条件を上書きしない。
-- Quickのfeedback latency目標30秒。Full回帰は実測どおり別枠（約3分/版）とする。
+- Quickのfeedback latency目標30秒。Full回帰は約3分/版の実行予算を確保するが、別枠化はNyquist Check 8bの例外ではない。各automatedコマンドは30秒を超える遅延ならWARNINGとして扱う。変更前Fullの実測は3.12が140.59秒、3.14が182.95秒（08-RESEARCH.md:275-278）であり、Task 08-01-02の両版Fullも遅延WARNING対象として残す。両版Quickの先行は早期フィードバックの緩和策に限り、Fullの警告解消・承認・適合認定を意味しない。D-08/D-09の両版全試験・前後集合比較は削除・縮小せず維持する。
 
 ## Per-Task Verification Map
 
