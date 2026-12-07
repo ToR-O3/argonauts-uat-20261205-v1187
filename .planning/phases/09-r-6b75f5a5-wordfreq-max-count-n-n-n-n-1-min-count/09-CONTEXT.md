@@ -37,6 +37,9 @@
 - D-17: `a a a z z b b c` / max2,top2 → b2,z2。`x x x x z z z b b a` / max3,top2,sort word → b2,z3、aは選ばない。
 - D-18: 上記apple/banana/cherry / max2,top1,percent → `2\tbanana\t33.33%\n`、JSON percentは文字列33.33。`the the apple apple apple banana banana c dddd` / exclude THE,max2,min2,length2,top1,sort word,percent → banana2、28.57、分母7。
 
+### 依頼者の追加受入例（2026-12-08）
+- D-19: 入力 `x x y` に `--max-count 1 --format json` を指定し、stdoutが `[{"word": "y", "count": 1}]\n` の1行、stderr空・終了0となる自動試験を1つ追加する。それ以外の計画内容・契約は変えない。
+
 ### Claude's Discretion
 - helper内部の変数、parser内部のhook配置、試験名と配置、局所的な実装/試験分割は既存構造から選べる。固定済みのAPI・None・非破壊性・文法・検査順序・分母・両形式の契約は変えられない。
 </decisions>
