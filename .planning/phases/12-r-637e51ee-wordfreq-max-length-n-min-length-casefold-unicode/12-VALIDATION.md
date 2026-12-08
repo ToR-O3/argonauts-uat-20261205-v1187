@@ -42,14 +42,35 @@ PYTHONDONTWRITEBYTECODE=1 "$P314" -m pytest -q -p no:cacheprovider --basetemp="$
 
 ## Per-Task Verification Map
 
-plannerはPLANのtask ID・selector確定後この表を具体化する。全taskにautomatedと直後のfails_when、全31 Scenarioを対応させる。
+実task IDsを確定。下記は将来の実行mapであり、新selectorは未存在・未実行。全taskのPLAN内にexact runner commandと直後のfails_whenを置く。Q1は各task後、Fは各wave終端で必須。新nodeの作成は各task最初のRED段階（Wave0 test-first）に含め、framework installはしない。
 
-| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
+| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command / selector（両指定runner各別） | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| tracer（planner確定待ち） | 01 | 1 | REQ-22, REQ-24 | planner採番 | 独立Counter・入力不変、read後選別 | unit/CLI | Q1 + 新設max_length_contract/tracer selector | W0新設 | pending |
-| parser（planner確定待ち） | planner確定 | planner確定 | REQ-22, REQ-24 | planner採番 | 局所分類・全解析優先・read前診断・桁数制限保持 | direct main/CLI | 新設parser/validation selectorを両runnerで実行 | W0新設 | pending |
-| help/composition（planner確定待ち） | planner確定 | planner確定 | REQ-22, REQ-23, REQ-24 | planner採番 | help順、分母/選択/入力失敗維持 | integration | 新設help/composition/empty/input_errors selector | W0新設 | pending |
-| 互換/故障（planner確定待ち） | planner確定 | planner確定 | REQ-24 | planner採番 | 固定baseline、8故障のAssertionErrorと同node復元、実製品不変 | regression | 旧Q2をselector別分割 + 新設compatibility/mutations、F両版 | 既存基盤、追加必要 | pending |
+| 12-01-01 | 12-01 | 1 | REQ-22, REQ-24 | T-12-03, T-12-SC | 独立Counter・入力不変、旧identity/anchor同時移行 | unit/CLI/mutation | tests/test_aggregator.py::test_max_length_contract; tests/test_cli.py::test_max_length_tracer; test_max_count_pipeline; test_exclude_pipeline; test_min_length_full_pipeline。旧test_max_count_mutations/test_exclude_integration_mutations/test_exclude_parser_mutationsは各selector別command | 2既存files、新node W0 | pending |
+| 12-01-02 | 12-01 | 1 | REQ-22, REQ-24 | T-12-01, T-12-02 | 最大長だけ局所分類、桁数制限不変、解析/下限前read禁止 | direct main/CLI | tests/test_cli.py::test_max_length_parser; test_max_length_validation; test_max_length_digit_limit; test_exclude_legacy_parser_boundaries | 既存file、新node W0 | pending |
+| 12-02-01 | 12-02 | 2 | REQ-23, REQ-24 | T-12-04 | help順/6意味/read0、既存説明保持 | CLI/direct main | tests/test_cli.py::test_max_length_help_contract; test_max_length_help_order; test_exclude_help; test_max_count_help_contract; test_min_length_help_contract | 既存file、新node W0 | pending |
+| 12-02-02 | 12-02 | 2 | REQ-22, REQ-24 | T-12-05, T-12-06 | 逆転read1/入力失敗exit1、全AND/分母6/33.33/Counter非破壊 | integration | tests/test_cli.py::test_max_length_composition; test_max_length_empty; test_max_length_input_errors; test_max_length_pipeline | 既存file、新node W0 | pending |
+| 12-03-01 | 12-03 | 3 | REQ-22, REQ-24 | T-12-07 | 固定01868c4398b998b50a87d174fffe99bd16ca996eの別fixture、旧hash不変 | differential CLI | tests/test_cli.py::test_max_length_compatibility -k 'not wave_terminal'; wave_terminal-S05-*全1944 tuplesはF内 | 既存file、新fixture/node W0 | pending |
+| 12-03-02 | 12-03 | 3 | REQ-22, REQ-23, REQ-24 | T-12-08, T-12-09 | 8故障AssertionError/同node復元、実bytes不変 | isolated mutation | tests/test_cli.py::test_max_length_mutations -k 'M1 or M2 or M3 or M4'; 同-k 'M5 or M6 or M7 or M8'、各command両版 | 既存基盤、新node W0 | pending |
+
+selector省略表記は全てtests/test_cli.py::を補う。正確な実行commandは各12-NN-PLAN.mdのautomated要素。S01〜S31の全31行とD-01〜D-11の実action対応は12-SOURCE-AUDIT.md。全plan requirementsにREQ/FR/RULE/ADと担当S番号を明記する。
+
+### Threat → task verification map（ASVS L1 / block high）
+
+| Threat Ref | Mitigation evidence（予定） | Gate |
+|---|---|---|
+| T-12-01 | 12-01-02 S14 runtime limit+1/read0/設定不変 | high blocking |
+| T-12-02 | 12-01-02 S06〜13/旧parser mutation/全角top | medium primary boundary |
+| T-12-03 | 12-01-01 unit/3identity/旧anchor故障復元 | medium primary boundary |
+| T-12-04 | 12-02-01 S26〜29両版/read0/幅3種 | medium primary boundary |
+| T-12-05 | 12-02-02 S19/S25逆転read/exit1 | medium primary boundary |
+| T-12-06 | 12-02-02 S18〜24/分母6/共通pipeline | medium primary boundary |
+| T-12-07 | 12-03-01 S04/S05固定旧新/旧hash不変 | medium primary boundary |
+| T-12-08 | 12-03-02子exit1/JUnit AssertionError/error skip0/同node復元0 | high blocking |
+| T-12-09 | 12-03-02 TMPDIR隔離/実6sourceとtest bytes finally不変 | high blocking |
+| T-12-SC | 全plan installなし/pyproject不変更。必要ならlegitimacyとblocking-human checkpointが先 | high blocking |
+
+番号T-12-01〜09はphase内一意、T-12-SCだけ全plan予約共有。先行T-06-04/T-06-07 low OPEN2は受容/閉鎖せず保持。実装後に未対策high以上があれば停止する。
 
 ## Wave 0 Requirements
 
