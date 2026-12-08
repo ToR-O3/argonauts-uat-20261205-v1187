@@ -72,3 +72,16 @@ required_propertyへの対応: 30秒超をDimension 8b warningとして残し、
 nyquist_compliant:false / wave_0_complete:false / 技術sign-off pendingは維持。先行human_needed・未分類/禁止flag・low OPEN2と機能受入は未確認。この記録はchecker再検査の合格ではなく、親へ計画再確認を返すための修正記録。Kanban/STATE進行・公開なし。
 
 修正後の実ファイル検証: 公式CLIのfrontmatter.validate --schema planとverify.plan-structureは全3 PLANでvalid:true、構造errors/warningsなし、各2 tasks。HEAD比較で全PLANのfrontmatter・tasks本文・26 automated commandsが不変、26件のbash -nがexit0。REQ-22〜24/S01〜S31のfrontmatter unionとD-01〜D-11の参照を機械確認した。git diff --checkと製品/試験/pyproject差分検査はexit0。configのSHA-256は開始時と同一で、既存の他者dirty差分を変更していない。製品試験・新設試験は未実行。
+
+## 独立checker再検査と公式§12の停滞gate
+
+修正後の独立gsd-plan-checkerは `## ISSUES FOUND`、BLOCKER 0 / WARNING 1 / INFO 0を返した。承認根拠欠如は解消したが、canonical nyquist-compliance.md Check8bが30秒超をWARNINGとするため、Phase12の例外承認後も待時間警告は残る。REQ-22〜24、D-01〜11、S01〜31、全3計画のfrontmatter/構造、依存順・責務・検証手段に新規阻害事項なし。26 failure-directionsはok、26 path verdictはnot_applicable（実行可能性の証明ではない）。新設試験時間は未測定でありnyquist_compliant:falseを維持する。
+
+通常修正完了とchecker再検査を受け iteration_count=2 / prev_issue_count=1 / issue_count=1 / stall_reentry_count=0。衝突チェーンは通常修正で終了した（previous_conflict_property=null）。issue_countが減少していないため、公式§12の停滞gateへ移行。待時間例外の承認は、残存警告を伴う計画受理の同じ問いへの回答ではないため流用しない。
+
+Question: Issues remain after 2 revision attempts with no progress. Proceed with current output?
+
+1. Proceed anyway
+2. Adjust approach
+
+推奨なし。人の回答待ちのため要件完了gate・STATE planned更新・実装・公開には進まない。line checkは終了0、検査errors空、gsd_unpublishedのみ完了後確認pending。
