@@ -3,9 +3,9 @@ gsd_state_version: "1.0"
 current_phase: 12
 current_phase_name: 最大単語長（--max-length）
 status: human_needed
-stopped_at: Completed 12-03-PLAN.md — both runners full 6413 passed / 10 subtests; plans 3/3, parent phase verification pending
-last_updated: "2026-12-08T11:44:16.968Z"
-state_head: a9fc6e9550b41555503bff77c4c5f10ebc7b5d66
+stopped_at: Phase 12 implementation 3/3; independent verification human_needed (13/13 technical truths), 7 UAT items pending for merge-time guidance; stop before phase.complete and next phase
+last_updated: "2026-12-08T11:44:50.698Z"
+state_head: 1ba618fb6323fec80183be9f827bcd3fa1d433ac
 progress:
   total_phases: 8
   completed_phases: 7
@@ -53,8 +53,8 @@ Progress: [█████████░] 88%
 ## Session
 
 **Last session:** 2026-12-08T11:02:32.865Z
-**Stopped at:** Completed 12-03-PLAN.md — both runners full 6413 passed / 10 subtests; plans 3/3, parent phase verification pending
-**Resume file:** .planning/phases/12-r-637e51ee-wordfreq-max-length-n-min-length-casefold-unicode/12-03-SUMMARY.md
+**Stopped at:** Phase 12 implementation 3/3; independent verification human_needed (13/13 technical truths), 7 UAT items pending for merge-time guidance; stop before phase.complete and next phase
+**Resume file:** .planning/phases/12-r-637e51ee-wordfreq-max-length-n-min-length-casefold-unicode/12-UAT.md
 
 ### Blockers
 
