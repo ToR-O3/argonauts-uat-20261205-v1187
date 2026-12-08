@@ -4,7 +4,7 @@ import re
 import sys
 import textwrap
 
-from .aggregator import count_words, exclude_counts, filter_by_length, filter_max_count, filter_min_count, top_words, total_words
+from .aggregator import count_words, exclude_counts, filter_by_length, filter_max_count, filter_max_length, filter_min_count, top_words, total_words
 from .formatters import format_json, format_text
 from .sources import FileSource, InputError
 from .tokenizer import iter_tokens, normalize_exclusions
@@ -40,16 +40,27 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _parse_known_args(self, arg_strings, namespace, *args, **kwargs):
         previous = getattr(self, "_pending_exclusion", False)
+        previous_max_length = getattr(self, "_pending_max_length", False)
         self._pending_exclusion = False
+        self._pending_max_length = False
         try:
             return super()._parse_known_args(arg_strings, namespace, *args, **kwargs)
         finally:
             self._pending_exclusion = previous
+            self._pending_max_length = previous_max_length
 
     def _parse_optional(self, arg_string) -> list[tuple[argparse.Action | None, str, str | None, str | None]] | None:
         pending = getattr(self, "_pending_exclusion", False)
+        pending_max_length = getattr(self, "_pending_max_length", False)
         self._pending_exclusion = False
+        self._pending_max_length = False
         candidates = super()._parse_optional(arg_string)
+        # Extend only this action's next value classification; int still owns
+        # conversion and the runtime digit limit. Never consume real options.
+        if pending_max_length and (
+            candidates is None or all(item[0] is None for item in candidates)
+        ) and re.fullmatch(r"-\d(?:_?\d)*\s*", arg_string):
+            return None
         # Classify only the next exclusion value in argparse's existing scan.
         # Real options and ambiguous candidates keep their original resolution;
         # action consumption, not this hook, owns missing-value diagnostics.
@@ -61,6 +72,11 @@ class WordfreqParser(argparse.ArgumentParser):
             return [(None, arg_string, None, None)]
         if candidates and len(candidates) == 1:
             action, _, _, explicit = candidates[0]
+            self._pending_max_length = (
+                action is not None
+                and action is self._option_string_actions.get("--max-length")
+                and explicit is None
+            )
             self._pending_exclusion = (
                 action is not None
                 and action is self._option_string_actions.get("--exclude")
@@ -70,7 +86,7 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
-        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count"}]
+        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count", "--max-length"}]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -106,6 +122,12 @@ def build_parser() -> argparse.ArgumentParser:
               "Unicode code points after casefold"),
     )
     parser.add_argument(
+        "--max-length", type=int, default=None, metavar="N",
+        help=("keep words with length <= N; exclude words longer than N; "
+              "integer >= 1; Unicode code points after casefold; "
+              "no upper limit when omitted; full option name only"),
+    )
+    parser.add_argument(
         "--sort", choices=["count", "word"], default="count",
         help=("display order (default: count); count: descending frequency, "
               "ties by ascending normalized word; word: ascending Unicode code point order "
@@ -132,6 +154,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--min-length must be >= 1")
     if args.max_count is not None and args.max_count < 1:
         parser.error("--max-count must be >= 1")
+    if args.max_length is not None and args.max_length < 1:
+        parser.error("--max-length must be >= 1")
     excluded = normalize_exclusions(args.exclude)
     try:
         text = FileSource(args.filename).read_text()
@@ -144,7 +168,8 @@ def main(argv: list[str] | None = None) -> None:
     filtered_counts = filter_min_count(remaining_counts, args.min_count)
     maximum_filtered_counts = filter_max_count(filtered_counts, args.max_count)
     length_filtered_counts = filter_by_length(maximum_filtered_counts, args.min_length)
-    pairs = top_words(length_filtered_counts, args.top)
+    maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)
+    pairs = top_words(maximum_length_filtered_counts, args.top)
     if args.sort == "word":
         pairs = sorted(pairs, key=lambda wc: wc[0])
     formatter = format_json if args.format == "json" else format_text

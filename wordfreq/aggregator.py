@@ -34,6 +34,12 @@ def filter_by_length(counts: Counter[str], min_length: int) -> Counter[str]:
     return Counter({word: count for word, count in counts.items() if len(word) >= min_length})
 
 
+def filter_max_length(counts: Counter[str], maximum: int | None) -> Counter[str]:
+    """Copy normalized keys at most the validated length, or all for None."""
+    return Counter({word: count for word, count in counts.items()
+                    if maximum is None or len(word) <= maximum})
+
+
 def top_words(counts: Counter[str], n: int) -> list[tuple[str, int]]:
     """Return up to n pairs by descending count, then ascending word."""
     return sorted(counts.items(), key=lambda wc: (-wc[1], wc[0]))[:n]

@@ -12,6 +12,677 @@ import pytest
 
 
 @pytest.fixture(scope="session")
+def max_length_legacy_repo(tmp_path_factory):
+    """Restore only the six sources from the fixed pre-maximum-length commit."""
+    repo = tmp_path_factory.mktemp("max-length-baseline") / "legacy-product"
+    for name in ("__init__.py", "__main__.py", "aggregator.py", "formatters.py", "sources.py", "tokenizer.py"):
+        relative = "wordfreq/" + name
+        result = subprocess.run(
+            ["git", "show", "01868c4398b998b50a87d174fffe99bd16ca996e:" + relative],
+            cwd=ROOT, capture_output=True, timeout=10,
+        )
+        if result.returncode != 0:
+            pytest.fail(f"Pinned maximum-length baseline unavailable: {relative}: {result.stderr!r}")
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(result.stdout)
+    return repo
+
+
+_MAX_LENGTH_COMPATIBILITY = [
+    pytest.param(("longword longword a", ("--format", "text"), "2\tlongword\n1\ta\n"), id="S04-text"),
+    pytest.param(("longword longword a", ("--format", "json"),
+                  '[{"word": "longword", "count": 2}, {"word": "a", "count": 1}]\n'), id="S04-json"),
+    pytest.param(("Straße STRASSE Σ σ ς", (), "3\tσ\n2\tstrasse\n"), id="unicode-fixed"),
+    pytest.param(("the the z z z b b a", ("--exclude", "THE", "--max-count", "2", "--sort", "word", "--percent"),
+                  "1\ta\t16.67%\n2\tb\t33.33%\n"), id="max-count-word-percent-fixed"),
+    pytest.param(("a a b", ("--t", "1", "--f", "json", "--p", "--s", "word", "--e", "absent"),
+                  '[{"word": "a", "count": 2, "percent": "66.67"}]\n'), id="abbreviations-fixed"),
+    *(pytest.param((None, options, None), id=f"wave_terminal-S05-{fmt}-{percent}-{sort}-{top}-{minimum}-{maximum}-{length}-{exclude}")
+      for fmt in ("text", "json") for percent in (False, True)
+      for sort in (None, "count", "word") for top in (None, 1, 2)
+      for minimum in (None, 1, 2) for maximum in (None, 1, 2)
+      for length in (None, 1, 2) for exclude in (None, "THE")
+      for options in [tuple(["--format", fmt] + (["--percent"] if percent else [])
+                            + [item for flag, value in (("--sort", sort), ("--top", top),
+                               ("--min-count", minimum), ("--max-count", maximum),
+                               ("--min-length", length), ("--exclude", exclude))
+                               if value is not None for item in (flag, str(value))])]),
+    *(pytest.param(("b a a", options, None), id=f"legacy-error-{index}")
+      for index, options in enumerate((
+          *((flag, value) for flag in ("--top", "--min-count", "--max-count", "--min-length")
+            for value in ("0", "abc")),
+          *((flag,) for flag in ("--top", "--min-count", "--max-count", "--min-length")),
+          ("--unknown", "x"), ("--format", "invalid"), ("--sort", "invalid"), ("--exclude",),
+          ("--top", "-５"), ("--min-length", "-1_0"),
+          ("--top", "0", "--max-count", "abc"), ("--min-c", "2"),
+          ("--max-c", "2"), ("--min-l", "2")))),
+    pytest.param(("pear", ("--",), None), id="terminator"),
+    *(pytest.param(("", ("--help",), None), id=f"help-columns-{width}") for width in (20, 40, 80)),
+    pytest.param(("a a b", ("--t=1", "--f=json", "--p", "--s=word", "--ex=absent"), None), id="abbreviations-equals"),
+]
+
+
+@pytest.mark.parametrize("case", _MAX_LENGTH_COMPATIBILITY)
+def test_max_length_compatibility(tmp_path, request, case):
+    import re
+
+    content, options, expected = case
+    path = (tmp_path / "-filename").resolve()
+    if expected is not None:
+        before = content.encode("utf-8")
+        path.write_bytes(before)
+        result = run_cli(path, *options)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+        assert path.read_bytes() == before
+        return
+    # Fixed specification oracles above deliberately do not require Git.
+    legacy = request.getfixturevalue("max_length_legacy_repo")
+    contents = ("", "THE the Straße STRASSE Σ σ ς z z b b a cc longword") if content is None else (content,)
+    for text in contents:
+        before = text.encode("utf-8")
+        path.write_bytes(before)
+        argv = [sys.executable, "-m", "wordfreq", str(path), *options]
+        env = dict(os.environ)
+        if "help-columns-" in request.node.name:
+            env["COLUMNS"] = request.node.name.rsplit("-", 1)[1].rstrip("]")
+            argv = [sys.executable, "-m", "wordfreq", "--help"]
+        elif options == ("--",):
+            argv = [sys.executable, "-m", "wordfreq", "--", str(path)]
+        old = subprocess.run(argv, cwd=legacy, env=env, capture_output=True, timeout=10)
+        new = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, timeout=10)
+        assert path.read_bytes() == before
+        assert new.returncode == old.returncode
+        if options == ("--help",):
+            assert old.returncode == 0 and old.stderr == new.stderr == b""
+            # Match every existing option's complete description, not usage or
+            # just its heading. Only the newly added option block is exempt.
+            sections = []
+            for output in (old.stdout, new.stdout):
+                blocks = re.findall(r"^  (\S.*?)(?=^  \S|\Z)", output.decode(), re.M | re.S)
+                sections.append({block.split()[0]: " ".join(block.split()) for block in blocks})
+            assert "--max-length" not in sections[0] and "--max-length" in sections[1]
+            added = sections[1].pop("--max-length")
+            assert "keep words with length <= N" in added
+            assert sections[0] == sections[1]
+            assert {"-h,", "--top", "--format", "--exclude", "--min-count", "--max-count",
+                    "--min-length", "--sort", "--percent"} <= sections[0].keys()
+        elif old.returncode == 2:
+            assert old.stdout == new.stdout == b""
+            assert new.stderr.splitlines()[-1:] == old.stderr.splitlines()[-1:]
+            assert new.stderr.count(b"wordfreq: error:") == old.stderr.count(b"wordfreq: error:") == 1
+            assert b"Traceback" not in new.stderr + old.stderr
+        else:
+            assert old.returncode == 0 and old.stderr == new.stderr == b""
+            assert new.stdout == old.stdout
+
+
+def assert_max_length_fault_copy(tmp_path, replacements, targets, keyword, expected_cases):
+    """Prove baseline GREEN, intended AssertionError RED, same-node restored GREEN."""
+    import ast
+    import datetime
+    import time
+    import xml.etree.ElementTree as ET
+
+    originals = {path: path.read_bytes() for path in (ROOT / "wordfreq").glob("*.py")}
+    for name in ("test_cli.py", "test_aggregator.py"):
+        path = ROOT / "tests" / name
+        originals[path] = path.read_bytes()
+    repo = tmp_path / "product-copy"
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+               "--basetemp=" + str(tmp_path / "nested"),
+               "--junitxml=" + str(tmp_path / "result.xml"), *targets, "-k", keyword]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    records, names = [], None
+    try:
+        shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        (repo / "tests").mkdir()
+        for name in ("test_cli.py", "test_aggregator.py"):
+            shutil.copy2(ROOT / "tests" / name, repo / "tests" / name)
+        changes = {}
+        for relative, replacement in replacements.items():
+            path = repo / relative
+            original = path.read_bytes()
+            mutated = original.decode("utf-8")
+            for old, new in replacement:
+                assert old != new and mutated.count(old) == 1, (relative, old)
+                mutated = mutated.replace(old, new)
+            ast.parse(mutated)
+            changes[path] = (original, mutated.encode("utf-8"))
+        for stage, expected_exit in (("baseline", 0), ("fault", 1), ("restored", 0)):
+            for path, (original, mutated) in changes.items():
+                path.write_bytes(mutated if stage == "fault" else original)
+            started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            tick = time.monotonic()
+            # Healthy mutation runs are not timeout-killed; evidence distinguishes
+            # real assertion failures from collection, fixture and launch faults.
+            result = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True)
+            elapsed = time.monotonic() - tick
+            (tmp_path / (stage + ".log")).write_text(result.stdout + result.stderr, encoding="utf-8")
+            report = tmp_path / "result.xml"
+            assert report.is_file(), result.stdout + result.stderr
+            shutil.copy2(report, tmp_path / (stage + ".xml"))
+            evidence = ET.parse(report).getroot()
+            cases = evidence.findall(".//testcase")
+            failures = evidence.findall(".//failure")
+            current_names = {(case.get("classname"), case.get("name")) for case in cases}
+            records.append(dict(stage=stage, command=command, cwd=str(repo), started=started,
+                                elapsed=elapsed, exitCode=result.returncode, tests=len(cases),
+                                failures=len(failures), nodes=sorted(current_names)))
+            (tmp_path / "runs.json").write_text(json.dumps(records, indent=2), encoding="utf-8")
+            assert result.returncode == expected_exit, result.stdout + result.stderr
+            assert len(cases) == len(current_names) == expected_cases
+            assert not evidence.findall(".//error") and not evidence.findall(".//skipped")
+            assert all(any(case.get("name", "").split("[", 1)[0] == target.rsplit("::", 1)[1]
+                           for target in targets) for case in cases)
+            if stage == "baseline":
+                names = current_names
+            assert current_names == names
+            if stage == "fault":
+                assert len(failures) == expected_cases
+                assert all((failure.text or "").rstrip().endswith("AssertionError") for failure in failures)
+            else:
+                assert not failures
+                assert all(path.read_bytes() == original for path, (original, _) in changes.items())
+    finally:
+        assert all(source.read_bytes() == before for source, before in originals.items())
+
+
+@pytest.mark.parametrize("mutation", ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"])
+def test_max_length_mutations(tmp_path, mutation):
+    cli = "wordfreq/__main__.py"
+    mutations = {
+        "M1": ({"wordfreq/aggregator.py": [("len(word) <= maximum", "len(word) < maximum")]},
+               ["tests/test_aggregator.py::test_max_length_contract", "tests/test_cli.py::test_max_length_tracer"],
+               "S01 or test_max_length_contract", 5),
+        "M2": ({
+            "wordfreq/tokenizer.py": [
+                ("text: str, tokenizer: Callable[[str], list[str]] = default_tokenizer",
+                 "text: str, tokenizer: Callable[[str], list[str]] = default_tokenizer, maximum: int | None = None"),
+                ("return (token.casefold() for token in tokenizer(text))",
+                 "return (token.casefold() for token in tokenizer(text) if maximum is None or len(token) <= maximum)")],
+            cli: [("count_words(iter_tokens(text))", "count_words(iter_tokens(text, maximum=args.max_length))"),
+                  ("filter_max_length(length_filtered_counts, args.max_length)", "filter_max_length(length_filtered_counts, None)")]},
+               ["tests/test_cli.py::test_max_length_tracer"], "S02", 4),
+        "M3": ({cli: [(
+            "maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)\n"
+            "    pairs = top_words(maximum_length_filtered_counts, args.top)",
+            "maximum_length_filtered_counts = length_filtered_counts\n"
+            "    pairs = [(word, count) for word, count in top_words(maximum_length_filtered_counts, args.top)\n"
+            "             if args.max_length is None or len(word) <= args.max_length]")]},
+               ["tests/test_cli.py::test_max_length_composition"], "S20", 2),
+        "M4": ({cli: [("pairs = top_words(maximum_length_filtered_counts, args.top)",
+                        "pairs = sorted(maximum_length_filtered_counts.items())[:args.top]")]},
+               ["tests/test_cli.py::test_max_length_composition"], "S21", 2),
+        "M5": ({cli: [("total_words(remaining_counts)",
+                        "total_words(filter_max_length(remaining_counts, args.max_length))")]},
+               ["tests/test_cli.py::test_max_length_composition"], "S22", 2),
+        "M6": ({cli: [('parser.error("--max-length must be >= 1")',
+                        'sys.stdout.write("[]\\n" if args.format == "json" else ""); sys.exit(0)')]},
+               ["tests/test_cli.py::test_max_length_validation"], "S15-S30-0-space-valid", 1),
+        "M7": ({cli: [('"--max-length", type=int, default=None', '"--max-length", type=int, default=1')]},
+               ["tests/test_cli.py::test_max_length_compatibility"], "S04", 2),
+        "M8": ({cli: [(
+            'help=("keep words with length <= N; exclude words longer than N; "\n'
+            '              "integer >= 1; Unicode code points after casefold; "\n'
+            '              "no upper limit when omitted; full option name only"),',
+            'help="",')]},
+               ["tests/test_cli.py::test_max_length_help_contract"], "S26", 3),
+    }
+    assert_max_length_fault_copy(tmp_path, *mutations[mutation])
+
+
+@pytest.mark.parametrize("columns", [20, 40, 80], ids=lambda value: f"S26-columns-{value}")
+def test_max_length_help_contract(monkeypatch, capsys, columns):
+    from unittest.mock import Mock
+    import re
+    from wordfreq.__main__ import FileSource, main
+
+    monkeypatch.setenv("COLUMNS", str(columns))
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    read = Mock(side_effect=AssertionError("help must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
+    read.assert_not_called()
+    section = result.stdout.split("\n  --max-length N", 1)[1].split("\n  --sort", 1)[0]
+    description = " ".join(section.split())
+    for meaning in ("exclude words longer than N", "keep words with length <= N", "integer >= 1",
+                    "Unicode code points after casefold", "no upper limit when omitted",
+                    "full option name only"):
+        assert meaning in description
+    assert re.search(r"--\s+max-length|--max-\s+length", result.stdout) is None
+    for option in ("--exclude WORD", "--min-count N", "--max-count N", "--min-length N",
+                   "--sort {count,word}", "--percent", "--top TOP", "--format {text,json}"):
+        assert option in " ".join(result.stdout.split())
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    pytest.param(("--max-length", "0", "--help"), 0, None, id="S27-zero-first"),
+    pytest.param(("--help", "--max-length", "0"), 0, None, id="S27-help-first"),
+    pytest.param(("--help", "--max-length", "abc"), 0, None, id="S28-help-first"),
+    pytest.param(("--max-length", "abc", "--help"), 2,
+                 "argument --max-length: invalid int value: 'abc'", id="S28-type-first"),
+    pytest.param(("--help", "--max-length"), 0, None, id="S29-help-first"),
+    pytest.param(("--max-length", "--help"), 2,
+                 "argument --max-length: expected one argument", id="S29-missing-first"),
+    *(pytest.param(options, 0, None, id="S27-all-ranges-" + order)
+      for order, options in (("first", ("--help", "--top", "0", "--min-count", "0", "--min-length", "0", "--max-count", "0", "--max-length", "0")),
+                             ("last", ("--top", "0", "--min-count", "0", "--min-length", "0", "--max-count", "0", "--max-length", "0", "--help")))),
+])
+def test_max_length_help_order(monkeypatch, capsys, options, code, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("help and parse errors must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        normal = run_cli("--help")
+        assert (normal.returncode, normal.stderr) == (0, "")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+        assert result.stderr.count("wordfreq: error:") == 1
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (code, result.stdout, result.stderr)
+    read.assert_not_called()
+
+
+@pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,maximum,rows", [
+    pytest.param("a bb ccc bb", "2", [("bb", 2, ""), ("a", 1, "")], id="S01-boundary"),
+    pytest.param("ß s SS", "1", [("s", 1, "")], id="S02-casefold"),
+    pytest.param("é e\u0301", "1", [("e", 1, ""), ("é", 1, "")], id="S03-no-nfc"),
+])
+def test_max_length_tracer(tmp_path, equals, output_format, content, maximum, rows):
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    options = ["--max-length=" + maximum] if equals else ["--max-length", maximum]
+    assert_min_length_rows(run_cli(path, *options, "--format", output_format),
+                           output_format, False, rows)
+    assert path.read_bytes() == before
+
+
+def assert_max_length_no_read(options, diagnostic, monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("maximum-length errors must precede input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+    assert result.stderr.count("wordfreq: error:") == 1
+    assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int and exited.value.code == 2
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+    read.assert_not_called()
+
+
+_MAX_LENGTH_PARSER_CASES = [
+    *(pytest.param(options, "unrecognized arguments: " + " ".join(options), id=f"S06-{flag}-{form}")
+      for flag in ("--max-l", "--max-len", "--max")
+      for form, options in (("space", (flag, "2")), ("equals", (flag + "=2",)))),
+    *(pytest.param(options, "unrecognized arguments: " + " ".join(options), id=f"S08-{flag}-{form}")
+      for flag in ("--min-c", "--max-c", "--min-l")
+      for form, options in (("space", (flag, "2")), ("equals", (flag + "=2",)))),
+    *(pytest.param(options, None, id=f"S09-{index}-{form}")
+      for index, value in enumerate(("２", " 2 ", "+2", "0_2", "02"))
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options + ("--max-length", "2"), None, id=f"{scenario}-{form}")
+      for scenario, value in (("S10-zero-then-two", "0"), ("S12-negative-underscore-then-two", "-1_0"))
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options, "argument --max-length: invalid int value: " + repr(value), id=f"S11-{value}-{form}")
+      for value in ("abc", "2.5", "2e0", "0x2", "")
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options + ("--max-length", "2"), "argument --max-length: invalid int value: 'abc'", id=f"S11-no-rescue-{form}")
+      for form, options in (("space", ("--max-length", "abc")), ("equals", ("--max-length=abc",)))),
+    *(pytest.param(("--max-length", *following), "argument --max-length: expected one argument", id=f"S11-missing-{index}")
+      for index, following in enumerate(((), ("--unknown",), ("--top", "2"), ("--help",), ("--",), ("--max-length", "2")))),
+    pytest.param(("--t", "1", "--f", "json", "--p", "--s", "word", "--e", "absent", "--max-length", "1"),
+                 None, id="S07-existing-abbreviations"),
+    pytest.param(("--max-length", "4", "--", "-filename"), None, id="S08-terminator"),
+    pytest.param((), None, id="S09-default-and-reuse"),
+    pytest.param(("--max-length", "1" + "0" * 100), None, id="S09-huge-convertible"),
+    pytest.param(("--max-length=-1_0", "-1_0"), "unrecognized arguments: -1_0", id="S13-no-equals-leak"),
+    *(pytest.param(("--max-length", "2", flag, value), diagnostic, id=f"S08-legacy-{flag}-{value}")
+      for flag, value, diagnostic in (
+          ("--exclude", "-５", "argument --exclude: expected one argument"),
+          ("--top", "-５", "--top must be >= 1"),
+          ("--min-length", "-1_0", "argument --min-length: expected one argument"
+           if sys.version_info < (3, 14) else "--min-length must be >= 1"))),
+]
+
+
+@pytest.mark.parametrize("options,diagnostic", _MAX_LENGTH_PARSER_CASES)
+def test_max_length_parser(tmp_path, monkeypatch, capsys, options, diagnostic):
+    from wordfreq.__main__ import build_parser, main
+
+    if diagnostic is not None:
+        assert_max_length_no_read([str(tmp_path / "missing"), *options], diagnostic, monkeypatch, capsys)
+        return
+    if options == ():
+        parser = build_parser()
+        assert parser.parse_args(["unused"]).max_length is None
+        for bad in (["--max-length"], ["unused", "--max-length", "--unknown"]):
+            with pytest.raises(SystemExit) as exited:
+                parser.parse_args(bad)
+            assert exited.value.code == 2
+            capsys.readouterr()
+            assert not getattr(parser, "_pending_max_length", False)
+        assert parser.parse_args(["unused", "--max-length", "-1_0"]).max_length == -10
+        assert parser.parse_args(["unused", "--top", "-５"]).top == -5
+        assert parser.parse_args(["unused"]).max_length is None
+        # Real and ambiguous actions retain the parent's classification.
+        parser.add_argument("-1_0", action="store_true", dest="real_option")
+        with pytest.raises(SystemExit) as exited:
+            parser.parse_args(["unused", "--max-length", "-1_0"])
+        assert exited.value.code == 2
+        assert "argument --max-length: expected one argument" in capsys.readouterr().err
+        parser.add_argument("--extra")
+        parser._parse_optional("--max-length")
+        candidates = parser._parse_optional("--e")
+        assert candidates is not None
+        assert {item[0] for item in candidates} == {
+            parser._option_string_actions["--exclude"], parser._option_string_actions["--extra"]}
+        assert not getattr(parser, "_pending_max_length", False)
+        return
+    if "--" in options:
+        path = tmp_path / "-filename"
+        path.write_text("pear", encoding="utf-8")
+        result = subprocess.run([sys.executable, "-m", "wordfreq", *options], cwd=tmp_path,
+                                env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True, timeout=10)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "1\tpear\n", "")
+        parsed = build_parser().parse_args(list(options))
+        assert (parsed.filename, parsed.max_length) == ("-filename", 4)
+        return
+    abbreviation = "--t" in options
+    huge = "1" + "0" * 100 in options
+    content = "a a b" if abbreviation else "a bb ccc"
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    expected = ('[{"word": "a", "count": 2, "percent": "66.67"}]\n' if abbreviation
+                else "1\ta\n1\tbb\n" + ("1\tccc\n" if huge else ""))
+    argv = [str(path), *options]
+    result = run_cli(*argv)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["missing", "valid"])
+@pytest.mark.parametrize("options,diagnostic", [
+    *(pytest.param(options, "--max-length must be >= 1", id=f"S15-S30-{value}-{form}")
+      for value in ("0", "-1")
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options, "--max-length must be >= 1", id=f"S13-negative-underscore-{form}")
+      for form, options in (("space", ("--max-length", "-1_0")), ("equals", ("--max-length=-1_0",)))),
+    pytest.param(("--max-length", "2", "--max-length", "0"), "--max-length must be >= 1", id="S16-last-zero"),
+    *(pytest.param((flag, "0", "--max-length", "0"), flag + " must be >= 1", id=f"S17-range-{flag}")
+      for flag in ("--top", "--min-count", "--min-length", "--max-count")),
+    pytest.param(("--top", "0", "--max-length", "abc"), "argument --max-length: invalid int value: 'abc'", id="S17-parse-before-top"),
+    pytest.param(("--max-length", "abc", "--top", "0"), "argument --max-length: invalid int value: 'abc'", id="S17-parse-before-top-reverse"),
+])
+def test_max_length_validation(tmp_path, monkeypatch, capsys, existing, options, diagnostic):
+    path = tmp_path / "input.txt"
+    if existing:
+        path.write_bytes(b"a bb ccc")
+    assert_max_length_no_read([str(path), *options], diagnostic, monkeypatch, capsys)
+    if existing:
+        assert path.read_bytes() == b"a bb ccc"
+    else:
+        assert not path.exists()
+
+
+@pytest.mark.parametrize("equals", [False, True], ids=["S14-space", "S14-equals"])
+@pytest.mark.parametrize("negative", [False, True], ids=["positive", "negative"])
+@pytest.mark.parametrize("repeated", [False, True], ids=["alone", "no-rescue"])
+def test_max_length_digit_limit(tmp_path, monkeypatch, capsys, equals, negative, repeated):
+    limit = sys.get_int_max_str_digits()
+    assert limit > 0, "Verification requires a finite integer digit limit; STOP"
+    value = ("-" if negative else "") + "9" * (limit + 1)
+    with pytest.raises(ValueError, match="limit"):
+        int(value)
+    options = ["--max-length=" + value] if equals else ["--max-length", value]
+    if repeated:
+        options += ["--max-length", "2"]
+    assert_max_length_no_read([str(tmp_path / "missing"), *options],
+                              "argument --max-length: invalid int value: " + repr(value), monkeypatch, capsys)
+    assert sys.get_int_max_str_digits() == limit
+    with pytest.raises(ValueError, match="limit"):
+        int(value)
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,rows", [
+    pytest.param("a a bb bb cc cc ddd ddd eeee eeee ff ff ff",
+                 ("--exclude", "BB", "--min-count", "2", "--max-count", "2", "--min-length", "2", "--max-length", "3"),
+                 [("cc", 2, ""), ("ddd", 2, "")], id="S18-all-conditions"),
+    pytest.param("a bb ccc", ("--min-length", "3", "--max-length", "2"), [], id="S19-inverted"),
+    pytest.param("long long long z z b b a", ("--max-length", "1", "--top", "2"),
+                 [("b", 2, ""), ("z", 2, "")], id="S20-filter-before-top"),
+    pytest.param("long long long long z z z b b a", ("--max-length", "1", "--top", "2", "--sort", "word"),
+                 [("b", 2, ""), ("z", 3, "")], id="S21-top-before-word"),
+    pytest.param("the the long long long bb bb a",
+                 ("--exclude", "THE", "--min-count", "2", "--max-count", "2", "--min-length", "2",
+                  "--max-length", "2", "--top", "1", "--sort", "word", "--percent"),
+                 [("bb", 2, "33.33")], id="S22-total-six"),
+    pytest.param("a bb bb ccc", ("--max-length", "2"), [("bb", 2, ""), ("a", 1, "")], id="S23-both-formats"),
+    pytest.param("ll kk jj ii hh gg ff ee dd cc bb aa", ("--max-length", "2"),
+                 [(word, 1, "") for word in ("aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "ii", "jj")], id="default-ten"),
+    pytest.param("long long a bb", ("--max-length", "1", "--top", "10"), [("a", 1, "")], id="no-refill"),
+    pytest.param("a " + "long " * 31, ("--max-length", "1", "--percent"), [("a", 1, "3.13")], id="half-up"),
+])
+def test_max_length_composition(tmp_path, monkeypatch, capsys, output_format, content, options, rows):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    argv = [str(path), *options, "--format", output_format]
+    result = run_cli(*argv)
+    assert_min_length_rows(result, output_format, "--percent" in options, rows)
+    if "--sort" in options and "--percent" not in options:
+        words = ([line.split("\t")[1] for line in result.stdout.splitlines()] if output_format == "text"
+                 else [item["word"] for item in json.loads(result.stdout)])
+        assert words == ["b", "z"] and "a" not in words
+    if "--percent" in options and "THE" in options:
+        assert result.stdout == ("2\tbb\t33.33%\n" if output_format == "text" else
+                                 '[{"word": "bb", "count": 2, "percent": "33.33"}]\n')
+    if options[:2] == ("--min-length", "3"):
+        real_read = FileSource.read_text
+        read = Mock(side_effect=lambda: real_read(FileSource(str(path))))
+        monkeypatch.setattr(FileSource, "read_text", read)
+        with pytest.raises(SystemExit) as exited:
+            main(argv)
+        captured = capsys.readouterr()
+        assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
+        read.assert_called_once_with()
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("content,options", [
+    pytest.param("", (), id="S24-empty"),
+    pytest.param("   !!!", (), id="S24-symbols"),
+    pytest.param("long longer", (), id="S24-length-all"),
+    pytest.param("a A", ("--exclude", "A"), id="S24-exclude-all"),
+    pytest.param("a bb ccc", ("--min-length", "3"), id="S24-inverted"),
+])
+def test_max_length_empty(tmp_path, output_format, percent, content, options):
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    result = run_cli(path, "--max-length", "2", *options, "--format", output_format,
+                     *(("--percent",) if percent else ()))
+    assert (result.returncode, result.stdout, result.stderr) == (0, "" if output_format == "text" else "[]\n", "")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["S25-missing", "S25-invalid-utf8"])
+def test_max_length_input_errors(tmp_path, monkeypatch, capsys, output_format, percent, invalid_utf8):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    path = tmp_path / "input.txt"
+    if invalid_utf8:
+        path.write_bytes(b"hello\xff")
+    argv = [str(path), "--min-length", "3", "--max-length", "2", "--format", output_format]
+    if percent:
+        argv.append("--percent")
+    result = run_cli(*argv)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert len(result.stderr.splitlines()) == 1
+    assert str(path) in result.stderr and "Traceback" not in result.stderr
+    assert ("utf-8" in result.stderr and "decode" in result.stderr) if invalid_utf8 else "No such file" in result.stderr
+    real_read = FileSource.read_text
+    read = Mock(side_effect=lambda: real_read(FileSource(str(path))))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (1, "", result.stderr)
+    read.assert_called_once_with()
+    if invalid_utf8:
+        assert path.read_bytes() == b"hello\xff"
+    else:
+        assert not path.exists()
+
+
+@pytest.mark.parametrize("maximum", [None, 2], ids=["omitted", "explicit"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True])
+def test_max_length_pipeline(tmp_path, monkeypatch, capsys, maximum, output_format, percent):
+    from collections import Counter
+    from unittest.mock import Mock
+    import builtins
+    import wordfreq.__main__ as cli
+
+    calls, values = [], {}
+    expected = {
+        "count_words": Counter({"the": 2, "long": 3, "zz": 2, "bb": 2, "a": 1, "xx": 4}),
+        "exclude_counts": Counter({"long": 3, "zz": 2, "bb": 2, "a": 1, "xx": 4}),
+        "filter_min_count": Counter({"long": 3, "zz": 2, "bb": 2, "xx": 4}),
+        "filter_max_count": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "filter_by_length": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "filter_max_length": (Counter({"long": 3, "zz": 2, "bb": 2}) if maximum is None
+                              else Counter({"zz": 2, "bb": 2})),
+        "top_words": [("long", 3), ("bb", 2)] if maximum is None else [("bb", 2), ("zz", 2)],
+    }
+    originals = {name: getattr(cli, name) for name in expected}
+    predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
+                    "filter_max_count": "filter_min_count", "filter_by_length": "filter_max_count",
+                    "filter_max_length": "filter_by_length", "top_words": "filter_max_length"}
+    limits = {"filter_min_count": 2, "filter_max_count": 3, "filter_by_length": 2,
+              "filter_max_length": maximum, "top_words": 2}
+    tokens_real, total_real = cli.iter_tokens, cli.total_words
+    formatter_name = "format_json" if output_format == "json" else "format_text"
+    formatter_real = getattr(cli, formatter_name)
+
+    def tokens(text):
+        calls.append("tokens")
+        assert text == "the the long long long zz zz bb bb a xx xx xx xx"
+        values["tokens"] = tokens_real(text)
+        return values["tokens"]
+
+    def wrap(name):
+        def spy(*args):
+            calls.append(name)
+            if name == "count_words":
+                assert args[0] is values["tokens"]
+            else:
+                assert args[0] is values[predecessors[name]]
+                if name == "exclude_counts":
+                    assert args[1] == frozenset({"the"})
+                else:
+                    assert args[1] == limits[name]
+            result = originals[name](*args)
+            assert result == expected[name]
+            if isinstance(result, Counter):
+                assert type(result) is Counter
+                assert all(result is not prior for prior in values.values() if isinstance(prior, Counter))
+            values[name] = result
+            return result
+        return spy
+
+    def total(counts):
+        calls.append("total")
+        assert percent and counts is values["exclude_counts"]
+        values["total"] = total_real(counts)
+        assert values["total"] == 12
+        return values["total"]
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert pairs is values["top_words"]
+        values["display"] = builtins.sorted(pairs, key=key)
+        assert values["display"] == ([("bb", 2), ("long", 3)] if maximum is None else [("bb", 2), ("zz", 2)])
+        assert values["display"] is not pairs
+        return values["display"]
+
+    def formatter(pairs, **kwargs):
+        calls.append("formatter")
+        assert pairs is values["display"]
+        assert kwargs == ({"total_count": 12} if percent else {})
+        if percent:
+            assert kwargs["total_count"] is values["total"]
+        return formatter_real(pairs, **kwargs)
+
+    for name in expected:
+        monkeypatch.setattr(cli, name, wrap(name))
+    monkeypatch.setattr(cli, "iter_tokens", tokens)
+    monkeypatch.setattr(cli, "total_words", total)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    monkeypatch.setattr(cli, formatter_name, formatter)
+    unused = Mock(side_effect=AssertionError("only the chosen common formatter may run"))
+    monkeypatch.setattr(cli, "format_text" if output_format == "json" else "format_json", unused)
+    path = tmp_path / "input.txt"
+    before = b"the the long long long zz zz bb bb a xx xx xx xx"
+    path.write_bytes(before)
+    argv = [str(path), "--exclude", "THE", "--min-count", "2", "--max-count", "3", "--min-length", "2",
+            "--top", "2", "--sort", "word", "--format", output_format]
+    if maximum is not None:
+        argv += ["--max-length", str(maximum)]
+    if percent:
+        argv.append("--percent")
+    with pytest.raises(SystemExit) as exited:
+        cli.main(argv)
+    captured = capsys.readouterr()
+    rows = [("bb", 2, "16.67"), ("long", 3, "25.00")] if maximum is None else [("bb", 2, "16.67"), ("zz", 2, "16.67")]
+    assert type(exited.value.code) is int
+    assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err), output_format, percent, rows)
+    assert calls == (["tokens", "count_words", "exclude_counts"] + (["total"] if percent else []) +
+                     ["filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words", "sort", "formatter"])
+    assert all(values[name] == result for name, result in expected.items())
+    unused.assert_not_called()
+    assert path.read_bytes() == before
+
+
+@pytest.fixture(scope="session")
 def max_count_legacy_repo(tmp_path_factory):
     """Pin the prefeature product to six tracked sources, never the current HEAD."""
     repo = tmp_path_factory.mktemp("max-count-baseline") / "legacy-product"
@@ -150,9 +821,11 @@ def test_max_count_mutations(tmp_path, mutation):
         "M2": ("wordfreq/__main__.py", (
             "maximum_filtered_counts = filter_max_count(filtered_counts, args.max_count)\n"
             "    length_filtered_counts = filter_by_length(maximum_filtered_counts, args.min_length)\n"
-            "    pairs = top_words(length_filtered_counts, args.top)",
+            "    maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)\n"
+            "    pairs = top_words(maximum_length_filtered_counts, args.top)",
             "length_filtered_counts = filter_by_length(filtered_counts, args.min_length)\n"
-            "    pairs = [(word, count) for word, count in top_words(length_filtered_counts, args.top)\n"
+            "    maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)\n"
+            "    pairs = [(word, count) for word, count in top_words(maximum_length_filtered_counts, args.top)\n"
             "             if args.max_count is None or count <= args.max_count]"),
             "test_max_count_composition", "S24-filter-before-top"),
         "M3": ("wordfreq/__main__.py", (
@@ -160,8 +833,8 @@ def test_max_count_mutations(tmp_path, mutation):
             "total_words(filter_max_count(remaining_counts, args.max_count))"),
             "test_max_count_composition", "S27-total-six or S28-total-seven"),
         "M4": ("wordfreq/__main__.py", (
-            "pairs = top_words(length_filtered_counts, args.top)",
-            "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+            "pairs = top_words(maximum_length_filtered_counts, args.top)",
+            "pairs = sorted(maximum_length_filtered_counts.items())[:args.top]"),
             "test_max_count_composition", "S25-top-before-word"),
         "M5": ("wordfreq/__main__.py", (
             '"--max-count", type=max_count_integer, default=None',
@@ -329,12 +1002,13 @@ def test_max_count_pipeline(tmp_path, monkeypatch, capsys, maximum, output_forma
     by_max = by_min.copy() if maximum is None else Counter({"banana": 2})
     expected = {"count_words": full, "exclude_counts": remaining, "filter_min_count": by_min,
                 "filter_max_count": by_max, "filter_by_length": by_max.copy(),
+                "filter_max_length": by_max.copy(),
                 "top_words": [("apple", 3)] if maximum is None else [("banana", 2)]}
     originals = {name: getattr(cli, name) for name in expected}
     normalize_real, total_real = cli.normalize_exclusions, cli.total_words
     predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
                     "filter_max_count": "filter_min_count", "filter_by_length": "filter_max_count",
-                    "top_words": "filter_by_length"}
+                    "filter_max_length": "filter_by_length", "top_words": "filter_max_length"}
     formatter_name = "format_json" if output_format == "json" else "format_text"
     formatter_real = getattr(cli, formatter_name)
 
@@ -354,6 +1028,8 @@ def test_max_count_pipeline(tmp_path, monkeypatch, capsys, maximum, output_forma
                 assert args[1] is values["excluded"]
             elif name == "filter_max_count":
                 assert args[1] == maximum
+            elif name == "filter_max_length":
+                assert args[1] is None
             elif name in ("filter_min_count", "filter_by_length"):
                 assert args[1] == 2
             elif name == "top_words":
@@ -413,7 +1089,7 @@ def test_max_count_pipeline(tmp_path, monkeypatch, capsys, maximum, output_forma
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, percent, rows)
     assert calls == (["normalize", "count_words", "exclude_counts"] + (["total"] if percent else [])
-                     + ["filter_min_count", "filter_max_count", "filter_by_length", "top_words", "sort", "formatter"])
+                     + ["filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words", "sort", "formatter"])
     assert all(values[name] == result for name, result in expected.items())
     unused_formatter.assert_not_called()
     assert path.read_bytes() == before
@@ -659,6 +1335,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
         "filter_min_count": Counter({"zebra": 3, "beta": 2, "cc": 2}),
         "filter_max_count": Counter({"zebra": 3, "beta": 2, "cc": 2}),
         "filter_by_length": Counter({"zebra": 3, "beta": 2}),
+        "filter_max_length": Counter({"zebra": 3, "beta": 2}),
         "top_words": [("zebra", 3), ("beta", 2)],
     }
     originals = {name: getattr(cli, name) for name in expected}
@@ -676,7 +1353,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
 
     predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
                     "filter_max_count": "filter_min_count", "filter_by_length": "filter_max_count",
-                    "top_words": "filter_by_length"}
+                    "filter_max_length": "filter_by_length", "top_words": "filter_max_length"}
 
     def wrap(name):
         def spy(*args):
@@ -689,7 +1366,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
                 assert args[1] == 2
             elif name == "filter_by_length":
                 assert args[1] == 3
-            elif name == "filter_max_count":
+            elif name in ("filter_max_count", "filter_max_length"):
                 assert args[1] is None
             result = originals[name](*args)
             assert result == expected[name]
@@ -735,7 +1412,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, percent, [("beta", 2, "25.00"), ("zebra", 3, "37.50")])
     assert calls == (["normalize", "count_words", "exclude_counts"] + (["total"] if percent else [])
-                     + ["filter_min_count", "filter_max_count", "filter_by_length", "top_words", "sort", "formatter"])
+                     + ["filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words", "sort", "formatter"])
     assert all(values[name] == result for name, result in expected.items())
 
 
@@ -746,8 +1423,8 @@ def test_exclude_integration_mutations(tmp_path, mutation):
         "before-exclusion": ("total_words(remaining_counts)", "total_words(counts)"),
         "after-minima": ("total_words(remaining_counts)",
                          "total_words(filter_by_length(filter_min_count(remaining_counts, args.min_count), args.min_length))"),
-        "word-first": ("pairs = top_words(length_filtered_counts, args.top)",
-                       "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+        "word-first": ("pairs = top_words(maximum_length_filtered_counts, args.top)",
+                       "pairs = sorted(maximum_length_filtered_counts.items())[:args.top]"),
     }
     target = "test_exclude_integration_tracer" if mutation == "before-exclusion" else "test_exclude_integration"
     assert_exclude_fault_copy(tmp_path, replacements[mutation], target)
@@ -2112,13 +2789,23 @@ class MinCountPipelineTests(unittest.TestCase):
 
         def top(counts, limit):
             calls.append("top")
-            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "top"])
-            self.assertIs(counts, values["length_filtered"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "max-length", "top"])
+            self.assertIs(counts, values["max_length_filtered"])
             self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
             self.assertEqual(limit, 1)
             return top_words(counts, limit)
 
         maximum_real = cli.filter_max_count
+        max_length_real = cli.filter_max_length
+
+        def select_max_length(counts, maximum):
+            calls.append("max-length")
+            self.assertIs(counts, values["length_filtered"])
+            self.assertIsNone(maximum)
+            values["max_length_filtered"] = max_length_real(counts, maximum)
+            self.assertIsNot(values["max_length_filtered"], counts)
+            self.assertEqual(values["max_length_filtered"], counts)
+            return values["max_length_filtered"]
 
         def select_maximum(counts, maximum):
             calls.append("maximum")
@@ -2139,11 +2826,12 @@ class MinCountPipelineTests(unittest.TestCase):
                  patch.object(cli, "filter_min_count", side_effect=select), \
                  patch.object(cli, "filter_max_count", side_effect=select_maximum), \
                  patch.object(cli, "filter_by_length", side_effect=select_length), \
+                 patch.object(cli, "filter_max_length", side_effect=select_max_length), \
                  patch.object(cli, "top_words", side_effect=top), \
                  redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
                 cli.main([str(path), "--min-count", "2", "--top", "1"])
             self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
-            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "top"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "max-length", "top"])
             self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
             self.assertIsNot(values["counts"], values["filtered"])
 
@@ -2685,8 +3373,8 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
 
     def top(counts, limit):
         calls.append("top")
-        assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "top"]
-        assert counts is values["by-length"] and limit == 2
+        assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "max-length", "top"]
+        assert counts is values["by-max-length"] and limit == 2
         values["top"] = top_real(counts, limit)
         assert values["top"] == [("zebra", 3), ("beta", 2)]
         return values["top"]
@@ -2715,10 +3403,22 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
         assert counts == by_count and values["full"] == full
         return values["by-maximum"]
 
+    max_length_real = cli.filter_max_length
+
+    def select_max_length(counts, maximum):
+        calls.append("max-length")
+        assert counts is values["by-length"] and maximum is None
+        values["by-max-length"] = max_length_real(counts, maximum)
+        assert type(values["by-max-length"]) is Counter
+        assert values["by-max-length"] is not counts and values["by-max-length"] == by_length
+        assert counts == by_length and values["full"] == full
+        return values["by-max-length"]
+
     for name, function in (("normalize_exclusions", normalize), ("exclude_counts", exclude),
                            ("count_words", count), ("total_words", total),
                            ("filter_min_count", select_count), ("filter_by_length", select_length),
                            ("filter_max_count", select_maximum),
+                           ("filter_max_length", select_max_length),
                            ("top_words", top), (formatter_name, formatter)):
         monkeypatch.setattr(cli, name, function)
     monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
@@ -2731,8 +3431,9 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
     assert type(exited.value.code) is int
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, True, [("beta", 2, "16.67"), ("zebra", 3, "25.00")])
-    assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "top", "sort", "formatter"]
+    assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "max-length", "top", "sort", "formatter"]
     assert values["full"] == full and values["by-count"] == by_count and values["by-length"] == by_length
+    assert values["by-max-length"] == by_length
     assert values["top"] == [("zebra", 3), ("beta", 2)]
 
 

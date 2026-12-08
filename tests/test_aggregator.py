@@ -7,6 +7,31 @@ from collections.abc import Callable
 from typing import cast
 
 
+def test_max_length_contract():
+    aggregator = importlib.import_module("wordfreq.aggregator")
+    function = getattr(aggregator, "filter_max_length", None)
+    assert callable(function), "filter_max_length must provide nonmutating inclusive selection"
+    huge = 10**100
+    for values, maximum, expected in (
+        ({"a": 1, "bb": 2, "ccc": 1}, 2, {"a": 1, "bb": 2}),
+        ({"ss": 2, "s": 1}, 1, {"s": 1}),
+        ({"e": 1, "é": 1}, 1, {"e": 1, "é": 1}),
+        ({"a": huge, "bb": 2, "ccc": 1}, 2, {"a": huge, "bb": 2}),
+        ({"longword": huge, "a": 1}, None, {"longword": huge, "a": 1}),
+        ({"longword": huge, "a": 1}, huge, {"longword": huge, "a": 1}),
+        ({}, None, {}), ({}, 2, {}), ({"bb": 3}, 1, {}),
+    ):
+        counts = Counter(values)
+        original = counts.copy()
+        result = function(counts, maximum)
+        assert type(result) is Counter and result is not counts
+        assert dict(result) == expected
+        assert all(type(count) is int for count in result.values())
+        assert dict(counts) == dict(original)
+        result["independent"] += 1
+        assert dict(counts) == dict(original)
+
+
 def test_max_count_contract():
     aggregator = importlib.import_module("wordfreq.aggregator")
     function = getattr(aggregator, "filter_max_count", None)
