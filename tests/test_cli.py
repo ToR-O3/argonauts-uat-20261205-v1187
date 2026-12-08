@@ -117,6 +117,122 @@ def test_max_length_compatibility(tmp_path, request, case):
             assert new.stdout == old.stdout
 
 
+def assert_max_length_fault_copy(tmp_path, replacements, targets, keyword, expected_cases):
+    """Prove baseline GREEN, intended AssertionError RED, same-node restored GREEN."""
+    import ast
+    import datetime
+    import time
+    import xml.etree.ElementTree as ET
+
+    originals = {path: path.read_bytes() for path in (ROOT / "wordfreq").glob("*.py")}
+    for name in ("test_cli.py", "test_aggregator.py"):
+        path = ROOT / "tests" / name
+        originals[path] = path.read_bytes()
+    repo = tmp_path / "product-copy"
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+               "--basetemp=" + str(tmp_path / "nested"),
+               "--junitxml=" + str(tmp_path / "result.xml"), *targets, "-k", keyword]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    records, names = [], None
+    try:
+        shutil.copytree(ROOT / "wordfreq", repo / "wordfreq",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        (repo / "tests").mkdir()
+        for name in ("test_cli.py", "test_aggregator.py"):
+            shutil.copy2(ROOT / "tests" / name, repo / "tests" / name)
+        changes = {}
+        for relative, replacement in replacements.items():
+            path = repo / relative
+            original = path.read_bytes()
+            mutated = original.decode("utf-8")
+            for old, new in replacement:
+                assert old != new and mutated.count(old) == 1, (relative, old)
+                mutated = mutated.replace(old, new)
+            ast.parse(mutated)
+            changes[path] = (original, mutated.encode("utf-8"))
+        for stage, expected_exit in (("baseline", 0), ("fault", 1), ("restored", 0)):
+            for path, (original, mutated) in changes.items():
+                path.write_bytes(mutated if stage == "fault" else original)
+            started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            tick = time.monotonic()
+            # Healthy mutation runs are not timeout-killed; evidence distinguishes
+            # real assertion failures from collection, fixture and launch faults.
+            result = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True)
+            elapsed = time.monotonic() - tick
+            (tmp_path / (stage + ".log")).write_text(result.stdout + result.stderr, encoding="utf-8")
+            report = tmp_path / "result.xml"
+            assert report.is_file(), result.stdout + result.stderr
+            shutil.copy2(report, tmp_path / (stage + ".xml"))
+            evidence = ET.parse(report).getroot()
+            cases = evidence.findall(".//testcase")
+            failures = evidence.findall(".//failure")
+            current_names = {(case.get("classname"), case.get("name")) for case in cases}
+            records.append(dict(stage=stage, command=command, cwd=str(repo), started=started,
+                                elapsed=elapsed, exitCode=result.returncode, tests=len(cases),
+                                failures=len(failures), nodes=sorted(current_names)))
+            (tmp_path / "runs.json").write_text(json.dumps(records, indent=2), encoding="utf-8")
+            assert result.returncode == expected_exit, result.stdout + result.stderr
+            assert len(cases) == len(current_names) == expected_cases
+            assert not evidence.findall(".//error") and not evidence.findall(".//skipped")
+            assert all(any(case.get("name", "").split("[", 1)[0] == target.rsplit("::", 1)[1]
+                           for target in targets) for case in cases)
+            if stage == "baseline":
+                names = current_names
+            assert current_names == names
+            if stage == "fault":
+                assert len(failures) == expected_cases
+                assert all((failure.text or "").rstrip().endswith("AssertionError") for failure in failures)
+            else:
+                assert not failures
+                assert all(path.read_bytes() == original for path, (original, _) in changes.items())
+    finally:
+        assert all(source.read_bytes() == before for source, before in originals.items())
+
+
+@pytest.mark.parametrize("mutation", ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"])
+def test_max_length_mutations(tmp_path, mutation):
+    cli = "wordfreq/__main__.py"
+    mutations = {
+        "M1": ({"wordfreq/aggregator.py": [("len(word) <= maximum", "len(word) < maximum")]},
+               ["tests/test_aggregator.py::test_max_length_contract", "tests/test_cli.py::test_max_length_tracer"],
+               "S01 or test_max_length_contract", 5),
+        "M2": ({
+            "wordfreq/tokenizer.py": [
+                ("text: str, tokenizer: Callable[[str], list[str]] = default_tokenizer",
+                 "text: str, tokenizer: Callable[[str], list[str]] = default_tokenizer, maximum: int | None = None"),
+                ("return (token.casefold() for token in tokenizer(text))",
+                 "return (token.casefold() for token in tokenizer(text) if maximum is None or len(token) <= maximum)")],
+            cli: [("count_words(iter_tokens(text))", "count_words(iter_tokens(text, maximum=args.max_length))"),
+                  ("filter_max_length(length_filtered_counts, args.max_length)", "filter_max_length(length_filtered_counts, None)")]},
+               ["tests/test_cli.py::test_max_length_tracer"], "S02", 4),
+        "M3": ({cli: [(
+            "maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)\n"
+            "    pairs = top_words(maximum_length_filtered_counts, args.top)",
+            "maximum_length_filtered_counts = length_filtered_counts\n"
+            "    pairs = [(word, count) for word, count in top_words(maximum_length_filtered_counts, args.top)\n"
+            "             if args.max_length is None or len(word) <= args.max_length]")]},
+               ["tests/test_cli.py::test_max_length_composition"], "S20", 2),
+        "M4": ({cli: [("pairs = top_words(maximum_length_filtered_counts, args.top)",
+                        "pairs = sorted(maximum_length_filtered_counts.items())[:args.top]")]},
+               ["tests/test_cli.py::test_max_length_composition"], "S21", 2),
+        "M5": ({cli: [("total_words(remaining_counts)",
+                        "total_words(filter_max_length(remaining_counts, args.max_length))")]},
+               ["tests/test_cli.py::test_max_length_composition"], "S22", 2),
+        "M6": ({cli: [('parser.error("--max-length must be >= 1")',
+                        'sys.stdout.write("[]\\n" if args.format == "json" else ""); sys.exit(0)')]},
+               ["tests/test_cli.py::test_max_length_validation"], "S15-S30-0-space-valid", 1),
+        "M7": ({cli: [('"--max-length", type=int, default=None', '"--max-length", type=int, default=1')]},
+               ["tests/test_cli.py::test_max_length_compatibility"], "S04", 2),
+        "M8": ({cli: [(
+            'help=("keep words with length <= N; exclude words longer than N; "\n'
+            '              "integer >= 1; Unicode code points after casefold; "\n'
+            '              "no upper limit when omitted; full option name only"),',
+            'help="",')]},
+               ["tests/test_cli.py::test_max_length_help_contract"], "S26", 3),
+    }
+    assert_max_length_fault_copy(tmp_path, *mutations[mutation])
+
+
 @pytest.mark.parametrize("columns", [20, 40, 80], ids=lambda value: f"S26-columns-{value}")
 def test_max_length_help_contract(monkeypatch, capsys, columns):
     from unittest.mock import Mock
