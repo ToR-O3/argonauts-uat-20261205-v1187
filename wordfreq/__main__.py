@@ -40,16 +40,27 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _parse_known_args(self, arg_strings, namespace, *args, **kwargs):
         previous = getattr(self, "_pending_exclusion", False)
+        previous_max_length = getattr(self, "_pending_max_length", False)
         self._pending_exclusion = False
+        self._pending_max_length = False
         try:
             return super()._parse_known_args(arg_strings, namespace, *args, **kwargs)
         finally:
             self._pending_exclusion = previous
+            self._pending_max_length = previous_max_length
 
     def _parse_optional(self, arg_string) -> list[tuple[argparse.Action | None, str, str | None, str | None]] | None:
         pending = getattr(self, "_pending_exclusion", False)
+        pending_max_length = getattr(self, "_pending_max_length", False)
         self._pending_exclusion = False
+        self._pending_max_length = False
         candidates = super()._parse_optional(arg_string)
+        # Extend only this action's next value classification; int still owns
+        # conversion and the runtime digit limit. Never consume real options.
+        if pending_max_length and (
+            candidates is None or all(item[0] is None for item in candidates)
+        ) and re.fullmatch(r"-\d(?:_?\d)*\s*", arg_string):
+            return None
         # Classify only the next exclusion value in argparse's existing scan.
         # Real options and ambiguous candidates keep their original resolution;
         # action consumption, not this hook, owns missing-value diagnostics.
@@ -61,6 +72,11 @@ class WordfreqParser(argparse.ArgumentParser):
             return [(None, arg_string, None, None)]
         if candidates and len(candidates) == 1:
             action, _, _, explicit = candidates[0]
+            self._pending_max_length = (
+                action is not None
+                and action is self._option_string_actions.get("--max-length")
+                and explicit is None
+            )
             self._pending_exclusion = (
                 action is not None
                 and action is self._option_string_actions.get("--exclude")

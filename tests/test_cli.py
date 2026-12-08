@@ -28,6 +28,163 @@ def test_max_length_tracer(tmp_path, equals, output_format, content, maximum, ro
     assert path.read_bytes() == before
 
 
+def assert_max_length_no_read(options, diagnostic, monkeypatch, capsys):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("maximum-length errors must precede input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+    assert result.stderr.count("wordfreq: error:") == 1
+    assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int and exited.value.code == 2
+    assert (captured.out, captured.err) == (result.stdout, result.stderr)
+    read.assert_not_called()
+
+
+_MAX_LENGTH_PARSER_CASES = [
+    *(pytest.param(options, "unrecognized arguments: " + " ".join(options), id=f"S06-{flag}-{form}")
+      for flag in ("--max-l", "--max-len", "--max")
+      for form, options in (("space", (flag, "2")), ("equals", (flag + "=2",)))),
+    *(pytest.param(options, "unrecognized arguments: " + " ".join(options), id=f"S08-{flag}-{form}")
+      for flag in ("--min-c", "--max-c", "--min-l")
+      for form, options in (("space", (flag, "2")), ("equals", (flag + "=2",)))),
+    *(pytest.param(options, None, id=f"S09-{index}-{form}")
+      for index, value in enumerate(("２", " 2 ", "+2", "0_2", "02"))
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options + ("--max-length", "2"), None, id=f"{scenario}-{form}")
+      for scenario, value in (("S10-zero-then-two", "0"), ("S12-negative-underscore-then-two", "-1_0"))
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options, "argument --max-length: invalid int value: " + repr(value), id=f"S11-{value}-{form}")
+      for value in ("abc", "2.5", "2e0", "0x2", "")
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options + ("--max-length", "2"), "argument --max-length: invalid int value: 'abc'", id=f"S11-no-rescue-{form}")
+      for form, options in (("space", ("--max-length", "abc")), ("equals", ("--max-length=abc",)))),
+    *(pytest.param(("--max-length", *following), "argument --max-length: expected one argument", id=f"S11-missing-{index}")
+      for index, following in enumerate(((), ("--unknown",), ("--top", "2"), ("--help",), ("--",), ("--max-length", "2")))),
+    pytest.param(("--t", "1", "--f", "json", "--p", "--s", "word", "--e", "absent", "--max-length", "1"),
+                 None, id="S07-existing-abbreviations"),
+    pytest.param(("--max-length", "4", "--", "-filename"), None, id="S08-terminator"),
+    pytest.param((), None, id="S09-default-and-reuse"),
+    pytest.param(("--max-length", "1" + "0" * 100), None, id="S09-huge-convertible"),
+    pytest.param(("--max-length=-1_0", "-1_0"), "unrecognized arguments: -1_0", id="S13-no-equals-leak"),
+    *(pytest.param(("--max-length", "2", flag, value), diagnostic, id=f"S08-legacy-{flag}-{value}")
+      for flag, value, diagnostic in (
+          ("--exclude", "-５", "argument --exclude: expected one argument"),
+          ("--top", "-５", "--top must be >= 1"),
+          ("--min-length", "-1_0", "argument --min-length: expected one argument"
+           if sys.version_info < (3, 14) else "--min-length must be >= 1"))),
+]
+
+
+@pytest.mark.parametrize("options,diagnostic", _MAX_LENGTH_PARSER_CASES)
+def test_max_length_parser(tmp_path, monkeypatch, capsys, options, diagnostic):
+    from wordfreq.__main__ import build_parser, main
+
+    if diagnostic is not None:
+        assert_max_length_no_read([str(tmp_path / "missing"), *options], diagnostic, monkeypatch, capsys)
+        return
+    if options == ():
+        parser = build_parser()
+        assert parser.parse_args(["unused"]).max_length is None
+        for bad in (["--max-length"], ["unused", "--max-length", "--unknown"]):
+            with pytest.raises(SystemExit) as exited:
+                parser.parse_args(bad)
+            assert exited.value.code == 2
+            capsys.readouterr()
+            assert not getattr(parser, "_pending_max_length", False)
+        assert parser.parse_args(["unused", "--max-length", "-1_0"]).max_length == -10
+        assert parser.parse_args(["unused", "--top", "-５"]).top == -5
+        assert parser.parse_args(["unused"]).max_length is None
+        # Real and ambiguous actions retain the parent's classification.
+        parser.add_argument("-1_0", action="store_true", dest="real_option")
+        with pytest.raises(SystemExit) as exited:
+            parser.parse_args(["unused", "--max-length", "-1_0"])
+        assert exited.value.code == 2
+        assert "argument --max-length: expected one argument" in capsys.readouterr().err
+        parser.add_argument("--extra")
+        parser._parse_optional("--max-length")
+        candidates = parser._parse_optional("--e")
+        assert candidates is not None
+        assert {item[0] for item in candidates} == {
+            parser._option_string_actions["--exclude"], parser._option_string_actions["--extra"]}
+        assert not getattr(parser, "_pending_max_length", False)
+        return
+    if "--" in options:
+        path = tmp_path / "-filename"
+        path.write_text("pear", encoding="utf-8")
+        result = subprocess.run([sys.executable, "-m", "wordfreq", *options], cwd=tmp_path,
+                                env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True, timeout=10)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "1\tpear\n", "")
+        parsed = build_parser().parse_args(list(options))
+        assert (parsed.filename, parsed.max_length) == ("-filename", 4)
+        return
+    abbreviation = "--t" in options
+    huge = "1" + "0" * 100 in options
+    content = "a a b" if abbreviation else "a bb ccc"
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    expected = ('[{"word": "a", "count": 2, "percent": "66.67"}]\n' if abbreviation
+                else "1\ta\n1\tbb\n" + ("1\tccc\n" if huge else ""))
+    argv = [str(path), *options]
+    result = run_cli(*argv)
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["missing", "valid"])
+@pytest.mark.parametrize("options,diagnostic", [
+    *(pytest.param(options, "--max-length must be >= 1", id=f"S15-S30-{value}-{form}")
+      for value in ("0", "-1")
+      for form, options in (("space", ("--max-length", value)), ("equals", ("--max-length=" + value,)))),
+    *(pytest.param(options, "--max-length must be >= 1", id=f"S13-negative-underscore-{form}")
+      for form, options in (("space", ("--max-length", "-1_0")), ("equals", ("--max-length=-1_0",)))),
+    pytest.param(("--max-length", "2", "--max-length", "0"), "--max-length must be >= 1", id="S16-last-zero"),
+    *(pytest.param((flag, "0", "--max-length", "0"), flag + " must be >= 1", id=f"S17-range-{flag}")
+      for flag in ("--top", "--min-count", "--min-length", "--max-count")),
+    pytest.param(("--top", "0", "--max-length", "abc"), "argument --max-length: invalid int value: 'abc'", id="S17-parse-before-top"),
+    pytest.param(("--max-length", "abc", "--top", "0"), "argument --max-length: invalid int value: 'abc'", id="S17-parse-before-top-reverse"),
+])
+def test_max_length_validation(tmp_path, monkeypatch, capsys, existing, options, diagnostic):
+    path = tmp_path / "input.txt"
+    if existing:
+        path.write_bytes(b"a bb ccc")
+    assert_max_length_no_read([str(path), *options], diagnostic, monkeypatch, capsys)
+    if existing:
+        assert path.read_bytes() == b"a bb ccc"
+    else:
+        assert not path.exists()
+
+
+@pytest.mark.parametrize("equals", [False, True], ids=["S14-space", "S14-equals"])
+@pytest.mark.parametrize("negative", [False, True], ids=["positive", "negative"])
+@pytest.mark.parametrize("repeated", [False, True], ids=["alone", "no-rescue"])
+def test_max_length_digit_limit(tmp_path, monkeypatch, capsys, equals, negative, repeated):
+    limit = sys.get_int_max_str_digits()
+    assert limit > 0, "Verification requires a finite integer digit limit; STOP"
+    value = ("-" if negative else "") + "9" * (limit + 1)
+    with pytest.raises(ValueError, match="limit"):
+        int(value)
+    options = ["--max-length=" + value] if equals else ["--max-length", value]
+    if repeated:
+        options += ["--max-length", "2"]
+    assert_max_length_no_read([str(tmp_path / "missing"), *options],
+                              "argument --max-length: invalid int value: " + repr(value), monkeypatch, capsys)
+    assert sys.get_int_max_str_digits() == limit
+    with pytest.raises(ValueError, match="limit"):
+        int(value)
+
+
 @pytest.fixture(scope="session")
 def max_count_legacy_repo(tmp_path_factory):
     """Pin the prefeature product to six tracked sources, never the current HEAD."""
