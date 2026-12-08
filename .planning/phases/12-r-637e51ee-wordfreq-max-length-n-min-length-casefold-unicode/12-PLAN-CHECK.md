@@ -58,3 +58,17 @@ Question: Which resolution should be applied to the Phase 12 validation-latency 
 3. Amend the constraint itself: provide revised validation-latency and regression requirements before the planner resumes.
 
 推奨なし。1は当該Phaseの例外を明示承認する選択で、警告未解決のまま無条件に出力を受け入れる選択ではない。2/3も選択のみで30秒達成を証明した扱いにはしない。人の選択後は同じplanner修正ステップに戻り、選択を適用した実際の返却を確認する。
+
+## 再開：Phase12固有の例外承認を適用したplanner修正
+
+上記checker結果・REVISION_CONFLICT・設定停止は当時の履歴として保持する。今回 `.argonauts-line/framework-answers.json` のG2第2エントリ choice="1" を受領し、同じ修正ステップへ復帰した。依頼者の追記原文:
+
+> 30秒の目標の例外を承認します。両方の Python での全回帰は依頼の確かめに要るので、各 wave でそのまま残してください。新しい計画は足さずに、計画の確認に進めてください。
+
+required_propertyへの対応: 30秒超をDimension 8b warningとして残し、依頼の確認に両版全回帰が必要とのPhase12固有の明示的判断根拠を3 PLAN・VALIDATION・SOURCE-AUDITへ記録した。全waveでPython3.12/3.14の全回帰を維持し、quick/終端gateを区別する。追加前250.16秒/341.53秒は既知、新設試験時間は未測定。実装時の各command測定、quick超過時のparam/故障分割・全件保持、重い直積の終端full実行方針を維持する。30秒達成や高速化は主張しない。
+
+この承認により、例外判断欠如によるpending REVISION_CONFLICTはplanner側で解消。新plan・新task・新研究・実装・設定編集なし。D-01〜D-11/REQ-22〜24/S01〜S31、全task/commandは維持する。CONVERGENCE_ENABLED=falseは今回の回答適用だけでconfigを変更しない。再開時のiteration_count=1 / prev_issue_count=1 / conflict_return_count=1を履歴として保持し、この修正でカウンタを自律更新しない。
+
+nyquist_compliant:false / wave_0_complete:false / 技術sign-off pendingは維持。先行human_needed・未分類/禁止flag・low OPEN2と機能受入は未確認。この記録はchecker再検査の合格ではなく、親へ計画再確認を返すための修正記録。Kanban/STATE進行・公開なし。
+
+修正後の実ファイル検証: 公式CLIのfrontmatter.validate --schema planとverify.plan-structureは全3 PLANでvalid:true、構造errors/warningsなし、各2 tasks。HEAD比較で全PLANのfrontmatter・tasks本文・26 automated commandsが不変、26件のbash -nがexit0。REQ-22〜24/S01〜S31のfrontmatter unionとD-01〜D-11の参照を機械確認した。git diff --checkと製品/試験/pyproject差分検査はexit0。configのSHA-256は開始時と同一で、既存の他者dirty差分を変更していない。製品試験・新設試験は未実行。

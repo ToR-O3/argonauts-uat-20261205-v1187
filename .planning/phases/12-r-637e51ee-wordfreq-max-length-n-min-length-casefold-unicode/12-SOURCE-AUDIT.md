@@ -148,4 +148,4 @@ API detectorを実PLAN body3件+query roadmap.get-phase 12 --pick sectionの実s
 
 先行human_needed、unclassified/unresolved/null/flagged、unverified/flagged、T-06-04/T-06-07 low OPEN2を保持。No accepted risksを勝手にacceptへ変えない。新highは各plan mitigationsで対応を予定するが、計画を実装済みsecurity合格と呼ばない。
 
-latency WARNING: full baseline250.16/341.53秒、各wave終端の両版全回帰を必須のまま保持。quick30秒目標、新selector時間unknown。Phase09のProceed anywayはPhase12の承認ではない。nyquist_compliant:false、wave_0_complete:false、VALIDATION draft/approval pendingを維持する。
+latency WARNING（Dimension 8b／Phase12固有例外承認済み）: full baselineはPython3.12で250.16秒、Python3.14で341.53秒。`.argonauts-line/framework-answers.json` のG2第2エントリ choice="1" と追記に基づき、依頼の確認に両版全回帰が必要との理由で30秒待時間目標の例外を人が承認。各wave終端の両版全回帰・全task/commandとD-01〜D-11/REQ-22〜24/S01〜S31を維持し、新planなし。quickは30秒目標、新設selector/追加直積時間は未測定。実装時に両版各commandを測定し、quick超過時はparam/故障へ分割して全件保持、重い直積は終端fullで全件実行する。Phase09のProceed anywayは流用しない。承認原文は12-VALIDATION.md。nyquist_compliant:false、wave_0_complete:false、VALIDATION draft/技術sign-off pendingを維持し、30秒達成・高速化・機能受入を主張しない。収束処理は今回falseとして扱いconfigは編集しない。

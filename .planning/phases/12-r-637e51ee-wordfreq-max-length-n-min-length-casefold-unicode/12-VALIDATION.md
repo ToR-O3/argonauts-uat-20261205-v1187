@@ -38,7 +38,21 @@ PYTHONDONTWRITEBYTECODE=1 "$P314" -m pytest -q -p no:cacheprovider --basetemp="$
 - After every plan wave: F両版、全既存試験を省略しない。
 - Before verify-work: F両版greenが必須。ただし本工程では実装・verify-workへ進まない。
 - Max quick feedback latency: 30秒目標。新設selectorは未実測。
-- **未解決の待時間警告:** fullは250.16/341.53秒で30秒超。quickとfullを混同しない。Nyquist checkerがwave終端も30秒以内を必須と判断した場合、固定された全回帰との衝突をREVISION_CONFLICTとして人へ返す。先行Phase9の例外回答を本phaseへ流用しない。nyquist_compliantを未実行のままtrueにしない。
+- **Dimension 8b待時間警告／Phase12明示承認済み例外:** full追加前はPython3.12で250.16秒、Python3.14で341.53秒。下記のPhase12固有の人の判断により、30秒待時間目標の例外を承認済み。quickとwave終端gateを混同せず、各wave両版fullをそのまま必須とする。先行Phase9の例外回答を流用せず、nyquist_compliantを未実行のままtrueにしない。
+
+### Phase12固有の待時間例外の承認と範囲
+
+根拠: `.argonauts-line/framework-answers.json` のG2第2エントリ、choice="1"。選択回答の原文:
+
+> 各waveで両Pythonの全回帰を維持し、Phase12について30秒の検証待時間目標の例外を明示承認する（新設試験の時間は未測定）。
+
+依頼者の追記原文:
+
+> 30秒の目標の例外を承認します。両方の Python での全回帰は依頼の確かめに要るので、各 wave でそのまま残してください。新しい計画は足さずに、計画の確認に進めてください。
+
+判断根拠は、依頼の確認に両Pythonの全回帰が必要であること。Phase12だけの30秒検証待時間目標の例外であり、警告の隠蔽や30秒以内達成、機能受入、実装・試験成功の承認ではない。D-01〜D-11、全task/command、各wave両版fullを変更せず、新planを追加しない。G2第1エントリの収束処理無効という回答とは独立の承認であり、今回CONVERGENCE_ENABLED=falseとして扱うが設定ファイルは変更しない。
+
+新設selector・追加直積・故障試験の所要時間は未測定のまま。実装時に両版各commandの経過秒を記録し、quickが30秒を超えたらparam群または各故障へ分割し全nodeの実行を照合する。重い互換直積は終端fullで全件実行し、fullも毎wave両版を測定・記録する。分割による速度改善や追加後full時間の上限は未証明。status:draft / nyquist_compliant:false / wave_0_complete:falseと技術sign-off未実施を維持し、親checkerによる再確認へ返す。
 
 ## Per-Task Verification Map
 
@@ -91,7 +105,7 @@ selector省略表記は全てtests/test_cli.py::を補う。正確な実行comma
 - [ ] W0で未存在selectorを作り、非ゼロ収集と非skipを照合。
 - [ ] watch-modeなし。
 - [ ] 新設quickを実測、30秒未満。
-- [ ] full待時間warningを人の承認なしに隠さない。
+- [x] full待時間のDimension 8b warningを残し、Phase12固有の明示例外承認と判断根拠を記録（上記G2第2エントリ）。
 - [ ] nyquist_compliant: true は検証完了後のみ。
 
-**Approval:** pending（本工程は計画作成のみ）
+**Approval:** 技術的validation sign-offはpending（本工程は計画修正のみ）。30秒待時間目標の例外だけPhase12固有に承認済み。機能受入・先行human_needed等は未確認のまま。
