@@ -11,6 +11,23 @@ import unittest
 import pytest
 
 
+@pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,maximum,rows", [
+    pytest.param("a bb ccc bb", "2", [("bb", 2, ""), ("a", 1, "")], id="S01-boundary"),
+    pytest.param("ß s SS", "1", [("s", 1, "")], id="S02-casefold"),
+    pytest.param("é e\u0301", "1", [("e", 1, ""), ("é", 1, "")], id="S03-no-nfc"),
+])
+def test_max_length_tracer(tmp_path, equals, output_format, content, maximum, rows):
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    options = ["--max-length=" + maximum] if equals else ["--max-length", maximum]
+    assert_min_length_rows(run_cli(path, *options, "--format", output_format),
+                           output_format, False, rows)
+    assert path.read_bytes() == before
+
+
 @pytest.fixture(scope="session")
 def max_count_legacy_repo(tmp_path_factory):
     """Pin the prefeature product to six tracked sources, never the current HEAD."""
@@ -150,9 +167,11 @@ def test_max_count_mutations(tmp_path, mutation):
         "M2": ("wordfreq/__main__.py", (
             "maximum_filtered_counts = filter_max_count(filtered_counts, args.max_count)\n"
             "    length_filtered_counts = filter_by_length(maximum_filtered_counts, args.min_length)\n"
-            "    pairs = top_words(length_filtered_counts, args.top)",
+            "    maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)\n"
+            "    pairs = top_words(maximum_length_filtered_counts, args.top)",
             "length_filtered_counts = filter_by_length(filtered_counts, args.min_length)\n"
-            "    pairs = [(word, count) for word, count in top_words(length_filtered_counts, args.top)\n"
+            "    maximum_length_filtered_counts = filter_max_length(length_filtered_counts, args.max_length)\n"
+            "    pairs = [(word, count) for word, count in top_words(maximum_length_filtered_counts, args.top)\n"
             "             if args.max_count is None or count <= args.max_count]"),
             "test_max_count_composition", "S24-filter-before-top"),
         "M3": ("wordfreq/__main__.py", (
@@ -160,8 +179,8 @@ def test_max_count_mutations(tmp_path, mutation):
             "total_words(filter_max_count(remaining_counts, args.max_count))"),
             "test_max_count_composition", "S27-total-six or S28-total-seven"),
         "M4": ("wordfreq/__main__.py", (
-            "pairs = top_words(length_filtered_counts, args.top)",
-            "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+            "pairs = top_words(maximum_length_filtered_counts, args.top)",
+            "pairs = sorted(maximum_length_filtered_counts.items())[:args.top]"),
             "test_max_count_composition", "S25-top-before-word"),
         "M5": ("wordfreq/__main__.py", (
             '"--max-count", type=max_count_integer, default=None',
@@ -329,12 +348,13 @@ def test_max_count_pipeline(tmp_path, monkeypatch, capsys, maximum, output_forma
     by_max = by_min.copy() if maximum is None else Counter({"banana": 2})
     expected = {"count_words": full, "exclude_counts": remaining, "filter_min_count": by_min,
                 "filter_max_count": by_max, "filter_by_length": by_max.copy(),
+                "filter_max_length": by_max.copy(),
                 "top_words": [("apple", 3)] if maximum is None else [("banana", 2)]}
     originals = {name: getattr(cli, name) for name in expected}
     normalize_real, total_real = cli.normalize_exclusions, cli.total_words
     predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
                     "filter_max_count": "filter_min_count", "filter_by_length": "filter_max_count",
-                    "top_words": "filter_by_length"}
+                    "filter_max_length": "filter_by_length", "top_words": "filter_max_length"}
     formatter_name = "format_json" if output_format == "json" else "format_text"
     formatter_real = getattr(cli, formatter_name)
 
@@ -354,6 +374,8 @@ def test_max_count_pipeline(tmp_path, monkeypatch, capsys, maximum, output_forma
                 assert args[1] is values["excluded"]
             elif name == "filter_max_count":
                 assert args[1] == maximum
+            elif name == "filter_max_length":
+                assert args[1] is None
             elif name in ("filter_min_count", "filter_by_length"):
                 assert args[1] == 2
             elif name == "top_words":
@@ -413,7 +435,7 @@ def test_max_count_pipeline(tmp_path, monkeypatch, capsys, maximum, output_forma
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, percent, rows)
     assert calls == (["normalize", "count_words", "exclude_counts"] + (["total"] if percent else [])
-                     + ["filter_min_count", "filter_max_count", "filter_by_length", "top_words", "sort", "formatter"])
+                     + ["filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words", "sort", "formatter"])
     assert all(values[name] == result for name, result in expected.items())
     unused_formatter.assert_not_called()
     assert path.read_bytes() == before
@@ -659,6 +681,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
         "filter_min_count": Counter({"zebra": 3, "beta": 2, "cc": 2}),
         "filter_max_count": Counter({"zebra": 3, "beta": 2, "cc": 2}),
         "filter_by_length": Counter({"zebra": 3, "beta": 2}),
+        "filter_max_length": Counter({"zebra": 3, "beta": 2}),
         "top_words": [("zebra", 3), ("beta", 2)],
     }
     originals = {name: getattr(cli, name) for name in expected}
@@ -676,7 +699,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
 
     predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
                     "filter_max_count": "filter_min_count", "filter_by_length": "filter_max_count",
-                    "top_words": "filter_by_length"}
+                    "filter_max_length": "filter_by_length", "top_words": "filter_max_length"}
 
     def wrap(name):
         def spy(*args):
@@ -689,7 +712,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
                 assert args[1] == 2
             elif name == "filter_by_length":
                 assert args[1] == 3
-            elif name == "filter_max_count":
+            elif name in ("filter_max_count", "filter_max_length"):
                 assert args[1] is None
             result = originals[name](*args)
             assert result == expected[name]
@@ -735,7 +758,7 @@ def test_exclude_pipeline(tmp_path, monkeypatch, capsys, output_format, percent)
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, percent, [("beta", 2, "25.00"), ("zebra", 3, "37.50")])
     assert calls == (["normalize", "count_words", "exclude_counts"] + (["total"] if percent else [])
-                     + ["filter_min_count", "filter_max_count", "filter_by_length", "top_words", "sort", "formatter"])
+                     + ["filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words", "sort", "formatter"])
     assert all(values[name] == result for name, result in expected.items())
 
 
@@ -746,8 +769,8 @@ def test_exclude_integration_mutations(tmp_path, mutation):
         "before-exclusion": ("total_words(remaining_counts)", "total_words(counts)"),
         "after-minima": ("total_words(remaining_counts)",
                          "total_words(filter_by_length(filter_min_count(remaining_counts, args.min_count), args.min_length))"),
-        "word-first": ("pairs = top_words(length_filtered_counts, args.top)",
-                       "pairs = sorted(length_filtered_counts.items())[:args.top]"),
+        "word-first": ("pairs = top_words(maximum_length_filtered_counts, args.top)",
+                       "pairs = sorted(maximum_length_filtered_counts.items())[:args.top]"),
     }
     target = "test_exclude_integration_tracer" if mutation == "before-exclusion" else "test_exclude_integration"
     assert_exclude_fault_copy(tmp_path, replacements[mutation], target)
@@ -2112,13 +2135,23 @@ class MinCountPipelineTests(unittest.TestCase):
 
         def top(counts, limit):
             calls.append("top")
-            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "top"])
-            self.assertIs(counts, values["length_filtered"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "max-length", "top"])
+            self.assertIs(counts, values["max_length_filtered"])
             self.assertEqual(counts, Counter({"apple": 3, "banana": 2}))
             self.assertEqual(limit, 1)
             return top_words(counts, limit)
 
         maximum_real = cli.filter_max_count
+        max_length_real = cli.filter_max_length
+
+        def select_max_length(counts, maximum):
+            calls.append("max-length")
+            self.assertIs(counts, values["length_filtered"])
+            self.assertIsNone(maximum)
+            values["max_length_filtered"] = max_length_real(counts, maximum)
+            self.assertIsNot(values["max_length_filtered"], counts)
+            self.assertEqual(values["max_length_filtered"], counts)
+            return values["max_length_filtered"]
 
         def select_maximum(counts, maximum):
             calls.append("maximum")
@@ -2139,11 +2172,12 @@ class MinCountPipelineTests(unittest.TestCase):
                  patch.object(cli, "filter_min_count", side_effect=select), \
                  patch.object(cli, "filter_max_count", side_effect=select_maximum), \
                  patch.object(cli, "filter_by_length", side_effect=select_length), \
+                 patch.object(cli, "filter_max_length", side_effect=select_max_length), \
                  patch.object(cli, "top_words", side_effect=top), \
                  redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as exited:
                 cli.main([str(path), "--min-count", "2", "--top", "1"])
             self.assertEqual((exited.exception.code, stdout.getvalue(), stderr.getvalue()), (0, "3\tapple\n", ""))
-            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "top"])
+            self.assertEqual(calls, ["normalize", "count", "exclude", "filter", "maximum", "length", "max-length", "top"])
             self.assertEqual(values["counts"], Counter({"apple": 3, "banana": 2, "cherry": 1}))
             self.assertIsNot(values["counts"], values["filtered"])
 
@@ -2685,8 +2719,8 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
 
     def top(counts, limit):
         calls.append("top")
-        assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "top"]
-        assert counts is values["by-length"] and limit == 2
+        assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "max-length", "top"]
+        assert counts is values["by-max-length"] and limit == 2
         values["top"] = top_real(counts, limit)
         assert values["top"] == [("zebra", 3), ("beta", 2)]
         return values["top"]
@@ -2715,10 +2749,22 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
         assert counts == by_count and values["full"] == full
         return values["by-maximum"]
 
+    max_length_real = cli.filter_max_length
+
+    def select_max_length(counts, maximum):
+        calls.append("max-length")
+        assert counts is values["by-length"] and maximum is None
+        values["by-max-length"] = max_length_real(counts, maximum)
+        assert type(values["by-max-length"]) is Counter
+        assert values["by-max-length"] is not counts and values["by-max-length"] == by_length
+        assert counts == by_length and values["full"] == full
+        return values["by-max-length"]
+
     for name, function in (("normalize_exclusions", normalize), ("exclude_counts", exclude),
                            ("count_words", count), ("total_words", total),
                            ("filter_min_count", select_count), ("filter_by_length", select_length),
                            ("filter_max_count", select_maximum),
+                           ("filter_max_length", select_max_length),
                            ("top_words", top), (formatter_name, formatter)):
         monkeypatch.setattr(cli, name, function)
     monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
@@ -2731,8 +2777,9 @@ def test_min_length_full_pipeline(tmp_path, monkeypatch, capsys, output_format):
     assert type(exited.value.code) is int
     assert_min_length_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
                            output_format, True, [("beta", 2, "16.67"), ("zebra", 3, "25.00")])
-    assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "top", "sort", "formatter"]
+    assert calls == ["normalize", "count", "exclude", "total", "min-count", "max-count", "min-length", "max-length", "top", "sort", "formatter"]
     assert values["full"] == full and values["by-count"] == by_count and values["by-length"] == by_length
+    assert values["by-max-length"] == by_length
     assert values["top"] == [("zebra", 3), ("beta", 2)]
 
 
