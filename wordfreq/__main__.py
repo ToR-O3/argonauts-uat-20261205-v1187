@@ -121,7 +121,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=("keep words with length >= N; integer >= 1; default: 1; "
               "Unicode code points after casefold"),
     )
-    parser.add_argument("--max-length", type=int, default=None, metavar="N")
+    parser.add_argument(
+        "--max-length", type=int, default=None, metavar="N",
+        help=("keep words with length <= N; exclude words longer than N; "
+              "integer >= 1; Unicode code points after casefold; "
+              "no upper limit when omitted; full option name only"),
+    )
     parser.add_argument(
         "--sort", choices=["count", "word"], default="count",
         help=("display order (default: count); count: descending frequency, "

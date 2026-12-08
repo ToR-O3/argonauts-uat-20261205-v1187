@@ -11,6 +11,72 @@ import unittest
 import pytest
 
 
+@pytest.mark.parametrize("columns", [20, 40, 80], ids=lambda value: f"S26-columns-{value}")
+def test_max_length_help_contract(monkeypatch, capsys, columns):
+    from unittest.mock import Mock
+    import re
+    from wordfreq.__main__ import FileSource, main
+
+    monkeypatch.setenv("COLUMNS", str(columns))
+    result = run_cli("--help")
+    assert (result.returncode, result.stderr) == (0, "")
+    read = Mock(side_effect=AssertionError("help must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(["--help"])
+    captured = capsys.readouterr()
+    assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
+    read.assert_not_called()
+    section = result.stdout.split("\n  --max-length N", 1)[1].split("\n  --sort", 1)[0]
+    description = " ".join(section.split())
+    for meaning in ("exclude words longer than N", "keep words with length <= N", "integer >= 1",
+                    "Unicode code points after casefold", "no upper limit when omitted",
+                    "full option name only"):
+        assert meaning in description
+    assert re.search(r"--\s+max-length|--max-\s+length", result.stdout) is None
+    for option in ("--exclude WORD", "--min-count N", "--max-count N", "--min-length N",
+                   "--sort {count,word}", "--percent", "--top TOP", "--format {text,json}"):
+        assert option in " ".join(result.stdout.split())
+
+
+@pytest.mark.parametrize("options,code,diagnostic", [
+    pytest.param(("--max-length", "0", "--help"), 0, None, id="S27-zero-first"),
+    pytest.param(("--help", "--max-length", "0"), 0, None, id="S27-help-first"),
+    pytest.param(("--help", "--max-length", "abc"), 0, None, id="S28-help-first"),
+    pytest.param(("--max-length", "abc", "--help"), 2,
+                 "argument --max-length: invalid int value: 'abc'", id="S28-type-first"),
+    pytest.param(("--help", "--max-length"), 0, None, id="S29-help-first"),
+    pytest.param(("--max-length", "--help"), 2,
+                 "argument --max-length: expected one argument", id="S29-missing-first"),
+    *(pytest.param(options, 0, None, id="S27-all-ranges-" + order)
+      for order, options in (("first", ("--help", "--top", "0", "--min-count", "0", "--min-length", "0", "--max-count", "0", "--max-length", "0")),
+                             ("last", ("--top", "0", "--min-count", "0", "--min-length", "0", "--max-count", "0", "--max-length", "0", "--help")))),
+])
+def test_max_length_help_order(monkeypatch, capsys, options, code, diagnostic):
+    from unittest.mock import Mock
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("help and parse errors must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_cli(*options)
+    assert result.returncode == code
+    if code == 0:
+        normal = run_cli("--help")
+        assert (normal.returncode, normal.stderr) == (0, "")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        assert result.stderr.splitlines()[-1] == "wordfreq: error: " + diagnostic
+        assert result.stderr.count("wordfreq: error:") == 1
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (code, result.stdout, result.stderr)
+    read.assert_not_called()
+
+
 @pytest.mark.parametrize("equals", [False, True], ids=["space", "equals"])
 @pytest.mark.parametrize("output_format", ["text", "json"])
 @pytest.mark.parametrize("content,maximum,rows", [
