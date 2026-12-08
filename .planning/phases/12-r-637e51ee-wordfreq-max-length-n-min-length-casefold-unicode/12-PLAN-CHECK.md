@@ -85,3 +85,11 @@ Question: Issues remain after 2 revision attempts with no progress. Proceed with
 2. Adjust approach
 
 推奨なし。人の回答待ちのため要件完了gate・STATE planned更新・実装・公開には進まない。line checkは終了0、検査errors空、gsd_unpublishedのみ完了後確認pending。
+
+## 再開：現在の計画の受理と終了gate
+
+framework-answers.json G2第3エントリは、直前の同じPhase12停滞gateに対し「Proceed anyway」と回答し、現在の計画の受理を明示した。公式§12に従って既存3計画を採用し、§13へ進む。新計画・再研究・実装は行わない。独立checkerの結果はPassed with override相当であり、BLOCKER 0 / WARNING 1を無警告合格へ書き換えない。
+
+§13の要求coverageはREQ-22/23/24の3/3。D-01〜11は全て計画中に参照され、既存の独立checkerによる照合も保持する。§13aの自動decision gateは既存configで無効のためskipped（決定網羅の自動合格とは呼ばない）。§13eのgap-analysisは要求3/3 covered・block:falseだが、CONTEXT決定抽出0件のformat mismatch advisoryがある。§13bの公式state.planned-phaseを実行し、残存していたPhase09完了表示はPhase12計画終了・実装未着手へ補正した。§13cのROADMAP注記は3waves・updated:false。
+
+全wave両版全回帰、新設試験未測定、nyquist_compliant:false / wave_0_complete:false、先行human_needed・未分類/禁止flag・low OPEN2は維持。自動進行はINITでfalse、かつ依頼は計画限定のため§15の実装起動や設定書換えは行わない。この受理は計画のみで、製品の動作確認・機能受入・人の先行確認完了を意味しない。

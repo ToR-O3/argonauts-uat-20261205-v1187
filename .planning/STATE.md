@@ -1,16 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 09
-status: completed
-stopped_at: Phase 09 complete — all phases complete
-last_updated: "2026-12-07T23:22:13.775Z"
-state_head: ae313dea2e650fa6dbd5eb0be080960b2f8609bb
+current_phase: 12
+current_phase_name: 最大単語長（--max-length）
+status: ready_to_execute
+stopped_at: Phase 12 planning complete — stopped before execution
+last_updated: "2026-12-08T09:33:47.609Z"
+state_head: 40cc62bd69d091b2c389fe4cc5e6a8afaa65d15e
 progress:
-  total_phases: 7
+  total_phases: 8
   completed_phases: 7
-  total_plans: 15
+  total_plans: 18
   completed_plans: 15
-  percent: 100
+  percent: 83
 ---
 
 # Project State
@@ -21,11 +22,11 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 09
+Phase: 12 (最大単語長（--max-length）) — READY TO EXECUTE
 Plan: Not started
-Status: All phases complete
+Status: Ready to execute (3 plans; execution not started)
 
-Progress: [██████████] 100%
+Progress: [████████░░] 83%
 
 ## Accumulated Context
 
@@ -62,6 +63,8 @@ Progress: [██████████] 100%
 - Phase09は実装3/3・技術truth15/15。両版全suite4265 passed / 10 subtests、独立verifierも4265 passed / 10 subtests。09-VERIFICATIONはhuman_needed、09-UATの7項目pending。REQ-19/20/21 FLAGGED・禁止条件・継承人受入・low OPEN2は未解除。マージ時案内へ引継ぎ、phase.completeと次工程は行わない。
 
 ## Decisions
+
+- [Phase 12]: framework-answers.json G2第3エントリの同一停滞gateへの回答「Proceed anyway」に基づき、既存3計画・3waves・6tasksを受理。Nyquist 8bの30秒超WARNING 1件は了承済みとして残し、各waveのPython3.12/3.14全回帰を維持する。REQ-22〜24は3/3計画coverage、D-01〜11は独立checkerの照合と計画参照を確認。自動decision gateは既存設定で無効、post-planning gap分析は要求3/3だが決定抽出0件のformat mismatch advisory。新設試験時間は未測定、nyquist_compliant:falseと先行human_needed・禁止flag・low OPEN2を保持。新計画・製品/試験変更・実装・公開は行わず、計画工程で停止する。
 
 - [Phase 09 replan]: PRD末尾の追加指示をD-19として反映。09-02-02へ入力 `x x y` / `--max-count 1 --format json` / stdout `[{"word": "y", "count": 1}]\n`・stderr空・終了0の試験1ケースだけを追加する計画とし、それ以外の3計画・3waves・契約・全18検証commandは不変更。独立checkerは新規BLOCKER/WARNINGなし、既了承のNyquist 8b WARNING 1件のみ。下記の同一警告への「Proceed anyway」を引き継ぎ警告は保持する。REQ-19〜21は3/3 coverage、D-01〜19は独立checkerで照合（自動decision gateは無効、gap-analysisは決定抽出0件の形式注意）。製品・試験未変更、実装未開始。
 
