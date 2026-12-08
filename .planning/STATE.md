@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 current_phase: 12
 current_phase_name: 最大単語長（--max-length）
-status: ready_to_execute
-stopped_at: Phase 12 planning complete — stopped before execution
-last_updated: "2026-12-08T09:33:47.609Z"
-state_head: 40cc62bd69d091b2c389fe4cc5e6a8afaa65d15e
+status: Executing Phase 12 — 12-01 complete (1/3); human_needed, REQ FLAGGED and low OPEN2 retained
+stopped_at: Completed 12-01-PLAN.md — both runners full 4364 passed / 10 subtests; 12-02/03 and parent gates not executed
+last_updated: "2026-12-08T10:02:09.929Z"
+state_head: 36e2326453e2293667cb8eceddbd8caa719c0723
 progress:
   total_phases: 8
   completed_phases: 7
   total_plans: 18
-  completed_plans: 15
-  percent: 83
+  completed_plans: 16
+  percent: 88
 ---
 
 # Project State
@@ -22,11 +22,11 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 12 (最大単語長（--max-length）) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute (3 plans; execution not started)
+Phase: 12 (最大単語長（--max-length）) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 12 — 12-01 complete (1/3); human_needed, REQ FLAGGED and low OPEN2 retained
 
-Progress: [████████░░] 83%
+Progress: [█████████░] 88%
 
 ## Accumulated Context
 
@@ -46,12 +46,13 @@ Progress: [████████░░] 83%
 | Phase 09 P01 | 746s | 2 tasks | 4 files |
 | Phase 09 P02 | 682s | 2 tasks | 2 files |
 | Phase 09 P03 | 1057s | 2 tasks | 1 files |
+| Phase 12 P01 | 991.6548s | 2 tasks | 4 files |
 
 ## Session
 
-**Last session:** 2026-12-07T23:03:18.578Z
-**Stopped at:** Phase 09 complete — all phases complete
-**Resume file:** .planning/phases/09-r-6b75f5a5-wordfreq-max-count-n-n-n-n-1-min-count/09-UAT.md
+**Last session:** 2026-12-08T10:02:09Z
+**Stopped at:** Completed 12-01-PLAN.md — both runners full 4364 passed / 10 subtests; 12-02/03 and parent gates not executed
+**Resume file:** .planning/phases/12-r-637e51ee-wordfreq-max-length-n-min-length-casefold-unicode/12-01-SUMMARY.md
 
 ### Blockers
 
