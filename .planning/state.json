@@ -37,6 +37,11 @@
       "number": "9",
       "name": "r-6b75f5a5 wordfreq に --max-count N の選択肢を足す。出現回数が N 回より多い単語を結果から外す（ちょうど N 回の単語は残す）。指定しない時の結果は今と同じ。N が 1 より小さい時は、--min-count と同じく分かる",
       "status": "complete"
+    },
+    {
+      "number": "12",
+      "name": "r-637e51ee wordfreq に --max-length N の選択肢を足す。長さ（--min-length と同じく、casefold の後の Unicode のコードポイントの数）が N より長い単語を結果から外す（長さがちょうど N の単語は残",
+      "status": "complete"
     }
   ],
   "next": {
@@ -44,5 +49,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-07T23:22:13.790Z"
+  "updated_at": "2026-12-08T12:21:29.506Z"
 }

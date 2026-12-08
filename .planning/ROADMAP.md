@@ -17,7 +17,7 @@
 | 7. r-b97b2e06 wordfreq に --exclude WORD の選択肢を足す。何回でも指定でき、指定した単語を結果から外す。大文字小文字は区別しない（今の数え方と同じく、そろえてから比べる）。指定しない時の結果は今と同じ。--top と一緒に指定され | 3/3 | Complete    | 2026-12-07 |
 | 8. r-90a78ef7 試験用の main で、プロジェクトの試験（PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q、Python 3.1 | 1/1 | Complete    | 2026-12-08 |
 | 9. r-6b75f5a5 wordfreq に --max-count N の選択肢を足す。出現回数が N 回より多い単語を結果から外す（ちょうど N 回の単語は残す）。指定しない時の結果は今と同じ。N が 1 より小さい時は、--min-count と同じく分かる | 3/3 | Complete    | 2026-12-08 |
-| 12. r-637e51ee wordfreq に --max-length N の選択肢を足す。長さ（--min-length と同じく、casefold の後の Unicode のコードポイントの数）が N より長い単語を結果から外す（長さがちょうど N の単語は残 | 3/3 | In Progress | - |
+| 12. r-637e51ee wordfreq に --max-length N の選択肢を足す。長さ（--min-length と同じく、casefold の後の Unicode のコードポイントの数）が N より長い単語を結果から外す（長さがちょうど N の単語は残 | 3/3 | Complete    | 2026-12-08 |
 
 ### Phase 1: r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち
 
@@ -125,7 +125,7 @@ Plans:
 **Goal:** wordfreq に --max-length N の選択肢を足す。長さ（--min-length と同じく、casefold の後の Unicode のコードポイントの数）が N より長い単語を結果から外す（長さがちょうど N の単語は残
 **Requirements**: REQ-22, REQ-23, REQ-24
 **Depends on:** Phase 9
-**Plans:** 3/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [x] 12-01-PLAN.md
