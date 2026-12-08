@@ -11,6 +11,112 @@ import unittest
 import pytest
 
 
+@pytest.fixture(scope="session")
+def max_length_legacy_repo(tmp_path_factory):
+    """Restore only the six sources from the fixed pre-maximum-length commit."""
+    repo = tmp_path_factory.mktemp("max-length-baseline") / "legacy-product"
+    for name in ("__init__.py", "__main__.py", "aggregator.py", "formatters.py", "sources.py", "tokenizer.py"):
+        relative = "wordfreq/" + name
+        result = subprocess.run(
+            ["git", "show", "01868c4398b998b50a87d174fffe99bd16ca996e:" + relative],
+            cwd=ROOT, capture_output=True, timeout=10,
+        )
+        if result.returncode != 0:
+            pytest.fail(f"Pinned maximum-length baseline unavailable: {relative}: {result.stderr!r}")
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(result.stdout)
+    return repo
+
+
+_MAX_LENGTH_COMPATIBILITY = [
+    pytest.param(("longword longword a", ("--format", "text"), "2\tlongword\n1\ta\n"), id="S04-text"),
+    pytest.param(("longword longword a", ("--format", "json"),
+                  '[{"word": "longword", "count": 2}, {"word": "a", "count": 1}]\n'), id="S04-json"),
+    pytest.param(("Straße STRASSE Σ σ ς", (), "3\tσ\n2\tstrasse\n"), id="unicode-fixed"),
+    pytest.param(("the the z z z b b a", ("--exclude", "THE", "--max-count", "2", "--sort", "word", "--percent"),
+                  "1\ta\t16.67%\n2\tb\t33.33%\n"), id="max-count-word-percent-fixed"),
+    pytest.param(("a a b", ("--t", "1", "--f", "json", "--p", "--s", "word", "--e", "absent"),
+                  '[{"word": "a", "count": 2, "percent": "66.67"}]\n'), id="abbreviations-fixed"),
+    *(pytest.param((None, options, None), id=f"wave_terminal-S05-{fmt}-{percent}-{sort}-{top}-{minimum}-{maximum}-{length}-{exclude}")
+      for fmt in ("text", "json") for percent in (False, True)
+      for sort in (None, "count", "word") for top in (None, 1, 2)
+      for minimum in (None, 1, 2) for maximum in (None, 1, 2)
+      for length in (None, 1, 2) for exclude in (None, "THE")
+      for options in [tuple(["--format", fmt] + (["--percent"] if percent else [])
+                            + [item for flag, value in (("--sort", sort), ("--top", top),
+                               ("--min-count", minimum), ("--max-count", maximum),
+                               ("--min-length", length), ("--exclude", exclude))
+                               if value is not None for item in (flag, str(value))])]),
+    *(pytest.param(("b a a", options, None), id=f"legacy-error-{index}")
+      for index, options in enumerate((
+          *((flag, value) for flag in ("--top", "--min-count", "--max-count", "--min-length")
+            for value in ("0", "abc")),
+          *((flag,) for flag in ("--top", "--min-count", "--max-count", "--min-length")),
+          ("--unknown", "x"), ("--format", "invalid"), ("--sort", "invalid"), ("--exclude",),
+          ("--top", "-５"), ("--min-length", "-1_0"),
+          ("--top", "0", "--max-count", "abc"), ("--min-c", "2"),
+          ("--max-c", "2"), ("--min-l", "2")))),
+    pytest.param(("pear", ("--",), None), id="terminator"),
+    *(pytest.param(("", ("--help",), None), id=f"help-columns-{width}") for width in (20, 40, 80)),
+    pytest.param(("a a b", ("--t=1", "--f=json", "--p", "--s=word", "--ex=absent"), None), id="abbreviations-equals"),
+]
+
+
+@pytest.mark.parametrize("case", _MAX_LENGTH_COMPATIBILITY)
+def test_max_length_compatibility(tmp_path, request, case):
+    import re
+
+    content, options, expected = case
+    path = (tmp_path / "-filename").resolve()
+    if expected is not None:
+        before = content.encode("utf-8")
+        path.write_bytes(before)
+        result = run_cli(path, *options)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+        assert path.read_bytes() == before
+        return
+    # Fixed specification oracles above deliberately do not require Git.
+    legacy = request.getfixturevalue("max_length_legacy_repo")
+    contents = ("", "THE the Straße STRASSE Σ σ ς z z b b a cc longword") if content is None else (content,)
+    for text in contents:
+        before = text.encode("utf-8")
+        path.write_bytes(before)
+        argv = [sys.executable, "-m", "wordfreq", str(path), *options]
+        env = dict(os.environ)
+        if "help-columns-" in request.node.name:
+            env["COLUMNS"] = request.node.name.rsplit("-", 1)[1].rstrip("]")
+            argv = [sys.executable, "-m", "wordfreq", "--help"]
+        elif options == ("--",):
+            argv = [sys.executable, "-m", "wordfreq", "--", str(path)]
+        old = subprocess.run(argv, cwd=legacy, env=env, capture_output=True, timeout=10)
+        new = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, timeout=10)
+        assert path.read_bytes() == before
+        assert new.returncode == old.returncode
+        if options == ("--help",):
+            assert old.returncode == 0 and old.stderr == new.stderr == b""
+            # Match every existing option's complete description, not usage or
+            # just its heading. Only the newly added option block is exempt.
+            sections = []
+            for output in (old.stdout, new.stdout):
+                blocks = re.findall(r"^  (\S.*?)(?=^  \S|\Z)", output.decode(), re.M | re.S)
+                sections.append({block.split()[0]: " ".join(block.split()) for block in blocks})
+            assert "--max-length" not in sections[0] and "--max-length" in sections[1]
+            added = sections[1].pop("--max-length")
+            assert "keep words with length <= N" in added
+            assert sections[0] == sections[1]
+            assert {"-h,", "--top", "--format", "--exclude", "--min-count", "--max-count",
+                    "--min-length", "--sort", "--percent"} <= sections[0].keys()
+        elif old.returncode == 2:
+            assert old.stdout == new.stdout == b""
+            assert new.stderr.splitlines()[-1:] == old.stderr.splitlines()[-1:]
+            assert new.stderr.count(b"wordfreq: error:") == old.stderr.count(b"wordfreq: error:") == 1
+            assert b"Traceback" not in new.stderr + old.stderr
+        else:
+            assert old.returncode == 0 and old.stderr == new.stderr == b""
+            assert new.stdout == old.stdout
+
+
 @pytest.mark.parametrize("columns", [20, 40, 80], ids=lambda value: f"S26-columns-{value}")
 def test_max_length_help_contract(monkeypatch, capsys, columns):
     from unittest.mock import Mock
