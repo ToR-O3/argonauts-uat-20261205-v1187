@@ -86,7 +86,7 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
-        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count", "--max-length"}]
+        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count", "--max-length", "--reverse"}]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -140,6 +140,12 @@ def build_parser() -> argparse.ArgumentParser:
               "rounded half up to 2 decimal places; extra text column with %%; "
               "JSON percent string without %%"),
     )
+    parser.add_argument(
+        "--reverse", action="store_true", default=False,
+        help=("no value; disabled by default; full option name only; finally reverse "
+              "after --exclude, --min-count, --max-count, --min-length, --max-length, "
+              "--top and --sort; text and JSON; percent values and denominator unchanged"),
+    )
     return parser
 
 
@@ -172,6 +178,8 @@ def main(argv: list[str] | None = None) -> None:
     pairs = top_words(maximum_length_filtered_counts, args.top)
     if args.sort == "word":
         pairs = sorted(pairs, key=lambda wc: wc[0])
+    if args.reverse:
+        pairs = list(reversed(pairs))
     formatter = format_json if args.format == "json" else format_text
     output = formatter(pairs, total_count=total_count) if args.percent else formatter(pairs)
     sys.stdout.write(output)
