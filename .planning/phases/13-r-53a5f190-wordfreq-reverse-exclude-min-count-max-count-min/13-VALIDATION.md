@@ -30,19 +30,31 @@ created: "2026-12-09"
 
 ## Per-Task Verification Map
 
-計画担当が確定タスクIDとコマンドへ同期する。下記新node群は未作成の予定であり、現時点の実在nodeではない。
+3 PLAN / 3 waves / 6 tasksへ同期済み。新nodeは未作成で全行pending。実装担当が作成してからRED/GREEN・実収集数・時間を測定する。各PLANのautomated直後にfails_whenを明示し、0件選択・skip/xfail・必要param欠落も失敗とする。
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| tracer（計画時確定） | 01 | 1 | REQ-25,REQ-27 | T-13-01（計画時確定） | top/sort後だけの新list反転、入力・分母不変 | CLI e2e + spy | 上記prefixで新reverse output nodeを明示選択 | ❌ W0/実装で追加 | pending |
-| parser（計画時確定） | 計画時確定 | 計画時確定 | REQ-25,REQ-27 | T-13-02（計画時確定） | 完全名限定・help/エラー優先・未読 | parser + e2e | 上記prefixで新reverse parser nodeを明示選択 | ❌ 実装で追加 | pending |
-| help（計画時確定） | 計画時確定 | 計画時確定 | REQ-26,REQ-27 | — | 既存説明を保持、入力なしhelp | integration | 新reverse help nodeと既存help-columns幅20/40/80 | 旧node既存、新node追加 | pending |
-| compatibility/fault（計画時確定） | 計画時確定 | 計画時確定 | REQ-25,REQ-27 | T-13-03（計画時確定） | 変更直前pin・隔離故障・原本不変 | differential + fault | 新reverse compatibility/fault node、full suite | ❌ 新fixture/node追加 | pending |
+| 13-01-01 | 01 | 1 | REQ-25,REQ-26,REQ-27 | T-13-01,T-13-02 | 最終反転・入力不要help・旧help限定保守・固定pin | CLI e2e + help | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-01-01" tests/test_reverse.py::test_reverse_tracer tests/test_reverse.py::test_reverse_help_contract tests/test_cli.py::test_max_length_compatibility -k 'test_reverse_tracer or test_reverse_help_contract or help-columns'` | tests/test_cli.py既存、新file/nodeをこのtaskで作成 | pending |
+| 13-01-02 | 01 | 1 | REQ-25,REQ-27 | T-13-01 | 完全名・終了優先順・値位置・旧省略形・未読 | parser + e2e | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-01-02" tests/test_reverse.py::test_reverse_parser tests/test_reverse.py::test_reverse_existing_arguments tests/test_cli.py::test_max_length_help_order tests/test_cli.py::test_sort_help_error_precedence tests/test_cli.py::test_exclude_legacy_parser_boundaries` | 新nodeはこのtaskで作成、旧guard既存 | pending |
+| 13-02-01 | 02 | 2 | REQ-25,REQ-27 | T-13-03 | 全AND・分母8/25.00・原本不変 | CLI e2e | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-02-01" tests/test_reverse.py::test_reverse_tracer tests/test_reverse.py::test_reverse_composition` | 先行tracer再利用、新nodeはこのtaskで作成 | pending |
+| 13-02-02 | 02 | 2 | REQ-25,REQ-27 | T-13-03,T-13-04 | 空/入力失敗分離・上流不変・無指定identity | CLI e2e + spy | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-02-02" tests/test_reverse.py::test_reverse_output tests/test_reverse.py::test_reverse_empty_single tests/test_reverse.py::test_reverse_input_errors tests/test_reverse.py::test_reverse_pipeline tests/test_cli.py::test_max_length_pipeline` | 新nodeはこのtaskで作成、旧pipeline既存 | pending |
+| 13-03-01 | 03 | 3 | REQ-25,REQ-26,REQ-27 | T-13-05 | 固定6source独立比較・全直積・help残余完全一致 | differential | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-01-quick" tests/test_reverse.py::test_reverse_compatibility -k 'not wave_terminal'` / 全直積commandは下記 | pin fixtureは01-01で作成、比較nodeはこのtaskで作成 | pending |
+| 13-03-02 | 03 | 3 | REQ-25,REQ-26,REQ-27 | T-13-06 | 7故障・同node復元・全Scenario・実原本不変 | isolated fault + trace | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-02" tests/test_reverse.py::test_reverse_faults tests/test_reverse.py::test_reverse_scenario_traceability` | 新harness/nodeはこのtaskで作成 | pending |
+
+### Long-running task/wave gates（quickと区別）
+
+- 13-03-01完了前の全互換: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-01-all" tests/test_reverse.py::test_reverse_compatibility`
+- Wave1 full: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-wave1-full"`
+- Wave2 full: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-wave2-full"`
+- Wave3/phase full: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-wave3-full" --junitxml="$TMPDIR/phase13-wave3-full.xml"`
+
+非0終了・0件選択・failure/error/skip/xfail・旧node消失・必要Scenario node/実JUnit欠落は失敗。全gate未実行。shell構文は計画時bash -n exit0、新test本体は未作成。全3 PLANのfrontmatter/structure validは独立checker合格や実装成功ではない。全30見出し→固定期待値/node対応とsource auditは13-SOURCE-AUDIT.mdを参照。
+T-13-SCは全PLAN共通でinstallなし。high以上の未緩和所見はblocking。既存low OPEN2は未解除。
 
 ## Wave 0 Requirements
 
 - [ ] 製品変更前の6sourceを固定pinし、取得成功を検証。既存旧fixtureを置換しない。
-- [ ] 新reverseの出力/parser/help/省略互換/故障試験を実装タスク内で先に書きREDを確認。
+- [ ] 新reverse試験を各タスク内で先に書く。13-01-01の新製品動作は有効なAssertionError RED→GREENを確認し、先行tracerで既実現の境界/互換試験は初回GREENと13-03の隔離故障REDを区別して記録する。
 - [ ] 30 ScenarioとD-01〜D-11を確定試験nodeとtaskへ対応付ける。
 - 既存3.12試験環境は実在し新frameworkは不要。3.14ではpytest未導入を確認済み。両版保証を勝手に追加せず、追加するなら環境準備と実測が必要。
 
