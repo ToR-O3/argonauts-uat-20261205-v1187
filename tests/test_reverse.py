@@ -246,3 +246,243 @@ def test_reverse_existing_arguments(tmp_path, monkeypatch, capsys, kind, options
     else:
         assert_reverse_rows(run_reverse_cli(path, *options), "text", False, [("reverse", 2, ""), ("pear", 1, "")])
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True], ids=["plain", "percent"])
+@pytest.mark.parametrize("sort", [None, "count", "word"], ids=["default", "count", "word"])
+@pytest.mark.parametrize("content,options,count_rows,word_rows", [
+    pytest.param("zebra zebra zebra beta beta alpha alpha", ("--top", "3"),
+                 [("beta", 2, "28.57"), ("alpha", 2, "28.57"), ("zebra", 3, "42.86")],
+                 [("zebra", 3, "42.86"), ("beta", 2, "28.57"), ("alpha", 2, "28.57")], id="S02-tie-top3"),
+    pytest.param("zebra zebra zebra beta beta alpha", ("--top", "2"),
+                 [("beta", 2, "33.33"), ("zebra", 3, "50.00")],
+                 [("zebra", 3, "50.00"), ("beta", 2, "33.33")], id="S05-top2-no-alpha"),
+    pytest.param("éclair zebra ångström Alpha", (),
+                 [("éclair", 1, "25.00"), ("ångström", 1, "25.00"), ("zebra", 1, "25.00"), ("alpha", 1, "25.00")],
+                 [("éclair", 1, "25.00"), ("ångström", 1, "25.00"), ("zebra", 1, "25.00"), ("alpha", 1, "25.00")],
+                 id="S06-unicode-codepoints"),
+    pytest.param("zebra zebra beta alpha", ("--top", "2"),
+                 [("alpha", 1, "25.00"), ("zebra", 2, "50.00")],
+                 [("zebra", 2, "50.00"), ("alpha", 1, "25.00")], id="S16-tie-boundary-no-beta"),
+    pytest.param("a b b c c d d e e f f g g h h i i j j k k", (),
+                 [(word, 2, "9.52") for word in ("k", "j", "i", "h", "g", "f", "e", "d", "c", "b")],
+                 [(word, 2, "9.52") for word in ("k", "j", "i", "h", "g", "f", "e", "d", "c", "b")],
+                 id="S17-default10-no-a"),
+    pytest.param("zebra zebra zebra beta beta alpha", ("--top", "2"),
+                 [("beta", 2, "33.33"), ("zebra", 3, "50.00")],
+                 [("zebra", 3, "50.00"), ("beta", 2, "33.33")], id="S18-complete-output"),
+])
+def test_reverse_output(tmp_path, output_format, percent, sort, content, options, count_rows, word_rows):
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    argv = [str(path), *options, "--reverse", "--format", output_format]
+    if sort is not None:
+        argv += ["--sort", sort]
+    if percent:
+        argv.append("--percent")
+    assert_reverse_rows(run_reverse_cli(*argv), output_format, percent,
+                        word_rows if sort == "word" else count_rows)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True], ids=["plain", "percent"])
+@pytest.mark.parametrize("sort", [None, "count", "word"], ids=["default", "count", "word"])
+@pytest.mark.parametrize("content,options,rows", [
+    pytest.param("", (), [], id="S20-empty-input"),
+    pytest.param("   !!!", (), [], id="S20-symbols-only"),
+    pytest.param("a A", ("--exclude", "A"), [], id="S20-all-excluded"),
+    pytest.param("a bb ccc", ("--min-count", "2"), [], id="S20-all-outside-count"),
+    pytest.param("z z a", ("--min-count", "3", "--max-count", "2"), [], id="S20-inverted-count"),
+    pytest.param("a bb ccc", ("--min-length", "3", "--max-length", "2"), [], id="S20-inverted-length"),
+    pytest.param("z z a", ("--top", "1"), [("z", 2, "66.67")], id="S21-single-top1"),
+])
+def test_reverse_empty_single(tmp_path, output_format, percent, sort, content, options, rows):
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    argv = [str(path), *options, "--format", output_format]
+    if sort is not None:
+        argv += ["--sort", sort]
+    if percent:
+        argv.append("--percent")
+    result = run_reverse_cli(*argv, "--reverse")
+    assert_reverse_rows(result, output_format, percent, rows)
+    if not rows:
+        assert result.stdout == ("" if output_format == "text" else "[]\n")
+    else:
+        ordinary = run_reverse_cli(*argv)
+        assert_reverse_rows(ordinary, output_format, percent, [("z", 2, "66.67")])
+        assert (ordinary.stdout, ordinary.stderr, ordinary.returncode) == (result.stdout, result.stderr, result.returncode)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True], ids=["plain", "percent"])
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["S27-missing", "S27-invalid-utf8"])
+@pytest.mark.parametrize("inverted_counts", [False, True], ids=["length-inverted", "both-inverted"])
+def test_reverse_input_errors(tmp_path, monkeypatch, capsys, output_format, percent, invalid_utf8, inverted_counts):
+    from wordfreq.__main__ import FileSource, main
+
+    path = tmp_path / "input.txt"
+    before = b"hello\xff"
+    if invalid_utf8:
+        path.write_bytes(before)
+    argv = [str(path), "--reverse", "--min-length", "3", "--max-length", "2", "--format", output_format]
+    if inverted_counts:
+        argv += ["--min-count", "3", "--max-count", "2"]
+    if percent:
+        argv.append("--percent")
+    result = run_reverse_cli(*argv)
+    assert type(result.returncode) is int and result.returncode == 1
+    assert result.stdout == ""
+    assert len(result.stderr.splitlines()) == 1 and result.stderr.strip()
+    assert str(path) in result.stderr and "Traceback" not in result.stderr
+    if invalid_utf8:
+        assert "utf-8" in result.stderr and "decode" in result.stderr
+    else:
+        assert "No such file" in result.stderr
+    # Wrap real acquisition: the error must originate in the source, not a mock output.
+    read = Mock(wraps=FileSource(str(path)).read_text)
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (1, "", result.stderr)
+    read.assert_called_once_with()
+    if invalid_utf8:
+        assert path.read_bytes() == before
+    else:
+        assert not path.exists()
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["ordinary", "reverse"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True], ids=["plain", "percent"])
+@pytest.mark.parametrize("sort", [None, "count", "word"], ids=["default", "count", "word"])
+def test_reverse_pipeline(tmp_path, monkeypatch, capsys, reverse, output_format, percent, sort):
+    import builtins
+    from collections import Counter
+    import wordfreq.__main__ as cli
+
+    calls, values, snapshots = [], {}, {}
+    expected = {
+        "count_words": Counter({"the": 2, "long": 3, "zz": 2, "bb": 2, "a": 1, "xx": 4}),
+        "exclude_counts": Counter({"long": 3, "zz": 2, "bb": 2, "a": 1, "xx": 4}),
+        "filter_min_count": Counter({"long": 3, "zz": 2, "bb": 2, "xx": 4}),
+        "filter_max_count": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "filter_by_length": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "filter_max_length": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "top_words": [("long", 3), ("bb", 2)],
+    }
+    originals = {name: getattr(cli, name) for name in expected}
+    predecessors = {"exclude_counts": "count_words", "filter_min_count": "exclude_counts",
+                    "filter_max_count": "filter_min_count", "filter_by_length": "filter_max_count",
+                    "filter_max_length": "filter_by_length", "top_words": "filter_max_length"}
+    limits = {"filter_min_count": 2, "filter_max_count": 3, "filter_by_length": 2,
+              "filter_max_length": 4, "top_words": 2}
+    tokens_real, total_real = cli.iter_tokens, cli.total_words
+    formatter_name = "format_json" if output_format == "json" else "format_text"
+    formatter_real = getattr(cli, formatter_name)
+    before = b"the the long long long zz zz bb bb a xx xx xx xx"
+
+    def tokens(text):
+        calls.append("tokens")
+        assert text == before.decode("utf-8")
+        values["tokens"] = tokens_real(text)
+        return values["tokens"]
+
+    def wrap(name):
+        def spy(*args):
+            calls.append(name)
+            if name == "count_words":
+                assert args == (values["tokens"],)
+            else:
+                assert args[0] is values[predecessors[name]]
+                assert len(args) == 2
+                assert args[1] == (frozenset({"the"}) if name == "exclude_counts" else limits[name])
+            result = originals[name](*args)
+            assert result == expected[name]
+            if isinstance(result, Counter):
+                assert type(result) is Counter
+                assert all(result is not prior for prior in values.values() if isinstance(prior, Counter))
+            else:
+                assert type(result) is list
+            values[name] = result
+            snapshots[name] = result.copy()
+            return result
+        return spy
+
+    def total(counts):
+        calls.append("total")
+        assert percent and counts is values["exclude_counts"]
+        values["total"] = total_real(counts)
+        assert values["total"] == 12
+        return values["total"]
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert sort == "word" and pairs is values["top_words"]
+        values["display"] = builtins.sorted(pairs, key=key)
+        assert values["display"] == [("bb", 2), ("long", 3)]
+        assert values["display"] is not pairs
+        snapshots["display"] = values["display"].copy()
+        return values["display"]
+
+    def formatter(pairs, **kwargs):
+        calls.append("formatter")
+        upstream = values["display"] if sort == "word" else values["top_words"]
+        assert type(pairs) is list
+        if reverse:
+            assert pairs is not upstream and pairs is not values["top_words"]
+            assert pairs == ([("long", 3), ("bb", 2)] if sort == "word" else [("bb", 2), ("long", 3)])
+        else:
+            assert pairs is upstream
+            assert pairs == ([("bb", 2), ("long", 3)] if sort == "word" else [("long", 3), ("bb", 2)])
+        assert kwargs == ({"total_count": 12} if percent else {})
+        if percent:
+            assert kwargs["total_count"] is values["total"]
+        return formatter_real(pairs, **kwargs)
+
+    for name in expected:
+        monkeypatch.setattr(cli, name, wrap(name))
+    monkeypatch.setattr(cli, "iter_tokens", tokens)
+    monkeypatch.setattr(cli, "total_words", total)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    monkeypatch.setattr(cli, formatter_name, formatter)
+    unused = Mock(side_effect=AssertionError("only the chosen common formatter may run"))
+    monkeypatch.setattr(cli, "format_text" if output_format == "json" else "format_json", unused)
+    path = tmp_path / "input.txt"
+    path.write_bytes(before)
+    read = Mock(wraps=cli.FileSource(str(path)).read_text)
+    monkeypatch.setattr(cli.FileSource, "read_text", read)
+    argv = [str(path), "--exclude", "THE", "--min-count", "2", "--max-count", "3", "--min-length", "2",
+            "--max-length", "4", "--top", "2", "--format", output_format]
+    if sort is not None:
+        argv += ["--sort", sort]
+    if percent:
+        argv.append("--percent")
+    if reverse:
+        argv.append("--reverse")
+    with pytest.raises(SystemExit) as exited:
+        cli.main(argv)
+    captured = capsys.readouterr()
+    if reverse:
+        rows = ([("long", 3, "25.00"), ("bb", 2, "16.67")] if sort == "word" else
+                [("bb", 2, "16.67"), ("long", 3, "25.00")])
+    else:
+        rows = ([("bb", 2, "16.67"), ("long", 3, "25.00")] if sort == "word" else
+                [("long", 3, "25.00"), ("bb", 2, "16.67")])
+    assert_reverse_rows(subprocess.CompletedProcess([], exited.value.code, captured.out, captured.err),
+                        output_format, percent, rows)
+    assert calls == (["tokens", "count_words", "exclude_counts"] + (["total"] if percent else []) +
+                     ["filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words"] +
+                     (["sort"] if sort == "word" else []) + ["formatter"])
+    assert all(values[name] == saved for name, saved in snapshots.items())
+    assert all(values[name] == result for name, result in expected.items())
+    unused.assert_not_called()
+    read.assert_called_once_with()
+    assert path.read_bytes() == before
