@@ -67,6 +67,30 @@ def test_reverse_tracer(tmp_path, output_format, sort, rows):
                         output_format, False, rows)
     assert path.read_bytes() == before
 
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("content,options,rows", [
+    pytest.param("a a bb bb cc cc ddd ddd eeee eeee ff ff ff",
+                 ("--exclude", "BB", "--min-count", "2", "--max-count", "2", "--min-length", "2",
+                  "--max-length", "3", "--top", "2"),
+                 [("ddd", 2, ""), ("cc", 2, "")], id="S15-all-conditions-top2"),
+    pytest.param("the the long long long bb bb cc cc a",
+                 ("--exclude", "THE", "--min-count", "2", "--max-count", "2", "--min-length", "2",
+                  "--max-length", "2", "--top", "2", "--sort", "word", "--percent"),
+                 [("cc", 2, "25.00"), ("bb", 2, "25.00")], id="S19-total8-word-percent"),
+])
+def test_reverse_composition(tmp_path, output_format, content, options, rows):
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    result = run_reverse_cli(path, *options, "--reverse", "--format", output_format)
+    assert_reverse_rows(result, output_format, "--percent" in options, rows)
+    if "--percent" in options:
+        assert result.stdout == ("2\tcc\t25.00%\n2\tbb\t25.00%\n" if output_format == "text" else
+                                 '[{"word": "cc", "count": 2, "percent": "25.00"}, {"word": "bb", "count": 2, "percent": "25.00"}]\n')
+    assert path.read_bytes() == before
+
+
 def assert_reverse_no_read(options, code, diagnostic, monkeypatch, capsys):
     from wordfreq.__main__ import FileSource, main
 
