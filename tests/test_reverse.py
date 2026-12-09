@@ -581,3 +581,178 @@ def test_reverse_pipeline(tmp_path, monkeypatch, capsys, reverse, output_format,
     unused.assert_not_called()
     read.assert_called_once_with()
     assert path.read_bytes() == before
+
+
+def assert_reverse_fault_copy(tmp_path, replacements, targets):
+    """Run exact fixed-oracle nodes GREEN / assertion RED / restored GREEN in isolation."""
+    import ast
+    import datetime
+    import shutil
+    import time
+    import xml.etree.ElementTree as ET
+
+    originals = {path: path.read_bytes() for path in (ROOT / "wordfreq").glob("*.py")}
+    test = ROOT / "tests/test_reverse.py"
+    originals[test] = test.read_bytes()
+    repo = tmp_path / "product-copy"
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+               "--basetemp=" + str(tmp_path / "nested"), "--junitxml=" + str(tmp_path / "result.xml"), *targets]
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    assert not env.get("PYTEST_ADDOPTS")
+    records, names = [], None
+    saved_inputs = {}
+    try:
+        for source, before in originals.items():
+            dest = repo / source.relative_to(ROOT)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(before)
+        cli = repo / "wordfreq/__main__.py"
+        original = cli.read_bytes()
+        mutated = original.decode("utf-8")
+        for old, new in replacements:
+            assert old != new and mutated.count(old) == 1, old
+            mutated = mutated.replace(old, new)
+        ast.parse(mutated)
+        for stage, expected_exit in (("baseline", 0), ("fault", 1), ("restored", 0)):
+            cli.write_bytes(mutated.encode("utf-8") if stage == "fault" else original)
+            started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            tick = time.monotonic()
+            result = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True)
+            elapsed = time.monotonic() - tick
+            (tmp_path / (stage + ".log")).write_text(result.stdout + result.stderr, encoding="utf-8")
+            report = tmp_path / "result.xml"
+            assert report.is_file(), result.stdout + result.stderr
+            shutil.copy2(report, tmp_path / (stage + ".xml"))
+            evidence = ET.parse(report).getroot()
+            cases = evidence.findall(".//testcase")
+            failures = evidence.findall(".//failure")
+            current = {(case.get("classname"), case.get("name")) for case in cases}
+            expected_names = {("tests.test_reverse", target.split("::", 1)[1]) for target in targets}
+            records.append(dict(stage=stage, command=command, cwd=str(repo), started=started, elapsed=elapsed,
+                                exitCode=result.returncode, nodes=sorted(current), tests=len(cases), failures=len(failures)))
+            (tmp_path / "runs.json").write_text(json.dumps(records, indent=2), encoding="utf-8")
+            assert result.returncode == expected_exit, result.stdout + result.stderr
+            assert len(cases) == len(current) == len(targets)
+            assert current == expected_names
+            assert not evidence.findall(".//error") and not evidence.findall(".//skipped")
+            if stage == "baseline":
+                names = current
+                saved_inputs = {p.relative_to(tmp_path / "nested"): p.read_bytes()
+                                for p in (tmp_path / "nested").rglob("input.txt")}
+                # No-read parser targets deliberately do not create an input file.
+                assert saved_inputs or all("::test_reverse_parser[" in target for target in targets)
+            assert current == names
+            assert {p.relative_to(tmp_path / "nested"): p.read_bytes()
+                    for p in (tmp_path / "nested").rglob("input.txt")} == saved_inputs
+            if stage == "fault":
+                assert len(failures) == len(targets)
+                assert all("AssertionError" in (failure.text or "") and
+                           "assert " in (failure.text or "") for failure in failures)
+                assert all("assert_reverse_rows" in (failure.text or "") or
+                           "assert_reverse_no_read" in (failure.text or "") for failure in failures)
+            else:
+                assert not failures
+                assert cli.read_bytes() == original
+    finally:
+        if (repo / "wordfreq/__main__.py").exists():
+            (repo / "wordfreq/__main__.py").write_bytes(originals[ROOT / "wordfreq/__main__.py"])
+        assert all(source.read_bytes() == before for source, before in originals.items())
+        assert all((repo / source.relative_to(ROOT)).read_bytes() == before for source, before in originals.items())
+
+
+@pytest.mark.parametrize("mutation", ["M1", "M2", "M3", "M4", "M5", "M6", "M7"])
+def test_reverse_faults(tmp_path, mutation):
+    end = "    if args.reverse:\n        pairs = list(reversed(pairs))\n"
+    sort = '    if args.sort == "word":\n        pairs = sorted(pairs, key=lambda wc: wc[0])\n'
+    mutations = {
+        "M1": ([("pairs = top_words(maximum_length_filtered_counts, args.top)",
+                  "pairs = list(reversed(top_words(maximum_length_filtered_counts, len(maximum_length_filtered_counts))))[:args.top]"),
+                 (end, "")], ["tests/test_reverse.py::test_reverse_tracer[S18-default-text]",
+                               "tests/test_reverse.py::test_reverse_tracer[S18-default-json]"]),
+        "M2": ([(sort + end, end + sort)], ["tests/test_reverse.py::test_reverse_tracer[S05-word-text]",
+                                                          "tests/test_reverse.py::test_reverse_tracer[S05-word-json]"]),
+        "M3": ([(end, '    for _ in range((sys.argv[1:] if argv is None else argv).count("--reverse")):\n'
+                       '        pairs = list(reversed(pairs))\n')],
+                ["tests/test_reverse.py::test_reverse_parser[S07-repeat-2]"]),
+        "M4": ([("output = formatter(pairs, total_count=total_count) if args.percent else formatter(pairs)",
+                  "output = formatter(pairs, total_count=sum(count for _, count in pairs)) if args.percent else formatter(pairs)")],
+                ["tests/test_reverse.py::test_reverse_composition[S19-total8-word-percent-text]",
+                 "tests/test_reverse.py::test_reverse_composition[S19-total8-word-percent-json]"]),
+        "M5": ([(', "--max-length", "--reverse"}', ', "--max-length"}')],
+                ["tests/test_reverse.py::test_reverse_parser[S10---rev]"]),
+        "M6": ([("    args = parser.parse_args(argv)",
+                  '    if "--rev" in (sys.argv[1:] if argv is None else argv):\n'
+                  '        parser.error("unrecognized arguments: --rev")\n'
+                  '    args = parser.parse_args(argv)')],
+                ["tests/test_reverse.py::test_reverse_parser[S11-rev-help]"]),
+        "M7": ([('WordfreqParser(prog="wordfreq", formatter_class=ExclusionHelpFormatter)',
+                  'WordfreqParser(prog="wordfreq", formatter_class=ExclusionHelpFormatter, allow_abbrev=False)')],
+                ["tests/test_reverse.py::test_reverse_existing_arguments[S23---so-json-percent]"]),
+    }
+    assert_reverse_fault_copy(tmp_path, *mutations[mutation])
+
+
+# Verbatim headings in canonical order, not approximate descriptions or inferred requirements.
+REVERSE_SCENARIOS = {
+    "S01": ("既定値と明示 count の一致", ("test_reverse_compatibility",)),
+    "S02": ("既定順と count の最終反転", ("test_reverse_output",)),
+    "S03": ("選択済みの語を昇順表示", ("test_reverse_compatibility",)),
+    "S04": ("非 ASCII 文字も符号位置順に並ぶ", ("test_reverse_compatibility",)),
+    "S05": ("単語順の反転と上位選択の分離", ("test_reverse_tracer", "test_reverse_output")),
+    "S06": ("非 ASCII の逆順", ("test_reverse_output",)),
+    "S07": ("反復は一度の指定と同じ", ("test_reverse_parser",)),
+    "S08": ("等号形式の値を拒否", ("test_reverse_parser",)),
+    "S09": ("値付き指定とhelpは処理順による", ("test_reverse_parser",)),
+    "S10": ("一意な短縮形も拒否", ("test_reverse_parser",)),
+    "S11": ("短縮形があってもhelpは終了できる", ("test_reverse_parser",)),
+    "S12": ("選択肢エラーが短縮形より優先", ("test_reverse_parser",)),
+    "S13": ("短縮形とファイル名欠落", ("test_reverse_parser",)),
+    "S14": ("短縮形が数値下限より優先", ("test_reverse_parser",)),
+    "S15": ("全絞り込みとの共通部分を先に選ぶ", ("test_reverse_composition",)),
+    "S16": ("同頻度の選択境界を変えない", ("test_reverse_output",)),
+    "S17": ("既定件数で選んだ列だけを反転", ("test_reverse_output",)),
+    "S18": ("両形式の具体出力", ("test_reverse_tracer", "test_reverse_output")),
+    "S19": ("割合は絞り込みや反転で変わらない", ("test_reverse_composition",)),
+    "S20": ("空結果を変えない", ("test_reverse_empty_single",)),
+    "S21": ("1件結果を変えない", ("test_reverse_empty_single",)),
+    "S22": ("省略時の回帰照合", ("test_reverse_compatibility",)),
+    "S23": ("既存省略形と完全名限定", ("test_reverse_existing_arguments",)),
+    "S24": ("値の位置の逆順指定は値欠落", ("test_reverse_existing_arguments",)),
+    "S25": ("逆順名と同じ除外値は等号で渡す", ("test_reverse_existing_arguments",)),
+    "S26": ("引数終端後はファイル名", ("test_reverse_existing_arguments",)),
+    "S27": ("入力失敗を空結果で隠さない", ("test_reverse_input_errors",)),
+    "S28": ("入力なしで逆順の用途を読む", ("test_reverse_help_contract",)),
+    "S29": ("既存help互換比較の限定保守", ("test_reverse_compatibility",)),
+    "S30": ("具体的な期待値で誤りを検出", ("test_reverse_faults",)),
+}
+
+
+def test_reverse_scenario_traceability(tmp_path):
+    import datetime
+    import time
+
+    spec = ROOT / "openspec/changes/r-53a5f190/specs/result-ordering/spec.md"
+    headings = re.findall(r"^#### Scenario: (.+)$", spec.read_text(encoding="utf-8"), re.M)
+    assert len(headings) == len(set(headings)) == len(REVERSE_SCENARIOS) == 30
+    assert headings == [value[0] for value in REVERSE_SCENARIOS.values()]
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only",
+               "tests/test_reverse.py", "tests/test_cli.py::test_max_length_compatibility"]
+    started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    tick = time.monotonic()
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    (tmp_path / "collection.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+    nodes = [line for line in result.stdout.splitlines() if line.startswith("tests/") and "::" in line]
+    (tmp_path / "collection.json").write_text(json.dumps(dict(command=command, cwd=str(ROOT), started=started,
+        elapsed=time.monotonic()-tick, exitCode=result.returncode, nodes=nodes), indent=2), encoding="utf-8")
+    assert result.returncode == 0 and nodes and len(nodes) == len(set(nodes))
+    mapping = {}
+    for sid, (heading, functions) in REVERSE_SCENARIOS.items():
+        matched = [node for node in nodes if node.split("::", 1)[1].split("[", 1)[0] in functions and
+                   (sid == "S30" or re.search(r"(?:\[|-)" + sid + r"(?:-|\])", node))]
+        assert matched, (sid, heading)
+        if sid == "S29":
+            old = [node for node in nodes if node.startswith("tests/test_cli.py::test_max_length_compatibility[help-columns-")]
+            assert len(old) == 3
+            matched += old
+        mapping[sid] = dict(heading=heading, nodes=matched)
+    (tmp_path / "scenario-nodes.json").write_text(json.dumps(mapping, ensure_ascii=False, indent=2), encoding="utf-8")

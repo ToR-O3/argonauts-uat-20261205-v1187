@@ -56,7 +56,7 @@ flowchart TD
 | AD-11 | 包含最大回数 | 省略None、逆転でも入力取得、既存検査順 |
 | AD-12 | 包含最大長 | casefold後の長さ、省略None、既存API・検査・入力順 |
 
-親の「逆順は別依頼時のみ再検討」というDeferredは、今回の明示依頼・PRD Change boundary・[仕様差分](../../../openspec/changes/r-53a5f190/specs/result-ordering/spec.md)により、`--reverse` 指定時の最終反転だけを追加対象とする。親AD-1・AD-2・AD-7が定める選択と既定/count/word整列を先に完了し、その後の拡張をAD-401で固定する。親の既存sortそのものは再定義せず、他の順序や省略時には拡張しない。未解消の権限衝突はない。
+親の「逆順は別依頼時のみ再検討」というDeferredは、今回の明示依頼・PRD Change boundary・[仕様差分](../../../openspec/changes/archive/2026-12-10-r-53a5f190/specs/result-ordering/spec.md)により、`--reverse` 指定時の最終反転だけを追加対象とする。親AD-1・AD-2・AD-7が定める選択と既定/count/word整列を先に完了し、その後の拡張をAD-401で固定する。親の既存sortそのものは再定義せず、他の順序や省略時には拡張しない。未解消の権限衝突はない。
 
 ## Invariants & Rules
 
