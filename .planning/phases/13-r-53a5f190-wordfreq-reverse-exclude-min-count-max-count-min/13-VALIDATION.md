@@ -1,7 +1,7 @@
 ---
 phase: "13"
 slug: "r-53a5f190-wordfreq-reverse-exclude-min-count-max-count-min"
-status: draft
+status: validated
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-12-09"
@@ -9,7 +9,7 @@ created: "2026-12-09"
 
 # Phase 13 — Validation Strategy
 
-> 計画時の検証契約。新しい逆順機能の実装・検証完了を宣言しない。
+> 実行後Nyquist監査: validated (PARTIAL)。以下の計画時契約は履歴として保持し、実測とI1例外は末尾へ記録する。全適合・人の受入・監査完了を宣言しない。
 
 ## Test Infrastructure
 
@@ -36,16 +36,16 @@ created: "2026-12-09"
 
 ## Per-Task Verification Map
 
-3 PLAN / 3 waves / 6 tasksへ同期済み。新nodeは未作成で全行pending。実装担当が作成してからRED/GREEN・実収集数・時間を測定する。各PLANのautomated直後にfails_whenを明示し、0件選択・skip/xfail・必要param欠落も失敗とする。
+3 PLAN / 3 waves / 6 tasks。下表のcommandは計画時の契約を保持する。実行後の状態は末尾の「Execution Validation」に記録した。I1の同じNyquist問いへの回答 `Skip — mark manual-only` を適用し、13-03-02最終証拠監査だけを手動確認へ移した。試験のGREENと監査完了を区別する。
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 13-01-01 | 01 | 1 | REQ-25,REQ-26,REQ-27 | T-13-01,T-13-02 | 最終反転・入力不要help・旧help限定保守・固定pin | CLI e2e + help | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-01-01" tests/test_reverse.py::test_reverse_tracer tests/test_reverse.py::test_reverse_help_contract tests/test_cli.py::test_max_length_compatibility -k 'test_reverse_tracer or test_reverse_help_contract or help-columns'` | tests/test_cli.py既存、新file/nodeをこのtaskで作成 | pending |
-| 13-01-02 | 01 | 1 | REQ-25,REQ-27 | T-13-01 | 完全名・終了優先順・値位置・旧省略形・未読 | parser + e2e | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-01-02" tests/test_reverse.py::test_reverse_parser tests/test_reverse.py::test_reverse_existing_arguments tests/test_cli.py::test_max_length_help_order tests/test_cli.py::test_sort_help_error_precedence tests/test_cli.py::test_exclude_legacy_parser_boundaries` | 新nodeはこのtaskで作成、旧guard既存 | pending |
-| 13-02-01 | 02 | 2 | REQ-25,REQ-27 | T-13-03 | 全AND・分母8/25.00・原本不変 | CLI e2e | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-02-01" tests/test_reverse.py::test_reverse_tracer tests/test_reverse.py::test_reverse_composition` | 先行tracer再利用、新nodeはこのtaskで作成 | pending |
-| 13-02-02 | 02 | 2 | REQ-25,REQ-27 | T-13-03,T-13-04 | 空/入力失敗分離・上流不変・無指定identity | CLI e2e + spy | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-02-02" tests/test_reverse.py::test_reverse_output tests/test_reverse.py::test_reverse_empty_single tests/test_reverse.py::test_reverse_input_errors tests/test_reverse.py::test_reverse_pipeline tests/test_cli.py::test_max_length_pipeline` | 新nodeはこのtaskで作成、旧pipeline既存 | pending |
-| 13-03-01 | 03 | 3 | REQ-25,REQ-26,REQ-27 | T-13-05 | 固定6source独立比較・全直積・help残余完全一致 | differential | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-01-quick" tests/test_reverse.py::test_reverse_compatibility -k 'not wave_terminal'` / 全直積commandは下記 | pin fixtureは01-01で作成、比較nodeはこのtaskで作成 | pending |
-| 13-03-02 | 03 | 3 | REQ-25,REQ-26,REQ-27 | T-13-06 | 7故障・同node復元・全Scenario・実原本不変 | isolated fault + trace | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-02" tests/test_reverse.py::test_reverse_faults tests/test_reverse.py::test_reverse_scenario_traceability` | 新harness/nodeはこのtaskで作成 | pending |
+| 13-01-01 | 01 | 1 | REQ-25,REQ-26,REQ-27 | T-13-01,T-13-02 | 最終反転・入力不要help・旧help限定保守・固定pin | CLI e2e + help | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-01-01" tests/test_reverse.py::test_reverse_tracer tests/test_reverse.py::test_reverse_help_contract tests/test_cli.py::test_max_length_compatibility -k 'test_reverse_tracer or test_reverse_help_contract or help-columns'` | tests/test_cli.py既存、新file/nodeをこのtaskで作成 | COVERED (Python3.12技術部分、詳細は下表) |
+| 13-01-02 | 01 | 1 | REQ-25,REQ-27 | T-13-01 | 完全名・終了優先順・値位置・旧省略形・未読 | parser + e2e | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-01-02" tests/test_reverse.py::test_reverse_parser tests/test_reverse.py::test_reverse_existing_arguments tests/test_cli.py::test_max_length_help_order tests/test_cli.py::test_sort_help_error_precedence tests/test_cli.py::test_exclude_legacy_parser_boundaries` | 新nodeはこのtaskで作成、旧guard既存 | COVERED (Python3.12技術部分、詳細は下表) |
+| 13-02-01 | 02 | 2 | REQ-25,REQ-27 | T-13-03 | 全AND・分母8/25.00・原本不変 | CLI e2e | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-02-01" tests/test_reverse.py::test_reverse_tracer tests/test_reverse.py::test_reverse_composition` | 先行tracer再利用、新nodeはこのtaskで作成 | COVERED (Python3.12技術部分、詳細は下表) |
+| 13-02-02 | 02 | 2 | REQ-25,REQ-27 | T-13-03,T-13-04 | 空/入力失敗分離・上流不変・無指定identity | CLI e2e + spy | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-02-02" tests/test_reverse.py::test_reverse_output tests/test_reverse.py::test_reverse_empty_single tests/test_reverse.py::test_reverse_input_errors tests/test_reverse.py::test_reverse_pipeline tests/test_cli.py::test_max_length_pipeline` | 新nodeはこのtaskで作成、旧pipeline既存 | COVERED (Python3.12技術部分、詳細は下表) |
+| 13-03-01 | 03 | 3 | REQ-25,REQ-26,REQ-27 | T-13-05 | 固定6source独立比較・全直積・help残余完全一致 | differential | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-01-quick" tests/test_reverse.py::test_reverse_compatibility -k 'not wave_terminal'` / 全直積commandは下記 | pin fixtureは01-01で作成、比較nodeはこのtaskで作成 | COVERED (Python3.12技術部分、詳細は下表) |
+| 13-03-02 | 03 | 3 | REQ-25,REQ-26,REQ-27 | T-13-06 | 7故障・同node復元・全Scenario・実原本不変 | isolated fault + trace | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase13-03-02" tests/test_reverse.py::test_reverse_faults tests/test_reverse.py::test_reverse_scenario_traceability` | 新harness/node実在（未コミット） | PARTIAL — final audit manual-only / unverified |
 
 ### Long-running task/wave gates（quickと区別）
 
@@ -69,7 +69,7 @@ T-13-SCは全PLAN共通でinstallなし。high以上の未緩和所見はblockin
 
 ## Manual-Only Verifications
 
-新機能の全振舞いは自動検証対象。既存human_needed・先行承認・低risk OPEN2等はこの試験の合格で解消しない。
+13-03-02の最終証拠監査（旧故障期待25/実在30の母集団・復元対応確認）はI1の同じNyquist問いへの回答 `Skip — mark manual-only` に従いmanual-only / unverified。試験8件のGREENで完了へ変換しない。Python3.14は既回答に従い、この環境で確かめられない（未検証）。既存human_needed・先行承認・低risk OPEN2等はこの試験の合格で解消しない。
 
 ## Validation Sign-Off
 
@@ -80,4 +80,27 @@ T-13-SCは全PLAN共通でinstallなし。high以上の未緩和所見はblockin
 - [ ] この依頼の局所quick実測30秒以内。両版fullは別必須gateで超過WARNINGはG2了承済み
 - [ ] 実装後にnyquist_compliantを再評価
 
-**Approval:** pending — 計画時draft
+**Approval:** validated (PARTIAL) — I1指定のmanual-onlyを記録。nyquist_compliant:falseを保持。
+
+## Execution Validation
+
+3 SUMMARYと13-EXECUTION-CHECKPOINT.mdの実証を照合。実ファイル tests/test_reverse.py の全対象関数は存在する。前回監査のJUnit再読はfailure/error/skipped 0。現実行では指定原形fullを別途再実行中であり、下表を今回の再実行結果と混同しない。
+
+| Task | 既存実JUnit | 結果・境界 |
+|---|---|---|
+| 13-01-01 | task1-verify.xml 15件 | COVERED (Python3.12技術部分) |
+| 13-01-02 | task2-first.xml 100件 | COVERED (Python3.12技術部分) |
+| 13-02-01 | task1-verify.xml 10件 | COVERED (Python3.12技術部分) |
+| 13-02-02 | task2-first.xml 204件 | COVERED (Python3.12技術部分) |
+| 13-03-01 | task1-all.xml 1191件 | COVERED (Python3.12技術部分) |
+| 13-03-02 | task2-verify.xml 8件 | 試験GREEN、最終監査PARTIAL/manual-only、未コミット175行保持 |
+
+既存wave fullは6507/6707/7906件、前回指定原形fullは7906 passed / 10 subtests passed (818.29s)。局所quickと長時間fullはG2回答に従い別評価。Python3.14未検証と最終監査manual-onlyがあるためnyquist_compliant:trueへ変更しない。新PLAN・試験追加・依存導入は行わない。
+
+## Validation Audit 2026-12-09
+
+| Metric | Count |
+|---|---|
+| Gaps found | 1 |
+| Resolved | 0 |
+| Escalated | 1 |
