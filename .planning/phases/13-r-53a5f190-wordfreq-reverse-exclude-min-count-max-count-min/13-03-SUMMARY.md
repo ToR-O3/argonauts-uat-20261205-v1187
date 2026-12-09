@@ -190,6 +190,12 @@ REQ-25/26/27はcategory=unclassified、status=unresolved、verification/resoluti
 - background notification/heartbeatのruntime非対応。process_manage waitで完走を取得し、wait窓のtimeoutを試験失敗と混同しない。
 - 完了を妨げる製品stub/TODOはないが、最終監査失敗のためstatus:completeにはしない。
 
+## I1 continuation — Task2 skipped as incomplete
+
+`.argonauts-line/framework-answers.json` のI1回答（source_answer: `Skip (mark incomplete)`、notes: 最終監査を未完了・未検証としてフェーズ検証へ進む）を、この同一停止事由に適用した。旧故障件数の期待25/実在30は修正しない。13-03-02は **skipped / incomplete / unverified** として保持する。Task2を完了・監査成功へ変更せず、175行の未コミット試験差分もそのまま保存する。新PLAN・依存導入・Python3.14試験は追加しない。
+
+実装再試行は行わず、execute-phaseのaggregate_resultsからverify_phase_goalの先頭へ進む。先頭のverify:postにあるNyquist検証では、13-03-02の最終監査がPARTIALであることを引き継ぐ。下記FAILEDおよびstatus:haltedは前回の実行結果を保存するもので、今回も合格への書換えは行わない。
+
 ## Self-Check: FAILED — plan completion not established
 
 Task1 commitは現HEADのancestor、official evaluation-scope resolved/当該commit/unreachable=[]。tests実ファイル存在、git diff --check成功、Task2の175行は作業ツリーに保存。Task1/局所verify/full/原形の実証は上記のとおり。ただし最終証拠監査の全成功とTask2 commitが未成立なのでplan self-checkはFAILED。この実SUMMARYを直後に単独commitし、既存dirtyなSTATE/state.json/REQUIREMENTS/configと未commit Task2を巻き込まない。
