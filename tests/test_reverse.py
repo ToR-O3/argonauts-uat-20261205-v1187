@@ -68,6 +68,101 @@ def test_reverse_tracer(tmp_path, output_format, sort, rows):
     assert path.read_bytes() == before
 
 
+_REVERSE_COMPATIBILITY = [
+    *(pytest.param(("zebra zebra zebra beta beta alpha alpha", ("--top", "3", "--format", fmt, *sort),
+                     fmt, [("zebra", 3, ""), ("alpha", 2, ""), ("beta", 2, "")]),
+                   id=f"S01-{fmt}-{label}")
+      for fmt in ("text", "json") for label, sort in (("default", ()), ("count", ("--sort", "count")))),
+    *(pytest.param(("Zebra zebra zebra beta beta alpha", ("--top", "3", "--sort", "word", "--format", fmt),
+                     fmt, [("alpha", 1, ""), ("beta", 2, ""), ("zebra", 3, "")]), id=f"S03-{fmt}")
+      for fmt in ("text", "json")),
+    *(pytest.param(("éclair zebra ångström Alpha", ("--sort", "word", "--format", fmt),
+                     fmt, [(w, 1, "") for w in ("alpha", "zebra", "ångström", "éclair")]), id=f"S04-{fmt}")
+      for fmt in ("text", "json")),
+]
+
+# Every axis value is explicit in the ID; each tuple compares two input byte strings.
+from itertools import product
+
+_REVERSE_COMPAT_AXES = (("text", "json"), (False, True), (None, "count", "word"),
+                       (None, "THE"), (None, 2), (None, 2), (None, 2), (None, 3), (None, 1, 2))
+_REVERSE_COMPAT_TUPLES = tuple(product(*_REVERSE_COMPAT_AXES))
+assert len(_REVERSE_COMPAT_TUPLES) == len(set(_REVERSE_COMPAT_TUPLES))
+for fmt, percent, sort, exclude, minimum, maximum, length, max_length, top in _REVERSE_COMPAT_TUPLES:
+    options = ("--format", fmt) + (("--percent",) if percent else ()) + tuple(
+        item for flag, value in (("--sort", sort), ("--exclude", exclude), ("--min-count", minimum),
+                                 ("--max-count", maximum), ("--min-length", length),
+                                 ("--max-length", max_length), ("--top", top))
+        if value is not None for item in (flag, str(value)))
+    _REVERSE_COMPATIBILITY.append(pytest.param((None, options, fmt, None),
+        id=f"wave_terminal-S22-{fmt}-{percent}-{sort}-{exclude}-{minimum}-{maximum}-{length}-{max_length}-{top}"))
+for index, options in enumerate((
+    *((flag, value) for flag in ("--top", "--min-count", "--max-count", "--min-length", "--max-length")
+      for value in ("0", "abc")),
+    *((flag,) for flag in ("--top", "--min-count", "--max-count", "--min-length", "--max-length")),
+    ("--unknown", "x"), ("--sort", "bad"), ("--format", "bad"), ("--exclude",),
+    *((flag, "2") for flag in ("--min-c", "--max-c", "--min-l", "--max-l")),
+    ("--t", "2", "--f", "json", "--s", "word", "--p", "--e", "absent", "--ex", "missing"),
+    ("--t=2", "--f=json", "--so=word", "--p", "--ex=absent"), ("--",),
+)):
+    _REVERSE_COMPATIBILITY.append(pytest.param(("z z a", options, None, None), id=f"legacy-grammar-{index}"))
+_REVERSE_COMPATIBILITY += [
+    *(pytest.param(("", ("--help",), None, None), id=f"S29-columns-{width}") for width in (20, 40, 80)),
+    pytest.param(("missing", (), None, None), id="legacy-missing-file"),
+    pytest.param((b"hello\xff", (), None, None), id="legacy-invalid-utf8"),
+]
+
+
+@pytest.mark.parametrize("case", _REVERSE_COMPATIBILITY)
+def test_reverse_compatibility(tmp_path, request, reverse_legacy_repo, case):
+    content, options, fmt, rows = case
+    path = (tmp_path / "-input.txt").resolve()
+    contents = ("", "THE the Straße STRASSE Σ σ ς z z b b a cc longword") if content is None else (content,)
+    for text in contents:
+        before = text if isinstance(text, bytes) else text.encode("utf-8")
+        missing = request.node.name == "test_reverse_compatibility[legacy-missing-file]"
+        if not missing:
+            path.write_bytes(before)
+        argv = [sys.executable, "-m", "wordfreq", str(path), *options]
+        env = dict(os.environ)
+        if options == ("--help",):
+            env["COLUMNS"] = request.node.name.rsplit("-", 1)[1].rstrip("]")
+            argv = [sys.executable, "-m", "wordfreq", "--help"]
+        elif options == ("--",):
+            argv = [sys.executable, "-m", "wordfreq", "--", str(path)]
+        old = subprocess.run(argv, cwd=reverse_legacy_repo, env=env, capture_output=True, timeout=10)
+        new = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, timeout=10)
+        assert (not path.exists()) if missing else path.read_bytes() == before
+        if rows is not None:
+            assert_reverse_rows(subprocess.CompletedProcess(argv, new.returncode, new.stdout.decode(), new.stderr.decode()),
+                                fmt, False, rows)
+        assert new.returncode == old.returncode
+        if options == ("--help",):
+            assert old.returncode == 0 and old.stderr == new.stderr == b""
+            sections = []
+            for output in (old.stdout, new.stdout):
+                blocks = re.findall(r"^  (\S.*?)(?=^  \S|\Z)", output.decode(), re.M | re.S)
+                sections.append({block.split()[0]: " ".join(block.split()) for block in blocks})
+            assert "--reverse" not in sections[0] and "--reverse" in sections[1]
+            added = sections[1].pop("--reverse")
+            assert all(meaning in added for meaning in REVERSE_HELP_MEANINGS)
+            assert "--max-length" in sections[0] and "--max-length" in sections[1]
+            assert "keep words with length <= N" in sections[1]["--max-length"]
+            assert sections[0] == sections[1]
+            assert {"-h,", "filename", "--top", "--format", "--exclude", "--min-count", "--max-count",
+                    "--min-length", "--max-length", "--sort", "--percent"} <= sections[0].keys()
+        elif old.returncode == 2:
+            assert old.stdout == new.stdout == b""
+            assert old.stderr.splitlines()[-1:] == new.stderr.splitlines()[-1:]
+            assert old.stderr.count(b"wordfreq: error:") == new.stderr.count(b"wordfreq: error:") == 1
+            assert b"Traceback" not in old.stderr + new.stderr
+            # Only the new usage token is exempt; every remaining usage token agrees.
+            assert old.stderr.split() == new.stderr.replace(b"[--reverse]", b"").split()
+        else:
+            assert (new.returncode, new.stdout, new.stderr) == (old.returncode, old.stdout, old.stderr)
+            assert old.returncode == (1 if missing or isinstance(text, bytes) else 0)
+
+
 @pytest.mark.parametrize("output_format", ["text", "json"])
 @pytest.mark.parametrize("content,options,rows", [
     pytest.param("a a bb bb cc cc ddd ddd eeee eeee ff ff ff",
