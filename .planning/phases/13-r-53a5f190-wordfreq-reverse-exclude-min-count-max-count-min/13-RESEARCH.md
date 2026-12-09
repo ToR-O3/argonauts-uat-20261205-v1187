@@ -260,6 +260,27 @@ S番号は本研究の追跡ラベルで、specのIDを改変する物ではな�
 - **Phase gate:** 要求3件・全Scenario→実node対応・旧node非減少・全回帰green・変更直前比較・指定故障のAssertionErrorと同一node復元green。人受入/先行flagsとは別扱い。[VERIFIED: feature architecture:75-79,129; spec delta:157-169]
 - **Wave0:** 製品変更直前の6sourceをpinし、baseline取得成功を確かめる。現行旧fixtureを置換しない。新reverse試験node/固定oracle/追跡表は未実装なのでタスク化する。既存framework/configの新設は不要。3.14でsuiteを回すならpytest導入済みinterpreterの確保を別の実行準備gateにする。[VERIFIED: tests/test_cli.py:14-29; terminal version/full-suite; CONTEXT:D-09,D-11]
 
+### Latency exception management（revision 1）
+
+目標は自動検証のフィードバック30秒以内。これは製品性能保証ではない。追加前fullの実測480.09秒はこの目標を超える既知の待時間例外であり、各wave末の全suiteを残す。Check8bの30秒超WARNINGとVALIDATIONの`status: draft`・`nyquist_compliant: false`は保持し、例外記載を警告の承認/消去に読み替えない。
+
+実行担当は各taskの新node作成後、下記の短時間候補を当該taskの完全verifyより先に計測して併用する。候補は未計測であり30秒以内とは主張しない。paramが多い場合はcollect-onlyからexact qualified param nodeを選び、固定期待値・stderr/code・未読等のassertを一切削らず、選択node一覧をTMPDIRに保存する。短時間候補のGREENはtask完了条件を代替しない。
+
+| Task | 短時間候補（pytestへ渡すselector） | 必須の完全gate / 例外の対象 |
+|---|---|---|
+| 13-01-01 | `tests/test_reverse.py::test_reverse_tracer` | tracer/help/旧help3幅の全条件とwave1 full |
+| 13-01-02 | `tests/test_reverse.py::test_reverse_existing_arguments` | parser/既存引数/旧guardの全条件とwave1 full |
+| 13-02-01 | `tests/test_reverse.py::test_reverse_composition` | tracer/S15/S19両形式の全条件とwave2 full |
+| 13-02-02 | `tests/test_reverse.py::test_reverse_pipeline` | 出力/空/入力失敗/配線の全条件とwave2 full |
+| 13-03-01 | `tests/test_reverse.py::test_reverse_compatibility -k 'not wave_terminal'` | 全互換直積のtask完了前実行とwave3 full |
+| 13-03-02 | `tests/test_reverse.py::test_reverse_scenario_traceability` | 7故障の同node 0/1/0、全Scenarioとwave3 full |
+
+上記selectorは各PLANと同じ3.12環境prefix・pytestオプションで実行し、実行ごとに専用basetemp/JUnitをTMPDIRに置く。既存help/guard quickも従来どおり実行する。収集0件、必要param欠落、skip/xfail、非0終了、assert不一致は短時間側でも失敗であり、30秒以内の失敗を成功扱いしない。
+
+各runの実argv/cwd/interpreter版/start/elapsed/exit/選択node/結果/log/JUnitを記録する。候補が30秒を超えたらその実時間を残して、同じassertを持つより小さいexact param node集合を次回の短時間候補にする。除いたcaseは完全gateで全件実行し、未実行のままtask完了にしない。単一不可分nodeでも30秒を超える場合は待時間例外へ登録し、短時間oracleがまだ得られていないことを明記する。healthyな長時間gateや故障証拠runを30秒timeoutで中断しない。
+
+実行担当は各PLANのSUMMARYへ例外台帳（gate/対象task/実時間または未計測/30秒超の理由/先行短時間selectorと実時間/必須完全gate結果/未解消WARNING）を記録し、VALIDATIONの再評価へ引継ぐ。既知のwave1/2/3 fullは追加前480.09秒を参照値とし、追加後は各waveで再実測する。互換全直積・7故障とその他の完全verifyは時間未計測のため長時間候補として管理する。現時点で速度改善、新試験の実測完了、独立checker合格、人による例外承認は宣言しない。
+
 ## Security Domain
 
 これはASVSカテゴリを利用した**適用範囲整理**であり、ASVS認証や新しい準拠要件を宣言しない。対象はローカル・一呼出し・読取りのみ。サーバー認証等を追加しない。[VERIFIED: product architecture:104-108; feature architecture:110; .planning/config.json:50-52]
@@ -309,11 +330,13 @@ Python 3.14.9
 |---|---|---|---|
 | — | なし | — | 未検証版対応・人受入を自動で承認しない |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-- **実行準備:** 後続計画でPython3.14の全suiteも必須にする場合、導入済みinterpreterをどれにするか。現時点で試した2候補はいずれもpytest未導入。3.12の実行済みfallbackを使い、3.14で必要な追加準備は実装前に解決・再実測する。製品設計上の未決に戻す必要はない。[VERIFIED: terminal probes/full-suite; feature architecture:90,127]
-- **変更直前pin:** 研究時HEADをそのまま盲信せず、製品変更直前に6sourceを照合して不変の基準を確定する。既存dirtyな計画文書を勝手にまとめてcommitしない。[VERIFIED: terminal git status/rev-parse; CONTEXT:D-09]
-- **先行受入:** `human_needed`、未分類/禁止flags、低risk `OPEN2` はこの研究では解消しない。これらは新reverse仕様の不明点でなく既存承認境界。[VERIFIED: .planning/STATE.md:58-69; product PRD:122-131]
+ここでのRESOLVEDは計画開始前の「扱い」の確定だけを表す。実装・変更直前照合・新試験の実測・人の受入を実施済みとはしない。以下は採用済みPLANとの対応を記録した研究側の解決記録である。
+
+- **実行準備 — RESOLVED:** 本phaseの必須検証は実行確認済みのPython3.12環境（`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3`）を使う。13-01のsuccess_criteria、13-03のverificationと各automatedに対応する。3.14候補2件のpytest未導入は環境不足のまま記録し、追加導入・3.14対応保証・両版回帰必須化は採用しない。3.12も実行前の環境再確認に失敗すれば停止し、無断installで補わない。[根拠: 本研究Environment Availabilityの既存実測; 13-01/03-PLAN.md; CONTEXT:D-11]
+- **変更直前pin — RESOLVED:** 候補 `e6f647f3a1c830c064dbf3ab39de910323cdba5f` を13-01-01の製品変更前に全6sourceとgit diffで照合し取得可能性を確認する手順を採用した。一致時のみREVERSE_BASELINE_COMMITとして不変pinを使い、不一致/取得不能なら停止して基準を再確定する。13-03-01は同pinを使い、現HEADや実装後sourceへのfallbackを禁止する。照合自体の完了はまだ主張しない。既存dirtyな計画文書をまとめてcommitしない。[根拠: 13-01-01 action; 13-03-01 action/verify; CONTEXT:D-09]
+- **先行受入 — RESOLVED（未解除のまま引継ぐ扱い）:** `human_needed`、未分類3件、禁止2件、低risk `OPEN2` は本phaseの技術成功から独立した未解消状態として保持する。13-01のassumptions/prohibitions、各PLANのhuman-check、13-03-02とoutputに対応する。既存人受入・flags自体をRESOLVED/承認済みに変更せず、期末の人確認へ返す。人gateの選択はしていない。[根拠: .planning/STATE.md:58-69; 13-01/02/03-PLAN.md; CONTEXT:D-11]
 
 ## Sources
 
