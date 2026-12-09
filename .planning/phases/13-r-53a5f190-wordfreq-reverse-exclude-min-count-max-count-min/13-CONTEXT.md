@@ -33,6 +33,11 @@ wordfreqに値なし・既定無効・完全名限定の `--reverse` を追加�
 
 ### Claude's Discretion
 - 反転構文、helperの抽出、変数名、試験名/ファイル分割、波とタスク分割。共通list境界・処理位置・非破壊・引数意味・固定期待値は裁量に含めない。
+
+### G2明示解決 — 待時間の評価範囲
+- 根拠: `.argonauts-line/framework-answers.json` のG2 choice=1とnotes。指定された代替案は「短時間の確かめと、全回帰の関所を別々に評価する」。30秒基準はこの依頼の試験範囲の局所確認だけに適用する。
+- 各wave末のPython3.12/3.14両方のfull regressionは必須のまま保持する。追加前3.12 fullの480.09秒とfullの30秒超WARNINGは明示了承済みで、全回帰の省略・高速化調査・新PLAN追加を認める解決ではない。
+- 新局所selectorは未作成・未計測。Python3.14はpytest未導入の観測を保持し、必須gateを3.12だけへ縮小せず、3.14環境不足なら停止して親へ実行準備不足を返す。無断install・合格捏造・版対応保証はしない。D-01〜D-11、全30 Scenario、未分類/禁止/先行人受入等の承認境界は変更しない。
 </decisions>
 
 <canonical_refs>

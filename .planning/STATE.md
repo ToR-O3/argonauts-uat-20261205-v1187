@@ -1,16 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 12
+current_phase: 13
+current_phase_name: r-53a5f190 wordfreq --reverse
 status: completed
 stopped_at: Phase 12 complete — all phases complete
-last_updated: "2026-12-08T12:21:29.491Z"
-state_head: de4e730a42494fc8e8fd4809a9b3120f7e206603
+last_updated: "2026-12-09T15:25:04.858Z"
+state_head: ca5ae013a0bee017da54a670a3f535a2532e86f1
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 8
-  total_plans: 18
+  total_plans: 21
   completed_plans: 18
-  percent: 100
+  percent: 86
 ---
 
 # Project State
@@ -21,11 +22,11 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 12
+Phase: 13 (r-53a5f190 wordfreq --reverse) — READY TO EXECUTE
 Plan: Not started
 Status: All phases complete
 
-Progress: [██████████] 100%
+Progress: [█████████░] 86%
 
 ## Accumulated Context
 
@@ -65,6 +66,8 @@ Progress: [██████████] 100%
 - Phase09は実装3/3・技術truth15/15。両版全suite4265 passed / 10 subtests、独立verifierも4265 passed / 10 subtests。09-VERIFICATIONはhuman_needed、09-UATの7項目pending。REQ-19/20/21 FLAGGED・禁止条件・継承人受入・low OPEN2は未解除。マージ時案内へ引継ぎ、phase.completeと次工程は行わない。
 
 ## Decisions
+
+- [Phase 13]: G2の明示回答に従い30秒基準は依頼範囲の局所確認だけに適用し、各wave末のPython3.12/3.14全回帰は必須・full超過WARNING了承済みとして別評価。3計画・3waves・6tasksを独立checkerのblocker0/warning0/info1で受理。REQ-25〜27は3/3、D-01〜11と全30 Scenarioを独立確認。INFOは局所実測と版別full結果の別記録。自動decision gateは既存設定で無効、post gapは決定抽出0件のformat mismatch advisoryを保持。新局所試験未実装・未計測、3.14 pytest未導入観測と前提失敗時停止、nyquist_compliant:false、人受入・未分類/禁止flag・先行human_needed・low OPEN2は未解除。高速化調査・新計画・実装・公開は行わず計画工程で停止する。
 
 - [Phase 12]: framework-answers.json G2第3エントリの同一停滞gateへの回答「Proceed anyway」に基づき、既存3計画・3waves・6tasksを受理。Nyquist 8bの30秒超WARNING 1件は了承済みとして残し、各waveのPython3.12/3.14全回帰を維持する。REQ-22〜24は3/3計画coverage、D-01〜11は独立checkerの照合と計画参照を確認。自動decision gateは既存設定で無効、post-planning gap分析は要求3/3だが決定抽出0件のformat mismatch advisory。新設試験時間は未測定、nyquist_compliant:falseと先行human_needed・禁止flag・low OPEN2を保持。新計画・製品/試験変更・実装・公開は行わず、計画工程で停止する。
 

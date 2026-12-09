@@ -42,7 +42,7 @@
 
 変更は小さいが、最大のリスクは反転アルゴリズムではなく、パーサの解析中終了と解析後検査の順、および旧help比較との結合である。旧比較は `assert sections[0] == sections[1]` を持つため、新ブロックを登録するだけでは比較集合が変わる。現在の全suiteを実行し、`6413 passed, 10 subtests passed in 480.09s (0:08:00)` を得た。これは追加前のPython 3.12環境の健全性であり、reverse実装の合格ではない。[VERIFIED: tests/test_cli.py:96-109; 2026-12-09 terminal full-suite実行]
 
-Python 3.14本体は利用できるが、現在の `python3 -m pytest --version` は `No module named pytest`。Python 3.12の明示実行環境は動作した。3.14がpytest非対応という意味ではなく、今回観測した環境への未導入である。計画は実在する3.12コマンドで即実行可能にし、3.14回帰を要求する場合は実行環境を実装開始前に整備・再検証する。親の過去版情報を現環境の証拠にしない。[VERIFIED: 2026-12-09 interpreter probes; _bmad-output/initiative-r-53a5f190/architecture-r-53a5f190/architecture-r-53a5f190.md:83-90,124-129]
+Python 3.14本体は利用できるが、研究時の `python3 -m pytest --version` は `No module named pytest`。Python 3.12の明示実行環境は動作した。3.14がpytest非対応という意味ではなく、観測した環境への未導入である。G2解決後も各wave末の3.12/3.14 full回帰は必須。3.14の版/pytest前提確認が失敗したら停止し親へ準備不足を返す。無断installをせず、3.12成功で代替しない。親の過去版情報を現環境の証拠にしない。[根拠: 既存interpreter probes; .argonauts-line/framework-answers.json G2 notes]
 
 ## Architectural Responsibility Map
 
@@ -258,11 +258,11 @@ S番号は本研究の追跡ラベルで、specのIDを改変する物ではな�
 - **Per task:** 当該新規nodeの最小固定oracle＋既存help quick＋既存parser quick。新nodeは実装時にcollectionと実行時間を記録し、30秒超ならoracleを削らずquick/wave selectorを分ける。[VERIFIED: terminal quick timings; CONTEXT:D-08,D-09]
 - **Per wave:** 新規node全体＋既存full suite。全suiteの480.09秒はquick基準を満たさないため、wave/phase gateとして明示する。[VERIFIED: terminal full-suite]
 - **Phase gate:** 要求3件・全Scenario→実node対応・旧node非減少・全回帰green・変更直前比較・指定故障のAssertionErrorと同一node復元green。人受入/先行flagsとは別扱い。[VERIFIED: feature architecture:75-79,129; spec delta:157-169]
-- **Wave0:** 製品変更直前の6sourceをpinし、baseline取得成功を確かめる。現行旧fixtureを置換しない。新reverse試験node/固定oracle/追跡表は未実装なのでタスク化する。既存framework/configの新設は不要。3.14でsuiteを回すならpytest導入済みinterpreterの確保を別の実行準備gateにする。[VERIFIED: tests/test_cli.py:14-29; terminal version/full-suite; CONTEXT:D-09,D-11]
+- **Wave0:** 製品変更直前の6sourceをpinし、baseline取得成功を確かめる。現行旧fixtureを置換しない。新reverse試験node/固定oracle/追跡表は未実装なのでタスク化する。既存framework/configの新設は不要。3.14 fullは必須だがpytest未導入の観測を保持し、各waveのautomatedに版/pytest前提確認を含める。環境不足なら停止して親へ返し、無断install・新PLANを追加しない。[根拠: 既存probes; CONTEXT:D-09,D-11とG2解決]
 
-### Latency exception management（revision 1）
+### Latency evaluation（G2解決）
 
-目標は自動検証のフィードバック30秒以内。これは製品性能保証ではない。追加前fullの実測480.09秒はこの目標を超える既知の待時間例外であり、各wave末の全suiteを残す。Check8bの30秒超WARNINGとVALIDATIONの`status: draft`・`nyquist_compliant: false`は保持し、例外記載を警告の承認/消去に読み替えない。
+G2 choice=1のnotesは「短時間の確かめと、全回帰の関所を別々に評価する」案を明示選択した。30秒目標はこの依頼の試験範囲の局所確認だけに適用し、製品性能保証ではない。各wave末のPython3.12/3.14 full regressionは別評価の必須gateとして保持する。追加前3.12 fullの実測480.09秒とfullの30秒超WARNINGは明示了承済みで、隠蔽/高速化達成/全試験合格を意味しない。新局所selectorは未作成・未計測なのでVALIDATIONの`status: draft`・`nyquist_compliant: false`は維持する。高速化調査・新PLANを追加せず、全30 Scenario・oracle・全回帰の実行数を削らない。[根拠: .argonauts-line/framework-answers.json G2 notes; CONTEXTのG2明示解決]
 
 実行担当は各taskの新node作成後、下記の短時間候補を当該taskの完全verifyより先に計測して併用する。候補は未計測であり30秒以内とは主張しない。paramが多い場合はcollect-onlyからexact qualified param nodeを選び、固定期待値・stderr/code・未読等のassertを一切削らず、選択node一覧をTMPDIRに保存する。短時間候補のGREENはtask完了条件を代替しない。
 
@@ -279,7 +279,7 @@ S番号は本研究の追跡ラベルで、specのIDを改変する物ではな�
 
 各runの実argv/cwd/interpreter版/start/elapsed/exit/選択node/結果/log/JUnitを記録する。候補が30秒を超えたらその実時間を残して、同じassertを持つより小さいexact param node集合を次回の短時間候補にする。除いたcaseは完全gateで全件実行し、未実行のままtask完了にしない。単一不可分nodeでも30秒を超える場合は待時間例外へ登録し、短時間oracleがまだ得られていないことを明記する。healthyな長時間gateや故障証拠runを30秒timeoutで中断しない。
 
-実行担当は各PLANのSUMMARYへ例外台帳（gate/対象task/実時間または未計測/30秒超の理由/先行短時間selectorと実時間/必須完全gate結果/未解消WARNING）を記録し、VALIDATIONの再評価へ引継ぐ。既知のwave1/2/3 fullは追加前480.09秒を参照値とし、追加後は各waveで再実測する。互換全直積・7故障とその他の完全verifyは時間未計測のため長時間候補として管理する。現時点で速度改善、新試験の実測完了、独立checker合格、人による例外承認は宣言しない。
+実行担当は各PLANのSUMMARYへ区分別台帳（局所確認/必須完全gate、対象task、版、実時間または未計測、30秒超の理由、短時間selectorと実時間、必須完全gate結果、full超過のG2了承/局所未達の別）を記録し、VALIDATIONの再評価へ引継ぐ。既知のwave1/2/3 fullは追加前3.12の480.09秒を参照値とし、追加後は両版を各waveで実測する。互換全直積・7故障とその他の完全verifyは時間未計測のため長時間候補として管理し、短時間局所selectorの実測と全条件完走を別々に証明する。G2はfull超過だけの了承で、局所未達や環境不足・未実行試験への包括承認ではない。現時点で速度改善、新試験の実測完了、独立checker合格、3.14 pytest利用可能とは宣言しない。
 
 ## Security Domain
 
@@ -320,7 +320,7 @@ Python 3.14.9
 
 [VERIFIED: 2026-12-09 terminal version probes。先頭行のパスは表示簡略、エラー文字列は逐語]
 
-3.14全suiteだけが現在不足する実行証拠である。3.12で計画・実装を検証する経路は実在し、本研究を停止するblockerではない。今回のscopeは新規対応範囲の決定ではないため、両版保証を自動追加せず、もし後続計画が両版回帰を必須化するなら準備不足を可視化する。[VERIFIED: terminal full-suite; CONTEXT:Deferred Ideas; feature architecture:127]
+追加前3.14全suiteの実行証拠は不足し、新reverseの両版全suiteも未実行。3.12の実在経路は研究の根拠として使えるが、各wave末に必須の両版fullを代替しない。G2解決は版対応保証の追加でなく、必須回帰を保持した待時間評価の分離である。3.14前提確認失敗は実行停止・親への準備不足返却とし、無断installせず合格を宣言しない。[根拠: 既存terminal full-suite; CONTEXT:Deferred IdeasとG2明示解決]
 
 ## Assumptions Log
 
@@ -334,7 +334,7 @@ Python 3.14.9
 
 ここでのRESOLVEDは計画開始前の「扱い」の確定だけを表す。実装・変更直前照合・新試験の実測・人の受入を実施済みとはしない。以下は採用済みPLANとの対応を記録した研究側の解決記録である。
 
-- **実行準備 — RESOLVED:** 本phaseの必須検証は実行確認済みのPython3.12環境（`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3`）を使う。13-01のsuccess_criteria、13-03のverificationと各automatedに対応する。3.14候補2件のpytest未導入は環境不足のまま記録し、追加導入・3.14対応保証・両版回帰必須化は採用しない。3.12も実行前の環境再確認に失敗すれば停止し、無断installで補わない。[根拠: 本研究Environment Availabilityの既存実測; 13-01/03-PLAN.md; CONTEXT:D-11]
+- **実行準備 — RESOLVED（扱いのみ）:** 局所確認は実行確認済みPython3.12環境（`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3`）を使い、各wave末は両Python full必須とする。各PLANのautomatedに3.14の版/pytest前提確認とfullコマンドを明示。3.14候補2件のpytest未導入は環境不足として残し、失敗時は停止して親へ返す。3.12も前提不足なら停止する。無断install・版対応保証・3.12だけでの合格は採用しない。環境が整備済み/試験済みというRESOLVEDではない。[根拠: Environment Availabilityの既存実測; 13-01/02/03-PLAN.md; CONTEXT:D-11とG2解決]
 - **変更直前pin — RESOLVED:** 候補 `e6f647f3a1c830c064dbf3ab39de910323cdba5f` を13-01-01の製品変更前に全6sourceとgit diffで照合し取得可能性を確認する手順を採用した。一致時のみREVERSE_BASELINE_COMMITとして不変pinを使い、不一致/取得不能なら停止して基準を再確定する。13-03-01は同pinを使い、現HEADや実装後sourceへのfallbackを禁止する。照合自体の完了はまだ主張しない。既存dirtyな計画文書をまとめてcommitしない。[根拠: 13-01-01 action; 13-03-01 action/verify; CONTEXT:D-09]
 - **先行受入 — RESOLVED（未解除のまま引継ぐ扱い）:** `human_needed`、未分類3件、禁止2件、低risk `OPEN2` は本phaseの技術成功から独立した未解消状態として保持する。13-01のassumptions/prohibitions、各PLANのhuman-check、13-03-02とoutputに対応する。既存人受入・flags自体をRESOLVED/承認済みに変更せず、期末の人確認へ返す。人gateの選択はしていない。[根拠: .planning/STATE.md:58-69; 13-01/02/03-PLAN.md; CONTEXT:D-11]
 

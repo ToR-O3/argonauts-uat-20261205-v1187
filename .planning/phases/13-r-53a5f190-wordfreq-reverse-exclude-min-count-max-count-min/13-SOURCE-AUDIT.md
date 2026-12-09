@@ -62,8 +62,8 @@ Plan dependency: 13-01 → 13-02 → 13-03、03は01のpinにも直接依存。t
 | RESEARCH | R09 | 逆転空でもread/UTF8失敗は1 | 02-02 | COVERED |
 | RESEARCH | R10 | 全Scenario表と型/choices/欠落/help追加混在 | 01-02、03-02 | COVERED |
 | RESEARCH | R11 | コピー隔離・同node AssertionError/復元・実原本bytes不変 | 03-02 | COVERED |
-| RESEARCH | R12 | 新node実測quick/全suite別gate、旧node集合とJUnit | 全PLAN verification | COVERED |
-| RESEARCH | R13 | 3.12実在prefix、3.14 pytest不足を成功/対応保証にしない | 全PLAN verification/success | COVERED |
+| RESEARCH | R12 | G2に従い局所30秒/両版full別評価、full超過了承、旧node集合とJUnit | 全PLAN verification | COVERED |
+| RESEARCH | R13 | 3.12実在prefix、各wave末両版full必須、3.14 pytest不足なら停止・親へ返却 | 全PLAN verification/success | COVERED |
 | RESEARCH | R14 | security ASVS1/primary境界/high block/no installs | 全PLAN threat_model | COVERED |
 | RESEARCH | R15 | source pinを実装前再照合、dirty保全、承認待ち継承 | 01-01、03-02、全output | COVERED |
 
@@ -132,9 +132,9 @@ Precision survivors:
 
 ## Verify provenance / validation scope
 
-- init.plan-phase 13のprior_verify_commandsとRESEARCHの実測3.12prefixを継承。今回もpytest --versionは9.0.3で成功。3.14にはpytest未導入の研究結果を維持し、架空の3.14 commandを必須にしない。installなし。
+- init.plan-phase 13のprior_verify_commandsとRESEARCHの実測3.12prefixを継承。先行計画時のpytest --versionは9.0.3で成功。各wave末の両版full必須を保持し、3.14 commandは版/pytest前提確認付きでautomatedに明示する。pytest未導入の研究結果を維持し、未実行コマンドを実行可能/成功と称さない。前提失敗なら停止し親へ返す、installなし。
 - 新nodeはすべて作成taskとArtifacts欄に宣言。既存nodeはtests/test_cli.pyの現定義とPATTERNS/RESEARCHの実測を根拠にした。新nodeの合格・速度・実装はまだ主張しない。
 - 全automated本文のbash -nは計画時exit0、直後fails_when対応も全件確認。Python test本体は未作成のためUNVALIDATABLEとして作成taskを記載し、shell構文成功とpytest意味/実行成功を混同しない。count/negative-grep gateは新規に設けず、HEAD基準を捏造しない。
 - frontmatter.validate --schema plan / verify.plan-structureは各PLANに対し実行しvalid=true、errors/warningsなしを得た。これは構造検証であり親の独立checkerではない。各ファイルはclosing output tagまで存在しsentinelなし。
-- long full-suite480.09秒はRESEARCHの既存baseline観測。新試験は未実装・未計測、VALIDATION draft/nyquist_compliant:false/wave_0_complete:false維持。
+- long full-suite480.09秒はRESEARCHの追加前3.12 baseline観測。G2 choice=1のnotesにより30秒基準はこの依頼の局所確認だけ、両版fullは別評価の必須gateとしfull超過WARNINGは明示了承済み。新試験は未実装・未計測なのでVALIDATION draft/nyquist_compliant:false/wave_0_complete:falseを維持。高速化調査・新PLAN・oracle削減・未承認flags解除なし。
 - 一度のnode -e補助probeはruntimeに拒否され未実行。安全設定を変更せず、scratchファイルをwrite_fileで作って通常node実行しserializer/計数/probeを取得した。製品/test実行・変更なし。
