@@ -84,7 +84,7 @@ T-13-SCは全PLAN共通でinstallなし。high以上の未緩和所見はblockin
 
 ## Execution Validation
 
-3 SUMMARYと13-EXECUTION-CHECKPOINT.mdの実証を照合。実ファイル tests/test_reverse.py の全対象関数は存在する。前回監査のJUnit再読はfailure/error/skipped 0。現実行では指定原形fullを別途再実行中であり、下表を今回の再実行結果と混同しない。
+3 SUMMARYと13-EXECUTION-CHECKPOINT.mdの実証を照合。実ファイル tests/test_reverse.py の全対象関数は存在する。前回監査のJUnit再読はfailure/error/skipped 0。今回の指定原形fullは7906 passed / 10 subtests passed (1062.13s)、終了0。別途の公式regression gateは既定600秒で終了124となりHALT。下表は既存task別JUnitであり、今回のfullのtask別再集計結果とは混同しない。
 
 | Task | 既存実JUnit | 結果・境界 |
 |---|---|---|

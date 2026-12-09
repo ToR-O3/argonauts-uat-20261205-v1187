@@ -1,60 +1,62 @@
-# Phase 13 — Nyquist gap-plan checkpoint
+# Phase 13 — Regression gate abort checkpoint
 
-## 再開の入力と実行境界
+## 再開入力と到達点
 
-- 実行入口: `gsd-execute-phase 13`、追加flagなし。
-- 枝: `argonauts/line/r-53a5f190`、公式protected判定false。
-- `init.execute-phase` と `phase-plan-index` は3 PLAN/3 SUMMARY、13-01/02 complete、13-03 halted、runnable 0を返した。既存Task1を再実行しない。
-- I1の同一停止事由への回答 `Skip (mark incomplete)` を適用。13-03-02最終監査はskipped / incomplete / unverified。旧故障件数期待25/実在30は修正しない。未コミットの試験175行は保存し、完了commitを作らない。
-- 利用者の明示指示に従い `aggregate_results` からフェーズ検証へ進んだ。通常のhaltを自動解除したのではなく、この停止事由に限る明示継続である。
+`gsd-execute-phase 13`、追加flagなし、枝 `argonauts/line/r-53a5f190`。
 
-## verify_phase_goal / verify:post
+I1の同じNyquist問いへの `Skip — mark manual-only` を適用した。13-03-02最終証拠監査はmanual-only / incomplete / unverifiedのままで、期待25/実在30は直していない。試験175行の未commit差分を保持。13-01/02完了、13-03 Task1のみ完了、Task2の監査・commitは未完了。
 
-公式hook順はNyquist（validate-phase）→security（secure-phase）→UI（ui-review）。先頭のNyquistで新しいgap-plan選択が必要になったため、後続hook・code review・regression gate・独立verifierはまだ実行しない。
+## 実行したフェーズ検証gate
 
-`query verification.status` の実結果は `status: missing` / `route: execute-phase`。`13-VERIFICATION.md` はまだない。`human_needed`、フェーズ合格、全計画完了は主張しない。
+| 順 | gate | 実結果 |
+|---|---|---|
+| 1 | Nyquist | VALIDATIONをvalidated (PARTIAL)、5 task技術部分COVERED、最終監査1件manual-onlyへ更新。nyquist_compliant:false |
+| 2 | Security | 計画時register実在/ASVS L1/high以上OPEN0の公式short-circuit。T-13-06はmedium OPEN1（non-blocking）、先行low OPEN2未解除。受容なし |
+| 3 | UI | 独立gsd-ui-auditorでCLI-only/N/A。画面・score・screenshotの架空生成なし |
+| 4 | Code review | 独立standardレビューでcritical0/warning1/info0。WR-01はScenario必須exact nodeを保護するassert不足。scratchでM2〜7を除去しても追跡が1 passedになることを再現。未修正・未受容、DISPOSITIONにopenで保存 |
+| 5 | execute:post gate hooks | 公式render-hooksはcode-review step1件のみ。TDD gateなし、TDD_MODE=false |
+| 6 | gap-closure artifacts | init.section_manifestでexcluded、未実行 |
+| 7 | Regression gate | **REGRESSION GATE ABORTED、exit124**。ここで公式HALT |
+| 8 | 独立verifier | regression HALTにより未dispatch。13-VERIFICATION.mdなし |
 
-## Nyquist discovery（State A）
+## 指定原形fullの成功
 
-既存 `13-VALIDATION.md` があるためState A。既存draftは人の選択前にvalidatedへ書き換えない。pytest環境はpyproject.tomlのdev extra、既存Python3.12環境を使用し、新規installなし。
+command: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q`
 
-全3 PLANの6 tasksと3 SUMMARYを照合し、実在 `tests/test_reverse.py` と旧 `tests/test_cli.py`、既存scratchの実JUnitを直接確認した。下表の件数はSUMMARYの転記ではなく、XMLのtestcase/failure/error/skipped要素を今回読み直した結果。全表行でfailure/error/skippedは0。
+process `proc_78ec4f4f7d52`、終了0。
 
-| Task | Requirements | 存在する試験・既存JUnit | 分類 |
-|---|---|---|---|
-| 13-01-01 | REQ-25/26/27 | tracer/help + 旧help、task1-verify.xml 15件 | COVERED（技術部分） |
-| 13-01-02 | REQ-25/27 | parser/existing + 旧guards、task2-first.xml 100件 | COVERED（技術部分） |
-| 13-02-01 | REQ-25/27 | tracer/composition、task1-verify.xml 10件 | COVERED（技術部分） |
-| 13-02-02 | REQ-25/27 | output/empty/errors/pipeline + 旧pipeline、task2-first.xml 204件 | COVERED（技術部分） |
-| 13-03-01 | REQ-25/26/27 | 固定pin互換、task1-all.xml 1191件 | COVERED（技術部分） |
-| 13-03-02 | REQ-25/26/27 | 7故障+Scenario追跡、task2-verify.xml 8件はgreen。ただし最終証拠監査未完了 | PARTIAL（監査証拠） |
+```text
+7906 passed, 10 subtests passed in 1062.13s (0:17:42)
+```
 
-既存wave1/2/3のXMLはそれぞれ6507/6707/7906件でfailure/error/skipped 0。これを今回の全試験再実行の結果や独立verifier合格と混同しない。7故障のharnessと30 Scenario表は実ファイルに存在するが、Task2の未完了監査をgreenへ変更しない。
+この無打切りfullは全試験の実成功。監査・Python3.14・依頼者受入・独立verificationを代替しない。
 
-Python3.14はI1の既回答どおり **この環境で確かめられない（未検証）**。導入・再計画なし。この既回答やG2のfull待時間了承を、新しいNyquist gap-plan選択への包括承認には使わない。
+## 公式回帰gateの実行と停止
 
-## 公式の回答待ち
+前フェーズのVERIFICATION8文書から、実在するtest refsを抽出した: tests/test_aggregator.py、tests/test_cli.py、tests/test_exclusion.py、tests/test_formatters.py、tests/test_sources.py、tests/test_tokenizer.py（6 files）。指定commandはこの6 filesを含む全suiteのsupersetとして保持し、pytest引数は追加しなかった。
 
-出典: `gsd-core/workflows/validate-phase.md` Step 4。
+`query config-get workflow.test_command --raw` と `workflow.test_gate_timeout --raw` はKey not found。commandは依頼の明示指定を使用。公式regression-gate-run.mdのfallback timeout **600秒**を採用。normalize-test-commandは指定commandを変更しなかった。
 
-表示用の問い: 13-03-02は試験8件が成功していますが、最終証拠監査は指示どおり未完了・未検証です。Nyquist検証で、この検証不足をどう扱いますか？
+実行:
 
-公式の問いとして記載されている原文:
+```bash
+node /home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/gsd-core/bin/gsd-tools.cjs run-with-timeout 600 -- bash -c 'PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q'
+```
 
-> Call AskUserQuestion with gap table and options:
+process `proc_c33791119c78` は終了124、最終表示32%、summaryなし。試験assert失敗ではなく打切りで結果不確定。公式のgeneric診断はwatch/devを原因候補とするが、実commandはone-shot pytestでありwatchを検出したとは記録しない。実証済み無打切りfull1062.13秒が600秒を超える。G2の局所30秒/full別評価了承は、この別のabort gateの時間上限を変更する回答ではない。
 
-選択肢（原文順）:
+公式regression-gate-run.md:62はexit124でHALTし、verifierへ進むことを禁止する。設定時間の無断引上げ・先のfullでのgate合格代用・phase.completeは行わない。
 
-1. Fix all gaps
-2. Skip — mark manual-only
-3. Cancel
+## 再開に必要な確認
 
-公式の推奨はない。前回は監査失敗時のRetry / Skip (mark incomplete) / Stop (investigate)であり、このNyquistの問いとは異なる。独断でmanual-onlyへの変更・試験追加・キャンセルを選択しない。Task2を未完了のままにする既回答は尊重したまま、公式の新しい問いを返す。
+公式の停止・復旧メッセージ（原文）:
+
+> ✗ REGRESSION GATE ABORTED — test runner did not exit within ${TEST_GATE_TIMEOUT}s, likely stuck in watch/dev mode (e.g. vitest without 'run'). Run tests one-shot (e.g. 'vitest run'), set workflow.test_command, or raise workflow.test_gate_timeout.
+
+この手順に独立した質問文・選択肢・推奨番号はない。表示用には、one-shot全試験は成功済みだが公式gate600秒で打切りとなったことを説明し、再開時のworkflow.test_gate_timeoutをどう扱うか回答を求める。sourceには上記原文をそのまま載せ、optionsは空配列とする。
 
 ## 未解除の境界
 
-REQ-25/26/27のunclassified/unresolved/flagged、禁止2件、人の受入・help明瞭性・先行human_needed、low OPEN2は解除しない。承認済み要求・仕様・設計・PLANは無変更。phase.complete、次フェーズ計画、マイルストーン完了、push、PR、mergeは行わない。
+Python3.14はpytestなし・導入せず、この環境で確かめられない（未検証）。REQ-25/26/27のunclassified/unresolved/flagged、禁止2件、人の受入/help明瞭性、先行human_needed、low OPEN2、T-13-06 medium OPEN1、レビューWR-01 openは未解除。
 
-## 今回の試験
-
-指定原形 `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q` を追加pytest引数なしで再実行した。process `proc_0cf3403efd95` は終了0、**7906 passed, 10 subtests passed in 818.29s (0:13:38)**。これは機能試験の成功であり、未完了監査・Python3.14未検証・独立phase verification・人の受入を代替しない。fullの30秒超は既存G2了承の別評価を保持する。
+今回commitはNyquist記録7b1b35c、security/UI/review/disposition記録6b8d1ed。製品・試験原本・承認要求/仕様/設計/PLANを変更せず、既存dirtyを保持。push・PR・mergeなし。phase.complete、次phase計画、milestone完了なし。
