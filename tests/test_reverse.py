@@ -67,7 +67,6 @@ def test_reverse_tracer(tmp_path, output_format, sort, rows):
                         output_format, False, rows)
     assert path.read_bytes() == before
 
-
 def assert_reverse_no_read(options, code, diagnostic, monkeypatch, capsys):
     from wordfreq.__main__ import FileSource, main
 
@@ -117,3 +116,109 @@ def test_reverse_help_contract(monkeypatch, capsys, columns, options):
     assert re.search(r"--\s+reverse|--rev\s+erse", result.stdout) is None
     assert {"--top", "--format", "--exclude", "--min-count", "--max-count", "--min-length",
             "--max-length", "--sort", "--percent"} <= sections.keys()
+
+
+_REVERSE_PARSER_CASES = [
+    *(pytest.param(("missing", value), 2, "argument --reverse: ignored explicit argument", id=f"S08-{value}")
+      for value in ("--reverse=1", "--reverse=")),
+    *(pytest.param(options, code, diagnostic, id=f"S09-{value}-{order}")
+      for value in ("--reverse=1", "--reverse=")
+      for order, options, code, diagnostic in (
+          ("value-first", (value, "--help"), 2, "argument --reverse: ignored explicit argument"),
+          ("help-first", ("--help", value), 0, None))),
+    *(pytest.param(("missing", flag), 2, "unrecognized arguments: " + flag, id=f"S10-{flag}")
+      for flag in ("--r", "--rev", "--revers", "--rev=1")),
+    pytest.param(("--rev", "--help"), 0, None, id="S11-rev-help"),
+    pytest.param(("--help", "--rev"), 0, None, id="S11-help-rev"),
+    pytest.param(("missing", "--rev", "--sort", "bad"), 2, "argument --sort: invalid choice: 'bad'", id="S12-rev-sort"),
+    pytest.param(("missing", "--sort", "bad", "--rev"), 2, "argument --sort: invalid choice: 'bad'", id="S12-sort-rev"),
+    pytest.param(("--rev",), 2, "the following arguments are required: filename", id="S13-missing"),
+    pytest.param(("--rev", "--top", "0"), 2, "the following arguments are required: filename", id="S13-missing-top0"),
+    pytest.param(("missing", "--rev", "--top", "0"), 2, "unrecognized arguments: --rev", id="S14-rev-top0"),
+    pytest.param(("missing", "--top", "0", "--rev"), 2, "unrecognized arguments: --rev", id="S14-top0-rev"),
+]
+
+# Parsed action errors beat unknowns and ranges; help still owns its position.
+for flag, value, diagnostic in (
+    ("--top", "abc", "invalid int value: 'abc'"),
+    ("--sort", "bad", "invalid choice: 'bad'"),
+    ("--format", "bad", "invalid choice: 'bad'"),
+):
+    for order, options, code in (
+        ("error-help", (flag, value, "--help"), 2),
+        ("help-error", ("--help", flag, value), 0),
+        ("unknown-error", ("missing", "--rev", flag, value), 2),
+        ("error-unknown", ("missing", flag, value, "--rev"), 2),
+    ):
+        _REVERSE_PARSER_CASES.append(pytest.param(("--reverse", *options), code,
+            f"argument {flag}: {diagnostic}" if code else None, id=f"type-choices-{flag}-{value}-{order}"))
+
+for flag in ("--top", "--format", "--sort", "--exclude", "--min-count", "--max-count", "--min-length", "--max-length"):
+    for order, options, code in (
+        ("missing-help", (flag, "--help"), 2),
+        ("help-missing", ("--help", flag), 0),
+        ("unknown-missing", ("missing", "--rev", flag), 2),
+        ("missing-unknown", ("missing", flag, "--rev"), 2),
+    ):
+        _REVERSE_PARSER_CASES.append(pytest.param(("--reverse", *options), code,
+            f"argument {flag}: expected one argument" if code else None, id=f"missing-value-{flag}-{order}"))
+
+_RANGE_FLAGS = ("--top", "--min-count", "--min-length", "--max-count", "--max-length")
+for first_bad in range(len(_RANGE_FLAGS)):
+    options = tuple(item for i, flag in enumerate(_RANGE_FLAGS) for item in (flag, "1" if i < first_bad else "0"))
+    _REVERSE_PARSER_CASES.append(pytest.param(("missing", "--reverse", *options), 2,
+        _RANGE_FLAGS[first_bad] + " must be >= 1", id="range-priority-" + _RANGE_FLAGS[first_bad]))
+for order in ("first", "last"):
+    ranges = tuple(item for flag in _RANGE_FLAGS for item in (flag, "0"))
+    options = ("--help", *ranges) if order == "first" else (*ranges, "--help")
+    _REVERSE_PARSER_CASES.append(pytest.param(("--reverse", *options), 0, None, id="range-help-" + order))
+_REVERSE_PARSER_CASES += [pytest.param(("--reverse",) * repeat, 0, "rows", id=f"S07-repeat-{repeat}") for repeat in (1, 2)]
+
+
+@pytest.mark.parametrize("options,code,diagnostic", _REVERSE_PARSER_CASES)
+def test_reverse_parser(tmp_path, monkeypatch, capsys, options, code, diagnostic):
+    if diagnostic == "rows":
+        path = tmp_path / "input.txt"
+        path.write_bytes(b"z z a")
+        assert_reverse_rows(run_reverse_cli(path, *options), "text", False, [("a", 1, ""), ("z", 2, "")])
+        assert path.read_bytes() == b"z z a"
+        return
+    result = assert_reverse_no_read(options, code, diagnostic, monkeypatch, capsys)
+    if code == 2:
+        final = result.stderr.splitlines()[-1]
+        if "invalid choice" not in diagnostic and "ignored explicit argument" not in diagnostic:
+            assert final == "wordfreq: error: " + diagnostic
+        if "ignored explicit argument" in diagnostic:
+            value = next(option.partition("=")[2] for option in options if option.startswith("--reverse="))
+            assert final == "wordfreq: error: argument --reverse: ignored explicit argument " + repr(value)
+
+
+_EXISTING_ARGUMENTS = [
+    *(pytest.param("abbrev", ("--t", "2", "--f", "json", sort, "word", "--p", "--e", "absent", "--ex", "missing", "--reverse"),
+                   None, id=f"S23-{sort}-json-percent") for sort in ("--s", "--so")),
+    *(pytest.param("error", (flag, value), "unrecognized arguments: " + flag + " " + value, id=f"S23-{flag}-{value}")
+      for flag, value in (("--min-c", "1"), ("--max-c", "2"), ("--min-l", "1"), ("--max-l", "2"))),
+    *(pytest.param("error", options, f"argument {options[0]}: expected one argument", id="S24-" + "-".join(options))
+      for options in (("--exclude", "--reverse"), ("--max-length", "--reverse"), ("--exclude", "--rev"))),
+    pytest.param("exclude-value", ("--exclude=--reverse",), None, id="S25-equals-exclude"),
+    pytest.param("filename", ("--", "--reverse"), None, id="S26-terminator"),
+]
+
+
+@pytest.mark.parametrize("kind,options,diagnostic", _EXISTING_ARGUMENTS)
+def test_reverse_existing_arguments(tmp_path, monkeypatch, capsys, kind, options, diagnostic):
+    if kind == "error":
+        assert_reverse_no_read(("missing", *options), 2, diagnostic, monkeypatch, capsys)
+        return
+    path = tmp_path / ("--reverse" if kind == "filename" else "input.txt")
+    before = {"abbrev": b"z z a", "exclude-value": b"reverse reverse pear", "filename": b"pear"}[kind]
+    path.write_bytes(before)
+    if kind == "filename":
+        monkeypatch.setenv("PYTHONPATH", str(ROOT))
+        result = run_reverse_cli(*options, cwd=tmp_path)
+        assert_reverse_rows(result, "text", False, [("pear", 1, "")])
+    elif kind == "abbrev":
+        assert_reverse_rows(run_reverse_cli(path, *options), "json", True, [("z", 2, "66.67"), ("a", 1, "33.33")])
+    else:
+        assert_reverse_rows(run_reverse_cli(path, *options), "text", False, [("reverse", 2, ""), ("pear", 1, "")])
+    assert path.read_bytes() == before
