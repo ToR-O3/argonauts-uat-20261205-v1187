@@ -2,7 +2,7 @@
 
 ## 2026-12-09T18:50:50Z 再開結果（以下の600秒停止は過去履歴）
 
-I1の同じ回帰gate停止への回答に従い、公式config-setでworkflow.test_gate_timeout=1800を設定・config-getで読戻した。設定のこの差分だけを1b80944へcommitし、既存mode:yolo差分は混ぜていない。
+I1の同じ回帰gate停止への回答に従い、公式config-setでworkflow.test_gate_timeout=1800を設定・config-getで読戻した。設定ファイルのcommitはline checkで許可先外と判定されたため、この実行で作った未公開commitのみをsoft-resetで整理し、記録3文書だけを29ee280へcommitし直した（既存ファイル・index内容・作業差分を破棄するhard resetは使用していない）。1800秒は許可されたローカル設定として保持し、既存mode:yolo差分も混ぜず保持した。再実行したline checkは終了0・各errors空。gsd_unpublishedだけはツール上pendingだが、別途git ls-remoteの対象枝は出力なし、gh pr listの対象head/state allは[]を確認した。
 
 公式init/index/all-summarizedは3 SUMMARY・resume-at-gates・verification missing。計画を再実行せず、上記まで完了済みのNyquist/Security/UI/code-reviewを保持し停止した回帰gateから再開した。先行VERIFICATION8文書の6 test filesを再照合し、それらを含む指定原形fullを使用。
 
