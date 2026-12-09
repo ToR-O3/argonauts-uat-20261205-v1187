@@ -1,5 +1,18 @@
 # Phase 13 — Regression gate abort checkpoint
 
+## 2026-12-09T18:50:50Z 再開結果（以下の600秒停止は過去履歴）
+
+I1の同じ回帰gate停止への回答に従い、公式config-setでworkflow.test_gate_timeout=1800を設定・config-getで読戻した。設定のこの差分だけを1b80944へcommitし、既存mode:yolo差分は混ぜていない。
+
+公式init/index/all-summarizedは3 SUMMARY・resume-at-gates・verification missing。計画を再実行せず、上記まで完了済みのNyquist/Security/UI/code-reviewを保持し停止した回帰gateから再開した。先行VERIFICATION8文書の6 test filesを再照合し、それらを含む指定原形fullを使用。
+
+`normalize-test-command`は指定commandを変更しない。`run-with-timeout 1800 -- bash -c 'PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q'`、process `proc_be6b3b33f939`は **7906 passed, 10 subtests passed in 789.65s (0:13:09)、REG_TEST_EXIT=0、実終了0**。旧600秒abortの停止理由は解消した。
+
+続く独立gsd-verifierは実製品・全PLAN/契約/試験を照合し、局所behavior・現在のM1〜M7の検出/復元を再実行。`13-VERIFICATION.md`へ **human_needed、12/13** を記録、CLI fingerprintと親の公式verification.status読戻しもhuman_needed/exit0。親fullと独立局所証拠を区別した。独立境界群の初回10秒打切りは未確定として保存し、分割再実行成功を記録。
+
+最終監査1 truthはUNCERTAIN、manual-only / incomplete / unverifiedのまま。Python3.14、WR-01 open、要求flags・禁止2件・先行human_needed・medium OPEN1/low OPEN2も未解除。`13-UAT.md`に人確認9項目をpendingで保存し、Argonautsのマージ時案内へ渡す。既存tests/test_reverse.pyの未commit175行は保持。承認済要求/仕様/設計/PLAN、既存STATE/REQUIREMENTS/state.json差分を変更せず、この実装パートを終了する。phase.complete・要求完了・次フェーズ・milestone完了・push・PR・mergeなし。
+
+
 ## 再開入力と到達点
 
 `gsd-execute-phase 13`、追加flagなし、枝 `argonauts/line/r-53a5f190`。
