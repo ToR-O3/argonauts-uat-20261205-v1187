@@ -170,6 +170,10 @@ retry-junit scratchのM5 baseline/fault/restoredは同`test_reverse_parser[S10--
 
 ## Deviations / Issues Encountered
 
+### Orchestrator Node Repair — ESCALATE
+
+`workflow.node_repair=true`を実照会し、公式`node-repair.md`を適用。現技術証拠の再採取では過去のbaseline欠落を復元できず、旧期待25と実母集団30の扱いを変えることは承認・証拠契約の判断になる。既知1失敗へのI1回答とは別の事柄であり、自動PRUNEで受入基準を免除しない。**ESCALATE: 現証拠の再列挙とsymlink alias重複除去まで実施済み、範囲外producer修復は未実施 | legacy監査不足をどう扱うかの明示判断が必要。** 公式verification_failure_gateのRetry / Skip (mark incomplete) / Stop (investigate)を未選択で返す。
+
 - I1第1回答どおりPython3.14はこの環境で確かめられない（未検証）。導入・再計画なし。第2回答どおり既知1失敗だけなら進行し、それ単独をphase不足扱いにしない。第3回答のexact reverse例外を保持。
 - 旧pre原形ログ`exact-pre312`の実commandには末尾`.`がある。指定原形と字面まで同一の変更前証拠とは主張しない。今回post原形は指定どおり実行済み。
 - 監査だけのalias二重計数を修正し、指定terminalを再実行。最初のraw/reportは`p03-first-terminal-audit/`に保存。legacy不足は隠さない。
