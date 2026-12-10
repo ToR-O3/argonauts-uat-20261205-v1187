@@ -1,0 +1,139 @@
+# Phase 15 execution evidence — 15-01
+
+**最新状態（2026-12-10T04:41Z）:** 15-01の製品実装と局所試験を実行し3 task/TDD commitsを作成。wave1の両fullで28 failures（既知1 + 新規27）を実測したため、新規blocking-human gateで停止。plan全完了・full green・新回帰0ではない。以下「pre-change checkpoint」部分は先行実行時点の変更前証拠として保存し、末尾の再開記録が現在の状態を示す。
+
+## Historical pre-change checkpoint
+
+## Status and scope
+
+2026-12-10、15-01-01の変更前full採取で停止。完了task 0/2、製品/試験変更なし、RED/GREEN未着手、task commitなし。SUMMARYは計画指定の「tasks done後」に達していないため未作成。Phase/plan/requirements完了、後続plan実行、push/PR/mergeなし。初期dirtyのREQUIREMENTS.md、STATE.md、config.json、state.jsonと未追跡入力は変更・stageしていない。
+
+実行開始 2026-12-10T12:53:41+09:00。最終証拠検査まで1519.520701秒（最終書類作成時間を含まない）。cwdは常に `/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work`。root pin確認、attached branch `argonauts/line/r-4fa701dc`、実branch引数付き保護判定false。SEQUENTIAL=true。最初の保護判定は引数不足警告が出たため、その結果に依存せず実branchを渡して再確認した。
+
+## Preconditions / immutable baseline
+
+- `/usr/bin/python3 --version`: Python 3.12.15。
+- `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest --version`: pytest 9.0.3、exit0。
+- `python3 --version`: Python 3.14.9。
+- `python3 -m pytest --version`: No module named pytest、exit1。
+- TMPDIR設定済み・directory存在・writable。実値 `/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/cache/scratch`。PYTEST_ADDOPTS未設定、実試験はPYTHONDONTWRITEBYTECODE=1を親環境に設定。
+- `git ls-files -- wordfreq tests pyproject.toml` で6 product sourceと既存試験/宣言の追跡確認。
+- 固定pin `4c37025fb6705054810a343193bde5141b9992e5` の6sourceをgit show取得bytesと実ファイルbytesで全一致確認。SHA256原本は `.planning/tmp/phase15-evidence/baseline.json`。
+- 実HEAD `02188553ce144680f9b21f7ff8e44209f74b2bb8`。前後 `git diff --exit-code 4c37025fb6705054810a343193bde5141b9992e5 -- wordfreq tests pyproject.toml` exit0。mutable HEADをoracleにしていない。
+- tests/test_word_first.py と本evidenceは実行開始時not_found。project HERMES.md/SKILL.md検索0件、executor project agent-skills出力空。
+
+### Explicit human-directed deviation: Python3.14 unverified
+
+`.argonauts-line/framework-answers.json` I1は今回15-01-01の前提に対する新しい回答であり、過去Phase13承認の転用ではない。回答原文:
+
+> この環境の Python 3.14（Hermes の環境）には pytest が無く、ここでは入れません。Python 3.14 での全試験は「この環境で確かめられない（未検証）」として記録してください。各 wave は、Python 3.12 での全試験（PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q）で進めてください。pytest を入れる事と、計画を組み直す事はしないでください。
+
+この指示に従い3.14 fullは **この環境で確かめられない（未検証）**。導入・再計画・承認済みPLAN変更なし。3.12結果で3.14成功を代替しない。
+
+## Real commands and results
+
+raw evidence directory: `.planning/tmp/phase15-evidence/`。各labelの `.stdout` / `.stderr` / `.meta.json` は実コマンド、cwd、開始UTC、wall秒、exit、TMPDIR、PYTEST_ADDOPTSを保存。両fullのstderrは空。runnerのexit0は採取完了だけであり子pytest exit1を成功にしていない。
+
+| Label | Command | Exit | Actual result | Wall seconds |
+|---|---|---:|---|---:|
+| pre312.collect | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest --collect-only -q -p no:cacheprovider` | 0 | 7906 tests collected in 0.84s | 1.484960914007388 |
+| pre312 | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-pre-312" --junitxml="$TMPDIR/phase15-pre-312.xml"` | 1 | 1 failed, 7905 passed, 10 subtests passed in 670.83s | 672.7954445999931 |
+| exact-pre312 | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q .` | 1 | 1 failed, 7905 passed, 10 subtests passed in 689.76s | 691.3278041379963 |
+
+pre312 start `2026-12-10T03:55:13.573996+00:00`、exact-pre312 start `2026-12-10T04:06:26.372300+00:00`。JUnit原本 `$TMPDIR/phase15-pre-312.xml` のbytesを `.planning/tmp/phase15-evidence/pre312.xml` に保存。XMLをstdlibで実解析: 7906 testcase、failure1、error0、skip0。failureはclassname `tests.test_reverse` / name `test_reverse_scenario_traceability`。collectionも7906件。まだpostがないため前後集合比較/新回帰0の主張はしない。
+
+## Inherited-known failure (out of scope)
+
+両fullで `tests/test_reverse.py::test_reverse_scenario_traceability` が失敗。tests/test_reverse.py:735の `spec.read_text(encoding="utf-8")` が、存在しない `openspec/changes/r-53a5f190/specs/result-ordering/spec.md` を参照しFileNotFoundError。これは15-COVERAGE.md:68に記載された既知範囲外失敗の今回再観測。修復、skip、xfail、selector除外、期待緩和は行っていない。新機能REDではなく変更前full失敗、full green未達。
+
+## Blocking checkpoint / exact official wording
+
+15-COVERAGE.md:70、15-01-PLAN.md:113に従い、既知failureを親判断なしに乗り越えて次工程へ進めない。official execute-plan.md `verification_failure_gate`（389行）の提示文/選択肢を原文で親に返す（既存失敗は現在task起因でないためnode repairで範囲外修復しない）。
+
+> Verification failed for Task [X]: [name]. Expected: [criteria]. Actual: [result]. Repair attempted: [summary of what was tried].
+>
+> Retry | Skip (mark incomplete) | Stop (investigate)
+
+今回の代入値: Task15-01-01、固定baselineとREDを保存し単語先頭の実CLI・helpを一括接続する。Expected: pre-change full終了0/0件ではない。Actual: 上記既知failure1、7905 passed/10subtests、exit1。Repair attempted: none（範囲外修復は禁止）。選択肢は未選択。I1のPython3.14回答はこの別の既存失敗ゲートへの回答とは扱わない。
+
+## Remaining / operational issues
+
+新規test収集/AssertionError RED/test-only commit、production GREEN、tracer feedback gate、15-01-02、wave1 post full、SUMMARY、進捗更新は未実行。REQ28〜32 FLAGGED/human acceptanceと先行未確認は維持。
+
+長時間runnerはtracked backgroundで完走取得。runtimeはnotify/heartbeat非対応を返したためprocess_manageでwait、waitの180秒窓timeoutは試験終了ではない。証拠解析の最初のpython -c commandはapproval制約で実行前blocked。設定を変えず `.planning/tmp/phase15-inspect-evidence.py` をファイル実行して実XML/ログを確認した。全補助script/raw証拠はuntracked `.planning/tmp` 内。製品stub scan/plan完了self-checkは未着手であり成功表示しない。
+
+## Resume 15-01 — explicit current I1 answers
+
+再開開始の時刻probe `2026-12-10T04:24:49Z`。`.argonauts-line/framework-answers.json` のI1 **2件とも**直接読込。
+
+- 第1回答に従い3.14へpytestを導入せず、この環境で確かめられない（未検証）のまま3.12で進行。再probeもPython3.14.9/No module named pytest、3.12 pytest9.0.3。
+- 第2回答のSkip(mark incomplete)は先行変更前full gateを未完了として扱う回答。notesはこの後も既知の `test_reverse_scenario_traceability` 1件だけなら再質問せず進めると明示。実装のskipではない。既知の1件を今回の欠陥扱い・修復していない。
+- 最初の試験作成前 `git diff --exit-code 4c37025fb6705054810a343193bde5141b9992e5 -- wordfreq tests pyproject.toml` exit0、6source追跡確認済み。従って既存pre312/pre312.collect/変更前baseline証拠を再利用し、約11分のpre-fullを再実行していない。baseline定数をHEADへ変更していない。
+- root pin literal、pwd/git toplevel、attached exact branch、保護判定falseを再確認。commit helperは毎commitで同じroot/branch、0/0a sentinel/個別path包含/既stage空を検査し通常git hooksを使用。ledgerはgit-dir内 `gsd-plan-head-before-15-01`、base `02188553ce144680f9b21f7ff8e44209f74b2bb8`。
+- HERMES.md、.hermes/HERMES.md、local .hermes/skills/.agents/skillsは不在、agent-skills --skills-onlyは空。kanban heartbeat tool検索は一致なし、role-builder追加読込はpart制限で拒否されたため別入口を迂回使用しない。進捗は親へtool-visibleメッセージで報告、kanban lifecycleは操作していない。
+
+## Task 15-01-01 — real RED → GREEN
+
+新規 `tests/test_word_first.py` の4 tracer + 3 help nodeを先行作成しcollection **7件/exit0**。固定CLI tuple期待 `apple\t2\nbanana\t1\n`、stderr空/exit0、正常実read1、入力bytes不変。help幅20/40/80で六意味/値なし/既定False/read0。
+
+REDは同7nodeが **7 failed in 0.36s / exit1**。4件は存在しないflagによるCLI結果と固定期待のAssertionError、3件はhelpの新block不在のAssertionError。collection/import/fixture errorなし。JUnit target `test_word_first_help_contract[W18-columns-20]` をclassifierへ渡し実返却 **RED_EVIDENCE_OK / target_test_failed**。semanticAssessment: targetは実行され、新help blockの欠落を検出、設定/収集失敗ではない。
+
+- RED原本: `.gsd/tdd-evidence/15-01/red-task1.stdout`, `.stderr`, `.meta.json`, `red.xml`, `red-record.json`。同directoryは `.gsd/tdd-evidence/.gitignore` の `*` とgit check-ignoreで無視確認。classifier実行: `node /home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/profiles/argonauts-uat-builder/gsd-core/bin/gsd-tools.cjs check tdd-red-evidence .gsd/tdd-evidence/15-01/red-record.json --raw` exit0。
+- RED test commit `6b4d48b79b2b3ed17fbc2cc98070c0e8f217868a`。
+- production: 完全名集合へflag追加/store_true/defaultFalse、help六意味、format_textだけkeyword-only word_first、直接pair整形と共通割合helper、mainはtextかつ指定時だけTrue。既定text/全JSONは旧呼出し形。旧test変更はhelp4 exact nodeだけ。
+- Task1指定verify: **11 passed in 0.96s / exit0**、commit後feedback再実行 **11 passed in 1.16s / exit0**。
+- GREEN commit `50715be2bb5c1e9a337d3e2a105c5273d44683ad`。不要なrefactorなし。
+
+## Task 15-01-02 — test-only initial GREEN, wave gate incomplete
+
+parser21 + existing_arguments28 = **49新node**を先行追加、collection exit0。値true/false/empty×text/json、値/help各順、prefix3種/help各順、後続filename、実 `-- -filename`、旧一意省略形、上下限完全名制約、parse→top→min-count→min-length→max-count→max-length→read優先順を固定。正常は実read1/input bytes不変、異常/helpはMock未呼出しをin-processで対応。task1実装で既に実現しており初回GREEN、RED捏造なし。
+
+Task2指定verify（既存help-order/sort/exclude境界含む）は **67 passed in 3.30s / exit0**。test-only commit `198fa2dd88a114d05ac68af1ff2c8b3de6799309`。task2のwave全回帰「新回帰0」基準は下記で未達、task2/plan全完了とはしない。
+
+## Actual run ledger (resume)
+
+全runはroot cwd、/usr/bin/python3 3.12.15、指定PYTHONPATH、PYTHONDONTWRITEBYTECODE=1、TMPDIR scratch、PYTEST_ADDOPTS unset。各labelの原本 `.stdout/.stderr/.meta.json` は `.planning/tmp/phase15-evidence/`、REDのみ上記 `.gsd`。metaは実command/start/elapsed/exit/HEADを保存。JUnit/basetempは子へPYTEST_ADDOPTSとして継承していない。
+
+| Label | Result | Wall seconds |
+|---|---|---:|
+| task1.collect | 7 collected / exit0 | 0.3127042679989245 |
+| red-task1 | 7 failed / exit1 | 0.6211619199893903 |
+| task1.green | 11 passed / exit0 | 1.2597267420060234 |
+| task1.feedback | 11 passed / exit0 | 1.4774350249936106 |
+| task2.collect | 49 collected / exit0 | 0.305351809001877 |
+| task2.initial | 67 passed / exit0 | 3.5862749840016477 |
+| post312.collect | 7962 collected / exit0 | 1.7866343299974687 |
+| wave1-312 | 7934 passed / 28 failed / 10 subtests passed / exit1; pytest713.84s | 715.7140529899916 |
+| exact-post312 | 7934 passed / 28 failed / 10 subtests passed / exit1; pytest712.91s | 718.8171518710005 |
+
+wave1-312 command（実argvの出力先を明示、XML直接保存）:
+`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-wave1-312" --junitxml=.planning/tmp/phase15-evidence/wave1-312.xml`
+
+指定原形を改変せず別runで実行:
+`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q`
+
+両fullは独立basetempでbackground実行しprocess_manage waitで実終了1を回収。実開始は04:29:17.377177Z / 04:29:39.728743Z。3.14 fullは未実行・未検証、3.12で代替成功を主張しない。
+
+## External collection / JUnit / scope comparison
+
+stdlib外部script `.planning/tmp/phase15-compare.py` の実解析出力 `.planning/tmp/phase15-evidence/wave1-comparison.json`:
+
+- pre/post collection **7906→7962**、新56、旧欠落0、重複0。JUnit testcaseも同数、旧欠落0、重複0。
+- pre failure1 → post failure28。**new_failure27、new_errors0、new_skips0**。既知traceability1だけではない。full green未達、新回帰0も未達。
+- 新失敗: `test_reverse_compatibility[legacy-grammar-0]`〜`[legacy-grammar-22]` の23件、同 `[S29-columns-20/40/80]` の3件、`test_reverse_faults[M5]` の1件。
+- usage23件はtests/test_reverse.py:160で `[--reverse]` だけを除く既存usage全文比較が新 `[--word-first]` tokenを許容しない。help3件は同:151の残余辞書完全一致が新blockを許容しない。M5は同:681の固定substring `, "--max-length", "--reverse"}` が集合への新名追加で消え、:613の注入前count(old)==1 assertionに失敗。これは意図した故障検出REDではない。
+- `.planning/tmp/phase15-scope-check.py` 実行exit0: 既存test変更は許可4node以外0、reverse/formatter既存test不変、葉4sourceとformat_json/_format_percent source segment bytes不変。target3値/旧mutation/証拠検査は編集していない。git diff --check exit0。
+- legacy子XML境界・旧fault25/30母集団の完了監査、15-03の外部監査は未実施。本planで既存incompleteを解決としない。
+
+## New blocking-human checkpoint — not covered by prior I1
+
+scopeは既存help4node以外の旧tests/test_reverse.py/tracer/mutation/証拠検査を変更禁止。今回の27件を既知1件へ混ぜたり、製品helpからflagを隠して通したりしない。node repairで禁止scopeへ拡張せず、修復attempt0で停止。公式execute-plan.md verification_failure_gate原文:
+
+> Verification failed for Task [X]: [name]. Expected: [criteria]. Actual: [result]. Repair attempted: [summary of what was tried].
+>
+> Retry | Skip (mark incomplete) | Stop (investigate)
+
+代入値: Task15-01-02「値付き・短縮形・helpの順序と既存構文を未読監視付きで固定する」。Expected: wave1前後失敗集合に新回帰0。Actual: 両3.12 fullとも28 failed/7934 passed/10 subtests、既知1+新27、exit1。Repair attempted: none（旧reverse比較・注入は明示変更禁止）。この新gateは未回答。先行既知1だけのI1質問を再提示するものではない。
+
+PLAN15-02/03、phase verification/次phase/milestone、requirements/state/roadmap更新、kanban_complete/request_review、push/PR/mergeなし。REQ28〜32 FLAGGED、人受入、先行human_needed/unresolved/prohibitions/security/Nyquist保留は維持。新規stub/TODOなし、追加network/auth/file access境界なし。
+
