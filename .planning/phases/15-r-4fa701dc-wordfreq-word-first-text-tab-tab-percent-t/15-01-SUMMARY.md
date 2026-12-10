@@ -28,7 +28,7 @@ key-decisions:
   - Current Phase15 I1 explicitly permits 3.12 execution while 3.14 pytest remains unavailable; no install or replan.
   - Current I1 permits the one inherited traceability failure only, not the newly observed 27 failures.
   - Halt rather than alter forbidden reverse compatibility/mutation tests or suppress public help.
-requirements-completed: [REQ-28, REQ-29, REQ-30, REQ-31, REQ-32]
+requirements-completed: []
 coverage:
   - id: D1
     description: Opt-in word-first CLI and six-meaning help with real read boundaries
@@ -79,7 +79,7 @@ completed: "2026-12-10"
 - Done criteria complete: **1/2 tasks**。Task2は実装/局所検証済みだがwave full新回帰0基準が未達。
 - Task/TDD commits: ledgerによる実測3。下記HEAD範囲はSUMMARY metadata commit前。
 - actuals.tokensは実現した4 code/test filesのdiffとexecution evidence本文、合計26923文字/4切上げ。SUMMARY自身とraw一時証拠は除外。ハーネス消費tokenではない。
-- requirements-completed配列は必須templateに従うPLANのID転記であり、要求の受入完了を意味しない。REQUIREMENTS.mdはPending/FLAGGEDのまま無変更。
+- requirements-completed配列は空。plan停止中のため要求完了を機械にも宣言しない。REQUIREMENTS.mdはPending/FLAGGEDのまま無変更。
 
 ## Accomplishments
 
