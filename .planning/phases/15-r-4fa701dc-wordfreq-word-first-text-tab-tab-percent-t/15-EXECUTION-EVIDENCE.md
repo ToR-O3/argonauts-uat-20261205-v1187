@@ -1,5 +1,40 @@
 # Phase 15 execution evidence — 15-01 / 15-02
 
+## Wave2 task15-02-02 / current completion — initial GREEN, zero new regressions
+
+**現在状態（2026-12-10T05:59Z）: 15-02は2/2実行完了。製品変更0、追加270node全成功。原形full/JUnit fullは各8231 passed / 既知1 failed / 10 subtests passed・exit1。新回帰0だがfull greenではない。Python3.14はこの環境で確かめられない（未検証）。15-03未実行。**
+
+Task1 commit `476d047a0a58319dbb6850213b21df251a27b67a` 後にtask2だけを追加。`p02-task2.collect` は **191 collected / exit0**（wall0.61238055099966s）。内訳formatter_empty9、empty168、input_errors4、json_legacy10。指定verify `p02-task2.initial` はtracer4込み **195 passed in6.85s / exit0**（wall7.230509961998905s）。既存製品が全assertionを満たす **初回GREEN**。RED/製品変更/不要refactorなし。
+
+- E1/E4: 空pairs × word_first省略/False/True × total省略/None/0はexact空文字/helper呼出し0。単一appleは `apple\t1\n`、percentあり `apple\t1\t100.00%\n`、apple2/100.00はtask1で確認。nullや不整合totalの新契約なし。
+- W15/O02/O04: 空/記号/全除外/全回数外/全長さ外/有効回数逆転/有効長さ逆転 × 両形式 × percent± × sort省略/count/word × flag± の168node。text0bytes/JSON `[]\n`、stderr空/int exit0/実read1/入力bytes不変。
+- W16: missing/invalidUTF8 × 両形式、min-length3/max-length2でも実FileSource.read_text wrapでread1、stdout空/int exit1、既存path/UTF-8またはNo such file診断、Tracebackなし、実CLIとin-process stderr一致。missingを作成せず、不正bytesも不変。
+- W12〜W14/O01/O03: JSONのflag±を各固定raw全文と比較。count整数、percent文字列、キー/配列順・空白・ASCII escape・改行をliteralで保持。未指定textの既定/明示text・percent±も旧count-first全文一致。さらに外部 `.planning/tmp/phase15-02-raw.py` はtext=Falseの**8実CLI run**でJSON bytes（newline正規化なし）を固定期待と比較、flag有無のbytes一致/exit0/stderr空/input bytes不変を確認。実stdout hexとargvは `p02-raw-bytes.json`。
+
+### Wave2 real full / collection ledger
+
+すべてpinned root cwd、3.12.15/pytest9.0.3、指定PYTHONPATH、親PYTHONDONTWRITEBYTECODE=1、scratch TMPDIR、PYTEST_ADDOPTS unset。既存 `.planning/tmp/phase15-run.py` を再利用、各label `.stdout/.stderr/.meta.json` は原本を保存し先行証拠を上書きしない。
+
+| Label | Command | Exit / result | Pytest seconds | Wall seconds |
+|---|---|---|---:|---:|
+| p02-exact312 | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q` | 1 / 8231 passed・既知1 failed・10 subtests passed | 753.39 | 755.4162757820013 |
+| wave2-312 | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-wave2-312" --junitxml="$TMPDIR/phase15-wave2-312.xml"` | 1 / 同件数 | 731.11 | 733.1192726829904 |
+| p02-post312.collect | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest --collect-only -q -p no:cacheprovider` | 0 / 8232 collected | 1.25 | 2.255178994004382 |
+| p02-final-local | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-02-final" tests/test_word_first.py tests/test_formatters.py` | 0 / 352 passed | 9.51 | 9.784789141995134 |
+
+原形開始 `2026-12-10T05:34:10.689959+00:00`、JUnit開始 `2026-12-10T05:46:46.145289+00:00`。各fullのstderr空、実exit1。background timeout1800/notify/heartbeat要求で順次実行し、notify/heartbeatはruntime非対応のためprocess_manage waitで完走取得（wait窓timeoutは試験終了ではない）。外側shell exit0は最後のcollectionのexitであり、**full exit1を成功へ変換しない**。
+
+### Wave2 external evidence / scope checks
+
+外部 `.planning/tmp/phase15-02-audit.py` 実行exit0 → `.planning/tmp/phase15-evidence/wave2-comparison.json`。JUnit原本 `$TMPDIR/phase15-wave2-312.xml` のbytesを `.planning/tmp/phase15-evidence/wave2-312.xml` に保存。
+
+- 元pre7906 → wave1 **7962** → wave2 **8232**。wave2追加 **270 = task1 79 + task2 191**。全collection/JUnitの正規化classname/name multisetが完全一致、重複0、pre/wave1の旧node欠落0。unittest class名も含む変換を実XMLと全件照合し、10 subtestsは通常nodeと混同しない。
+- failure集合はpre/wave1/wave2および原形で **tests.test_reverse::test_reverse_scenario_traceability だけ**。new failures0/errors0/skips0。既知spec不在を修復/skip/xfail/除外していない。I1回答に従い再質問せず続行するがfull green未達は保持。
+- `git diff 5356722 -- wordfreq tests/test_reverse.py tests/test_formatters.py tests/test_cli.py pyproject.toml` は空。既存word-first fileはbase内容がbyte-identical prefix、新規試験の追記だけ。_format_percent/format_json/aggregator/source/tokenizerの製品変更なし。git diff --check成功、追加TODO/FIXME/placeholder/skip/xfail0、新規network/auth/schema/製品I/O surfaceなし。
+- 15-03が所有する互換直積・新六隔離故障・34 Scenario最終対応・旧mutation子JUnit最終監査は未実施であり、このwaveのproofを代替としない。legacy final audit/manual-only/incomplete/unverified、旧fault25対30、Phase13 medium OPEN1/WR-01は残す。
+- REQ28〜32 FLAGGED/未分類E7〜E9（unresolved/verification:null/resolution:null/reason:null/flagged:true）、prohibitions2件unverified/flagged、人受入/先行human_needed/security low OPEN2(T-06-04/07)/Nyquist PARTIAL・nyquist_compliant:false・wave_0_complete:false/source-scope/UI hook保留を全て継承。要求完了や人の承認に変換しない。
+- 親所有STATE/ROADMAP/REQUIREMENTS/config/state.jsonへのwrite/commitなし。raw/helperは`.planning/tmp`とscratchのみ・commit対象外。追加skill読込はpart制限で拒否されたため迂回なし。新しいhuman checkpointなし。requirements.mark-complete/phase.complete/15-03/次phase/kanban遷移/worktree/push/PR/merge/clean/reset/stashなし。
+
 ## Wave2 task15-02-01 — tests-first, initial GREEN
 
 実行開始probe `2026-12-10T05:29:57Z`、base `5356722ab610b9cbd169d56f673187e866ee7463`。I1全3回答を今回再読し、3.12のみ・既知1失敗継続の明示許可を適用。reverse27件の許可は15-01で消費済み、今回reverse試験変更0。最初の編集前にpinned root/git toplevel完全一致、attached branch `argonauts/line/r-4fa701dc`、実branch引数の `query git.base-branch --is-protected` = false。3.12.15/pytest9.0.3、3.14.9/pytest不在を再probe、TMPDIR writable、既stage空。初期dirty4共有fileと未追跡入力は親/利用者所有のまま。
@@ -14,7 +49,7 @@ raw原本は `.planning/tmp/phase15-evidence/p02-task1.{collect,initial}.{stdout
 
 ---
 
-**最新状態（2026-12-10T05:26Z）:** I1第3回答の明示Retry許可に限定してreverse期待27件を保守。原形fullとJUnit fullはいずれも7961 passed / 既知1 failed / 10 subtests passed、exit1。新回帰0、15-01は2/2完了。全試験greenではなく、Python3.14は未検証。以下の停止記録は履歴として保存し、末尾のRetry記録を現在状態とする。
+**Wave1履歴（2026-12-10T05:26Z、wave2現在状態は本書上段）:** I1第3回答の明示Retry許可に限定してreverse期待27件を保守。原形fullとJUnit fullはいずれも7961 passed / 既知1 failed / 10 subtests passed、exit1。新回帰0、15-01は2/2完了。全試験greenではなく、Python3.14は未検証。以下の停止記録とRetry記録は履歴として保存する。
 
 ## Historical pre-change checkpoint
 

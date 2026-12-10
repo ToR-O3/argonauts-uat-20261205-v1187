@@ -434,3 +434,108 @@ def test_word_first_pipeline(tmp_path, monkeypatch, capsys, word_first, output_f
     read.assert_called_once_with()
     unused.assert_not_called()
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("word_first", [None, False, True], ids=["omitted", "False", "True"])
+@pytest.mark.parametrize("total", ["omitted", None, 0], ids=["total-omitted", "total-None", "total-0"])
+def test_word_first_formatter_empty(monkeypatch, word_first, total):
+    from wordfreq import formatters
+
+    helper = Mock(side_effect=AssertionError("empty pairs must not calculate percentage"))
+    monkeypatch.setattr(formatters, "_format_percent", helper)
+    pairs = []
+    options = {} if word_first is None else {"word_first": word_first}
+    if total != "omitted":
+        options["total_count"] = total
+    assert formatters.format_text(pairs, **options) == ""
+    assert pairs == []
+    helper.assert_not_called()
+
+
+_WORD_FIRST_EMPTY_REASONS = [
+    pytest.param("", (), id="empty"),
+    pytest.param("!!! ... ---", (), id="symbols"),
+    pytest.param("apple apple", ("--exclude", "APPLE"), id="excluded"),
+    pytest.param("apple apple", ("--min-count", "3"), id="counts-out"),
+    pytest.param("apple apple", ("--max-length", "4"), id="lengths-out"),
+    pytest.param("apple apple", ("--min-count", "3", "--max-count", "2"), id="counts-inverted"),
+    pytest.param("apple apple", ("--min-length", "3", "--max-length", "2"), id="lengths-inverted"),
+]
+
+
+@pytest.mark.parametrize("content,bounds", _WORD_FIRST_EMPTY_REASONS)
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True], ids=["plain", "percent"])
+@pytest.mark.parametrize("sort", [None, "count", "word"], ids=["default", "count", "word"])
+@pytest.mark.parametrize("word_first", [False, True], ids=["legacy", "word-first"])
+def test_word_first_empty(tmp_path, monkeypatch, capsys, content, bounds, output_format, percent, sort, word_first):
+    options = ["--format", output_format, *bounds]
+    if word_first:
+        options.append("--word-first")
+    if percent:
+        options.append("--percent")
+    if sort is not None:
+        options += ["--sort", sort]
+    assert_word_first_success(tmp_path, monkeypatch, capsys, content, options,
+                              "" if output_format == "text" else "[]\n")
+
+
+@pytest.mark.parametrize("invalid_utf8", [False, True], ids=["missing", "invalidUTF8"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_word_first_input_errors(tmp_path, monkeypatch, capsys, invalid_utf8, output_format):
+    from wordfreq.__main__ import FileSource, main
+
+    path = tmp_path / "input.txt"
+    before = b"apple\xff"
+    if invalid_utf8:
+        path.write_bytes(before)
+    argv = [str(path), "--word-first", "--min-length", "3", "--max-length", "2", "--format", output_format]
+    result = run_word_first_cli(*argv)
+    assert type(result.returncode) is int
+    assert (result.returncode, result.stdout) == (1, "")
+    assert str(path) in result.stderr
+    assert ("utf-8" if invalid_utf8 else "No such file or directory") in result.stderr
+    assert "Traceback" not in result.stderr
+    read = Mock(wraps=FileSource(str(path)).read_text)
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (1, "", result.stderr)
+    read.assert_called_once_with()
+    if invalid_utf8:
+        assert path.read_bytes() == before
+    else:
+        assert not path.exists()
+
+
+_WORD_FIRST_LEGACY_CASES = [
+    pytest.param("apple apple banana", ("--format", "json", "--top", "1"),
+                 '[{"word": "apple", "count": 2}]\n', True, id="W12-plain"),
+    pytest.param("apple apple banana", ("--format", "json", "--top", "1", "--percent"),
+                 '[{"word": "apple", "count": 2, "percent": "66.67"}]\n', True, id="W12-percent"),
+    pytest.param("é é", ("--format", "json"),
+                 '[{"word": "\\u00e9", "count": 2}]\n', True, id="W14-ASCII-escape"),
+    pytest.param("zebra zebra zebra beta beta alpha", ("--format", "json", "--top", "2", "--sort", "word"),
+                 '[{"word": "beta", "count": 2}, {"word": "zebra", "count": 3}]\n', True, id="O01-O03-JSON-order"),
+    pytest.param("apple apple banana", (), "2\tapple\n1\tbanana\n", False, id="W13-default"),
+    pytest.param("apple apple banana", ("--percent",),
+                 "2\tapple\t66.67%\n1\tbanana\t33.33%\n", False, id="W13-default-percent"),
+    pytest.param("apple apple banana", ("--format", "text"), "2\tapple\n1\tbanana\n", False, id="W13-text"),
+    pytest.param("apple apple banana", ("--format", "text", "--percent"),
+                 "2\tapple\t66.67%\n1\tbanana\t33.33%\n", False, id="W13-text-percent"),
+    pytest.param("apple", ("--word-first",), "apple\t1\n", False, id="E1-single-apple"),
+    pytest.param("apple", ("--word-first", "--percent"), "apple\t1\t100.00%\n", False, id="E1-E4-single-apple-percent"),
+]
+
+
+@pytest.mark.parametrize("content,options,expected,compare_flag", _WORD_FIRST_LEGACY_CASES)
+def test_word_first_json_legacy(tmp_path, monkeypatch, capsys, content, options, expected, compare_flag):
+    # Compare raw bytes as well as each literal oracle; do not normalize JSON.
+    plain = assert_word_first_success(tmp_path, monkeypatch, capsys, content, options, expected)
+    if compare_flag:
+        flagged = assert_word_first_success(tmp_path, monkeypatch, capsys, content,
+                                            (*options, "--word-first"), expected)
+        assert plain.stdout.encode("utf-8") == flagged.stdout.encode("utf-8")
+        assert flagged.stdout.isascii()
