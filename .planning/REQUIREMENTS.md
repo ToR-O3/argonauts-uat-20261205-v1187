@@ -34,6 +34,10 @@
 - [x] **REQ-23**: r-637e51ee/FR-302（_bmad-output/initiative-r-637e51ee/prd/prd-r-637e51ee.md）
 - [x] **REQ-24**: r-637e51ee/FR-303（_bmad-output/initiative-r-637e51ee/prd/prd-r-637e51ee.md）
 
+- [x] **REQ-25**: r-53a5f190/FR-401（_bmad-output/initiative-r-53a5f190/prd/prd-r-53a5f190.md）
+- [x] **REQ-26**: r-53a5f190/FR-402（_bmad-output/initiative-r-53a5f190/prd/prd-r-53a5f190.md）
+- [x] **REQ-27**: r-53a5f190/FR-403（_bmad-output/initiative-r-53a5f190/prd/prd-r-53a5f190.md）
+
 ## Traceability
 
 | Requirement | Phase | Status |
@@ -62,3 +66,6 @@
 | REQ-22 | Phase 12 | Complete |
 | REQ-23 | Phase 12 | Complete |
 | REQ-24 | Phase 12 | Complete |
+| REQ-25 | Phase 13 | Complete |
+| REQ-26 | Phase 13 | Complete |
+| REQ-27 | Phase 13 | Complete |

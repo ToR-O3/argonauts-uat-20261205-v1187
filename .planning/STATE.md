@@ -1,15 +1,15 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 12
+current_phase: 13
 status: completed
-stopped_at: Phase 12 complete — all phases complete
-last_updated: "2026-12-08T12:21:29.491Z"
-state_head: de4e730a42494fc8e8fd4809a9b3120f7e206603
+stopped_at: Phase 13 complete — all phases complete
+last_updated: "2026-12-09T19:23:08.119Z"
+state_head: dc929546ba61e12ad8491a9d69697ccb42bf524a
 progress:
-  total_phases: 8
-  completed_phases: 8
-  total_plans: 18
-  completed_plans: 18
+  total_phases: 9
+  completed_phases: 9
+  total_plans: 21
+  completed_plans: 21
   percent: 100
 ---
 
@@ -21,7 +21,7 @@ See: .planning/PROJECT.md
 
 ## Current Position
 
-Phase: 12
+Phase: 13
 Plan: Not started
 Status: All phases complete
 
@@ -48,12 +48,13 @@ Progress: [██████████] 100%
 | Phase 12 P01 | 991.6548s | 2 tasks | 4 files |
 | Phase 12 P02 | 684.981615s | 2 tasks | 2 files |
 | Phase 12 P03 | 1657.757168s | 2 tasks | 1 files |
+| Phase 13 P02 | 1311.7424116134644s | 2 tasks | 1 files |
 
 ## Session
 
-**Last session:** 2026-12-08T11:02:32.865Z
-**Stopped at:** Phase 12 complete — all phases complete
-**Resume file:** .planning/phases/12-r-637e51ee-wordfreq-max-length-n-min-length-casefold-unicode/12-UAT.md
+**Last session:** 2026-12-09T16:29:20.640Z
+**Stopped at:** Phase 13 complete — all phases complete
+**Resume file:** .planning/phases/13-r-53a5f190-wordfreq-reverse-exclude-min-count-max-count-min/13-02-SUMMARY.md
 
 ### Blockers
 
@@ -65,6 +66,8 @@ Progress: [██████████] 100%
 - Phase09は実装3/3・技術truth15/15。両版全suite4265 passed / 10 subtests、独立verifierも4265 passed / 10 subtests。09-VERIFICATIONはhuman_needed、09-UATの7項目pending。REQ-19/20/21 FLAGGED・禁止条件・継承人受入・low OPEN2は未解除。マージ時案内へ引継ぎ、phase.completeと次工程は行わない。
 
 ## Decisions
+
+- [Phase 13]: G2の明示回答に従い30秒基準は依頼範囲の局所確認だけに適用し、各wave末のPython3.12/3.14全回帰は必須・full超過WARNING了承済みとして別評価。3計画・3waves・6tasksを独立checkerのblocker0/warning0/info1で受理。REQ-25〜27は3/3、D-01〜11と全30 Scenarioを独立確認。INFOは局所実測と版別full結果の別記録。自動decision gateは既存設定で無効、post gapは決定抽出0件のformat mismatch advisoryを保持。新局所試験未実装・未計測、3.14 pytest未導入観測と前提失敗時停止、nyquist_compliant:false、人受入・未分類/禁止flag・先行human_needed・low OPEN2は未解除。高速化調査・新計画・実装・公開は行わず計画工程で停止する。
 
 - [Phase 12]: framework-answers.json G2第3エントリの同一停滞gateへの回答「Proceed anyway」に基づき、既存3計画・3waves・6tasksを受理。Nyquist 8bの30秒超WARNING 1件は了承済みとして残し、各waveのPython3.12/3.14全回帰を維持する。REQ-22〜24は3/3計画coverage、D-01〜11は独立checkerの照合と計画参照を確認。自動decision gateは既存設定で無効、post-planning gap分析は要求3/3だが決定抽出0件のformat mismatch advisory。新設試験時間は未測定、nyquist_compliant:falseと先行human_needed・禁止flag・low OPEN2を保持。新計画・製品/試験変更・実装・公開は行わず、計画工程で停止する。
 
@@ -81,3 +84,4 @@ Progress: [██████████] 100%
 - [Phase 09]: 09-01実装2/2、包含上限・None独立Counter・全解析先行・正負桁数原因を両版検証。全suiteは各3528 passed/10 subtests（148.01s/187.73s）、Nyquist待時間WARNING保持。REQ-19/21は部分技術coverageで人受入/FLAGGED未解除、REQ mark-completeなし。09-02/03とphase verificationは親担当。
 - [Phase 09]: 09-02実装2/2。help実RED→GREENと併用63件の初回GREENを分離。両版全3594 passed/10 subtests（144.62s/188.48s）、D-19単独JSON例を実証。REQ FLAGGED/人受入/low OPEN2未解除、09-03は未実行。既存state.json保護のためadvance-planではなく公式state.updateを使用。
 - [Phase 09]: 09-03実行2/2、Phase09計画実行3/3。固定追加前製品との648互換直積と7隔離故障AssertionError/同selector復元を両版実証。全4265 passed/10 subtests（218.68s/297.73s）、全33 Scenario追跡と旧3594 node全保持。Nyquist 30秒超WARNING、REQ FLAGGED、人受入、low OPEN2未解除。requirements完了・phase.complete・独立verificationは行わない。既存state.json保護のため公式state.updateを使用。
+- [Phase 13]: 13-02はtest-onlyの初回GREENで2/2実行。新200nodeと旧6507全保持、Python3.12全6707 passed/10subtestsをwave/JUnit561.62s・指定原形512.03sで確認。I1明示回答でPython3.14はpytest導入せず、この環境で確かめられない（未検証）を保持。REQ25〜27 FLAGGED・禁止flags・先行human_needed・low OPEN2未解除。13-03実行/phase.complete/requirements.mark-completeなし。既存dirty state.jsonを守りadvance-planではなく公式state.updateを使用。

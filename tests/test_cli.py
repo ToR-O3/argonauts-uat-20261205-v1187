@@ -101,6 +101,13 @@ def test_max_length_compatibility(tmp_path, request, case):
             for output in (old.stdout, new.stdout):
                 blocks = re.findall(r"^  (\S.*?)(?=^  \S|\Z)", output.decode(), re.M | re.S)
                 sections.append({block.split()[0]: " ".join(block.split()) for block in blocks})
+            assert "--reverse" not in sections[0] and "--reverse" in sections[1]
+            reverse = sections[1].pop("--reverse")
+            for meaning in ("no value", "disabled by default", "full option name only",
+                            "finally reverse", "after --exclude", "--min-count", "--max-count",
+                            "--min-length", "--max-length", "--top", "--sort", "text and JSON",
+                            "percent values and denominator unchanged"):
+                assert meaning in reverse
             assert "--max-length" not in sections[0] and "--max-length" in sections[1]
             added = sections[1].pop("--max-length")
             assert "keep words with length <= N" in added
