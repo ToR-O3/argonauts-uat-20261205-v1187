@@ -1,4 +1,16 @@
-# Phase 15 execution evidence — 15-01 / 15-02
+# Phase 15 execution evidence — 15-01 / 15-02 / 15-03
+
+## Task15-03-01 — immutable six-source omitted-flag compatibility
+
+2026-12-10T06:03:38Z開始probe: pinned root/attached exact branch/protected=falseを実確認。Python3.12.15/pytest9.0.3、Python3.14.9/pytestなし。I1現3回答を適用し、3.14は未検証・導入/再計画なし。既存pre312/pre312.collect/baseline.jsonおよびwave2証拠を保持。
+
+literal pin `4c37025fb6705054810a343193bde5141b9992e5` の6sourceをscratch内へgit show復元、失敗はpytest.fail・fallbackなし、復元bytes一致をassert。10軸直積は **2304 unique tuple × 2入力 = 4608 node**、独立固定apple/beta-zebra/é-json/apple-percent4件を加え **4612**。全axisの積/tuple uniquenessをコードで検査。旧新同interpreter/env/argv/入力絶対path・別cwd、raw stdout/stderr/code、入力bytes不変を全件照合。全JSONは指定ありも旧raw bytesと一致。
+
+- `p03-compat.collect`: 4612 collected / exit0、0.28s。
+- `p03-compat.quick`: 指定quick（not wave_terminal）4 passed/4608 deselected / exit0、0.55s。
+- `p03-compat.all`: 指定allの全4612 passed / exit0、336.55s。background順次完走、process_manage waitで実終了確認。
+
+原本 `.planning/tmp/phase15-evidence/p03-compat.{collect,quick,all}.{stdout,stderr,meta.json}` は実command/cwd/start/wall/exit/env/HEADを保存。既実装に対するtest-only **初回GREEN**でありRED捏造/製品変更なし。既存word-firstはbyte-identical prefix、旧試験/製品/承認PLAN無変更。3.14・legacy final audit・人受入/flagsは未解消。
 
 ## Wave2 task15-02-02 / current completion — initial GREEN, zero new regressions
 

@@ -539,3 +539,85 @@ def test_word_first_json_legacy(tmp_path, monkeypatch, capsys, content, options,
                                             (*options, "--word-first"), expected)
         assert plain.stdout.encode("utf-8") == flagged.stdout.encode("utf-8")
         assert flagged.stdout.isascii()
+
+
+WORDFIRST_BASELINE_COMMIT = "4c37025fb6705054810a343193bde5141b9992e5"
+
+
+@pytest.fixture(scope="session")
+def word_first_legacy_repo(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("word-first-baseline") / "legacy-product"
+    assert repo.resolve().is_relative_to(Path(os.environ["TMPDIR"]).resolve())
+    for name in ("__init__.py", "__main__.py", "aggregator.py", "formatters.py", "sources.py", "tokenizer.py"):
+        relative = "wordfreq/" + name
+        result = subprocess.run(["git", "show", WORDFIRST_BASELINE_COMMIT + ":" + relative],
+                                cwd=ROOT, capture_output=True, timeout=10)
+        if result.returncode:
+            pytest.fail(f"Pinned word-first baseline unavailable: {relative}: {result.stderr!r}")
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(result.stdout)
+        assert path.read_bytes() == result.stdout
+    assert len(list((repo / "wordfreq").iterdir())) == 6
+    return repo
+
+
+# Every axis is independently enumerated; terminal IDs distinguish the expensive
+# differential matrix from independent literal examples used for quick feedback.
+from itertools import product
+
+_WORD_FIRST_COMPAT_AXES = (
+    ("text", "json"), (False, True), (None, "count", "word"), (None, "THE"),
+    (None, 2), (None, 2), (None, 2), (None, 3), (None, 1, 2), (False, True),
+)
+_WORD_FIRST_COMPAT_TUPLES = tuple(product(*_WORD_FIRST_COMPAT_AXES))
+assert len(_WORD_FIRST_COMPAT_TUPLES) == len(set(_WORD_FIRST_COMPAT_TUPLES))
+assert len(_WORD_FIRST_COMPAT_TUPLES) == __import__("math").prod(map(len, _WORD_FIRST_COMPAT_AXES))
+_WORD_FIRST_COMPAT_CASES = [
+    pytest.param(content, options, expected, id="fixed-" + label)
+    for label, content, options, expected in (
+        ("apple", "apple apple banana", (), b"2\tapple\n1\tbanana\n"),
+        ("beta-zebra", "zebra zebra zebra beta beta alpha", ("--top", "2", "--sort", "word"), b"2\tbeta\n3\tzebra\n"),
+        ("unicode-json", "é é", ("--format", "json"), b'[{"word": "\\u00e9", "count": 2}]\n'),
+        ("apple-percent", "apple apple banana cherry", ("--percent", "--top", "1"), b"2\tapple\t50.00%\n"),
+    )
+]
+for _index, _axes in enumerate(_WORD_FIRST_COMPAT_TUPLES):
+    _fmt, _pct, _sort, _exclude, _minc, _maxc, _minl, _maxl, _top, _rev = _axes
+    _options = ["--format", _fmt]
+    for _flag, _value in (("--sort", _sort), ("--exclude", _exclude), ("--min-count", _minc),
+                          ("--max-count", _maxc), ("--min-length", _minl), ("--max-length", _maxl), ("--top", _top)):
+        if _value is not None:
+            _options.extend((_flag, str(_value)))
+    if _pct:
+        _options.append("--percent")
+    if _rev:
+        _options.append("--reverse")
+    for _input_id, _content in (("empty", ""), ("unicode", "THE the Straße STRASSE Σ σ ς zebra zebra zebra beta beta alpha cc longword")):
+        _WORD_FIRST_COMPAT_CASES.append(pytest.param(_content, tuple(_options), None,
+            id=f"wave_terminal-{_index:04d}-{_input_id}-" + "-".join(map(str, _axes))))
+
+
+@pytest.mark.parametrize("content,options,expected", _WORD_FIRST_COMPAT_CASES)
+def test_word_first_compatibility(tmp_path, word_first_legacy_repo, content, options, expected):
+    path = (tmp_path / "input.txt").resolve()
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    # Identical environment, executable, absolute input path and argv; only cwd
+    # differs. Never let PYTHONPATH choose the live checkout for the pinned CLI.
+    env["PYTHONPATH"] = os.pathsep.join(p for p in env.get("PYTHONPATH", "").split(os.pathsep)
+                                      if p and Path(p).resolve() != ROOT)
+    assert "--word-first" not in options
+    command = [sys.executable, "-m", "wordfreq", str(path), *options]
+    old, current = (subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=10)
+                    for cwd in (word_first_legacy_repo, ROOT))
+    assert type(old.returncode) is int and type(current.returncode) is int
+    assert (old.returncode, old.stderr) == (0, b"")
+    assert (current.returncode, current.stdout, current.stderr) == (old.returncode, old.stdout, old.stderr)
+    if expected is not None:
+        assert old.stdout == current.stdout == expected
+    if "json" in options:
+        flagged = subprocess.run([*command, "--word-first"], cwd=ROOT, env=env, capture_output=True, timeout=10)
+        assert (flagged.returncode, flagged.stdout, flagged.stderr) == (0, old.stdout, b"")
+    assert path.read_bytes() == before
