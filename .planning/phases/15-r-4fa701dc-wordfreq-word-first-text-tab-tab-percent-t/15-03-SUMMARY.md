@@ -2,7 +2,8 @@
 phase: 15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t
 plan: "03"
 subsystem: testing
-status: halted
+status: partial
+execution_disposition: skipped-incomplete-by-explicit-I1-answer
 tags: [python, pytest, immutable-baseline, mutation-audit, junit, legacy-incomplete]
 requires:
   - phase: "15-01"
@@ -205,3 +206,8 @@ STATE/ROADMAP/REQUIREMENTS/config/state.jsonは親所有、初期dirty/未追跡
 4 task成果物実在・task2commitsの到達性・削除0・所有fileだけのdiff・製品/旧試験差分0・全12844node/JUnit・6故障・34map・audit実exit1・canonical legacy74とalias128・git diff --checkを再確認。`check evaluation-scope --plan 15-03 --commits-only --raw`はresolvedで上記2commitsを返した。補助最終検査exit0。
 
 **全受入基準の成功ではない。** Task1 completed、Task2 legacy gate halted、plan halted。成果物と実結果をcommitして親の判断を待つ。承認・次工程は自動実行しない。
+
+## I1 continuation disposition — 2026-12-10
+
+上のhalted/FAILEDは回答前の実行結果として保存する。`.argonauts-line/framework-answers.json`の同じ15-03-02監査gateへの今回I1第4回答は **Skip (mark incomplete)**。旧25対実在30+reverse7、pre/post各22件baseline証拠不足はここでは直さず **未完了・未検証** と記録し、計画を足さずフェーズ検証へ進む明示指示を確認した。これによりfrontmatterはpartial（execution_disposition: skipped-incomplete-by-explicit-I1-answer）へ更新し、停止の再質問はしない。監査exit1とTask2の未完了は変わらず、計画3/3成功やlegacy受容を主張しない。新機能の実装工程は終了し、公式resume-at-gatesの検証のみ再開する。承認済み要求・仕様・設計の変更なし。
+
