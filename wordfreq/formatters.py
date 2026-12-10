@@ -10,14 +10,16 @@ def _format_percent(count: int, total_count: int) -> str:
     return f"{q // 100}.{q % 100:02d}"
 
 
-def format_text(pairs: list[tuple[str, int]], *, total_count: int | None = None) -> str:
-    """Format count-first tab-separated lines, or nothing for no pairs."""
-    if total_count is None:
-        return "".join(f"{count}\t{word}\n" for word, count in pairs)
-    return "".join(
-        f"{count}\t{word}\t{_format_percent(count, total_count)}%\n"
-        for word, count in pairs
-    )
+def format_text(pairs: list[tuple[str, int]], *, total_count: int | None = None,
+                word_first: bool = False) -> str:
+    """Format tab-separated lines with optional word-first columns."""
+    lines = []
+    for word, count in pairs:
+        columns = f"{word}\t{count}" if word_first else f"{count}\t{word}"
+        if total_count is not None:
+            columns += f"\t{_format_percent(count, total_count)}%"
+        lines.append(columns + "\n")
+    return "".join(lines)
 
 
 def format_json(pairs: list[tuple[str, int]], *, total_count: int | None = None) -> str:
