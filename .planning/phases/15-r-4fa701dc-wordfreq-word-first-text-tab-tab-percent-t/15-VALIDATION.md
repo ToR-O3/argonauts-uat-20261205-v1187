@@ -1,7 +1,7 @@
 ---
 phase: "15"
 slug: "r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t"
-status: draft
+status: validated
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-12-10"
@@ -66,4 +66,35 @@ created: "2026-12-10"
 - [ ] quick feedback実測、全回帰前後の失敗集合/JUnit境界照合
 - [ ] nyquist_compliantの更新は実証後のみ
 
-**Approval:** pending
+**Approval:** pending（人の承認は未実施）
+
+## Execution Coverage Audit — 2026-12-10
+
+上記は計画時の戦略として保持する。以下が実装後の監査結果であり、pending_creationの歴史的表記を実行済みと混同しない。
+
+| Task | Requirement | Existing evidence | Current disposition |
+|---|---|---|---|
+| 15-01-01 | REQ-28〜32 | tests/test_word_first.py tracer/help、15-01-SUMMARYのRED→GREEN | automated covered |
+| 15-01-02 | REQ-28/31/32 | parser/existing_arguments、15-01-SUMMARY | automated covered |
+| 15-02-01 | REQ-28/29/30/32 | formatter/columns_percent/pipeline、15-02-SUMMARY | automated covered |
+| 15-02-02 | REQ-28/29/30/32 | formatter_empty/empty/input_errors/json_legacy、15-02-SUMMARY | automated covered |
+| 15-03-01 | REQ-28〜32 | compatibility 4612 node、p03 full/JUnit、固定6source | automated covered |
+| 15-03-02 | REQ-28〜32 | 六故障0/1/0、34 Scenario全param/JUnit、scope/new-regression証拠 | 新機能automated covered。旧監査だけ未完了・未検証（manual-only） |
+
+今回の独立再実行: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q tests/test_word_first.py -k 'not compatibility'` → **326 passed, 4612 deselected in 10.25s / exit0**。全REQ-28〜32に実在する挙動試験があり、新しいMISSING/PARTIAL requirementは検出しなかった。全直積と全回帰の既保存証拠は15-EXECUTION-EVIDENCE.mdおよび15-SCENARIO-EVIDENCE.jsonを参照。fullの再実行結果はフェーズ検証報告に分離する。
+
+### Manual-Only / explicit I1 decisions
+
+- 今回I1の第4回答により、旧監査の期待25対実在30（reverse7別）とpre/post各22件のbaseline不足は**未完了・未検証**として保持し、修復・新計画なしでフェーズ検証へ進む。全監査成功や受容とはしない。
+- Python3.14は今回I1第1回答によりpytestを導入せず、**この環境で確かめられない（未検証）**を保持する。
+- fullの既知reverse traceability失敗はI1第2回答に従い未修復で保持、新回帰と分離する。
+- 先行human_needed、禁止2件unverified/flagged、未分類3件unresolved/null/flagged、OPEN threats、人のhelp明瞭性判断は解除していない。
+- よってstatusはvalidatedだが、広い監査/版別証拠が未完了のため **nyquist_compliant:false / wave_0_complete:false** を維持する。自動coverageを人の承認にしない。追加試験生成は不要、実装変更なし。
+
+## Validation Audit 2026-12-10
+
+| Metric | Count |
+|---|---|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 2 |
