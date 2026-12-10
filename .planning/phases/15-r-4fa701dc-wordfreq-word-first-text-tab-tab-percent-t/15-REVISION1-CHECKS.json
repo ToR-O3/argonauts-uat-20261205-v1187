@@ -1,0 +1,559 @@
+{
+  "kind": "revision1_planning_static_only",
+  "product_tests_run": false,
+  "checker_reapproval": false,
+  "protectedFilesUnchanged": 360,
+  "plans": [
+    {
+      "file": "15-01-PLAN.md",
+      "frontmatter": {
+        "exit": 0,
+        "result": {
+          "valid": true,
+          "missing": [],
+          "present": [
+            "phase",
+            "plan",
+            "type",
+            "wave",
+            "depends_on",
+            "files_modified",
+            "autonomous",
+            "must_haves"
+          ],
+          "invalidValue": [],
+          "schema": "plan"
+        }
+      },
+      "structure": {
+        "exit": 0,
+        "result": {
+          "valid": true,
+          "errors": [],
+          "warnings": [
+            "Task rated <reversibility rating=\"one-way\"> has no preceding checkpoint:decision — a one-way door must be confirmed before the agent walks through it (unless the decision is already settled in CONTEXT.md, an ingested ADR, or an answered checkpoint)"
+          ],
+          "task_count": 2,
+          "tasks": [
+            {
+              "name": "固定baselineとREDを保存し単語先頭の実CLI・helpを一括接続する",
+              "type": "tracer",
+              "hasFiles": true,
+              "hasAction": true,
+              "hasVerify": true,
+              "hasDone": true
+            },
+            {
+              "name": "値付き・短縮形・helpの順序と既存構文を未読監視付きで固定する",
+              "type": "auto",
+              "hasFiles": true,
+              "hasAction": true,
+              "hasVerify": true,
+              "hasDone": true
+            }
+          ],
+          "frontmatter_fields": [
+            "phase",
+            "plan",
+            "type",
+            "wave",
+            "depends_on",
+            "files_modified",
+            "autonomous",
+            "requirements",
+            "estimate",
+            "must_haves"
+          ],
+          "baseline_notation_count": 0,
+          "baseline_findings": [],
+          "baseline_statuses": []
+        }
+      }
+    },
+    {
+      "file": "15-02-PLAN.md",
+      "frontmatter": {
+        "exit": 0,
+        "result": {
+          "valid": true,
+          "missing": [],
+          "present": [
+            "phase",
+            "plan",
+            "type",
+            "wave",
+            "depends_on",
+            "files_modified",
+            "autonomous",
+            "must_haves"
+          ],
+          "invalidValue": [],
+          "schema": "plan"
+        }
+      },
+      "structure": {
+        "exit": 0,
+        "result": {
+          "valid": true,
+          "errors": [],
+          "warnings": [],
+          "task_count": 2,
+          "tasks": [
+            {
+              "name": "割合と全選別・top後行順の固定oracleをformatterと実CLIで増やす",
+              "type": "auto",
+              "hasFiles": true,
+              "hasAction": true,
+              "hasVerify": true,
+              "hasDone": true
+            },
+            {
+              "name": "空結果・入力失敗とJSON/未指定textの生文字列互換を閉じる",
+              "type": "auto",
+              "hasFiles": true,
+              "hasAction": true,
+              "hasVerify": true,
+              "hasDone": true
+            }
+          ],
+          "frontmatter_fields": [
+            "phase",
+            "plan",
+            "type",
+            "wave",
+            "depends_on",
+            "files_modified",
+            "autonomous",
+            "requirements",
+            "estimate",
+            "must_haves"
+          ],
+          "baseline_notation_count": 0,
+          "baseline_findings": [],
+          "baseline_statuses": []
+        }
+      }
+    },
+    {
+      "file": "15-03-PLAN.md",
+      "frontmatter": {
+        "exit": 0,
+        "result": {
+          "valid": true,
+          "missing": [],
+          "present": [
+            "phase",
+            "plan",
+            "type",
+            "wave",
+            "depends_on",
+            "files_modified",
+            "autonomous",
+            "must_haves"
+          ],
+          "invalidValue": [],
+          "schema": "plan"
+        }
+      },
+      "structure": {
+        "exit": 0,
+        "result": {
+          "valid": true,
+          "errors": [],
+          "warnings": [],
+          "task_count": 2,
+          "tasks": [
+            {
+              "name": "単語先頭省略時を変更直前の固定6sourceと実比較する",
+              "type": "auto",
+              "hasFiles": true,
+              "hasAction": true,
+              "hasVerify": true,
+              "hasDone": true
+            },
+            {
+              "name": "新固定試験の六故障感度と外部JUnit/差分監査を照合する",
+              "type": "auto",
+              "hasFiles": true,
+              "hasAction": true,
+              "hasVerify": true,
+              "hasDone": true
+            }
+          ],
+          "frontmatter_fields": [
+            "phase",
+            "plan",
+            "type",
+            "wave",
+            "depends_on",
+            "files_modified",
+            "autonomous",
+            "requirements",
+            "estimate",
+            "must_haves"
+          ],
+          "baseline_notation_count": 0,
+          "baseline_findings": [],
+          "baseline_statuses": []
+        }
+      }
+    }
+  ],
+  "commands": [
+    {
+      "plan": "15-01-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-01-01\" tests/test_word_first.py::test_word_first_tracer tests/test_word_first.py::test_word_first_help_contract 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-01-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-01-02\" tests/test_word_first.py::test_word_first_parser tests/test_word_first.py::test_word_first_existing_arguments tests/test_cli.py::test_max_length_help_order tests/test_cli.py::test_sort_help_error_precedence tests/test_cli.py::test_exclude_legacy_parser_boundaries",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-02-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-02-01\" tests/test_word_first.py::test_word_first_formatter tests/test_word_first.py::test_word_first_columns_percent tests/test_word_first.py::test_word_first_pipeline tests/test_word_first.py::test_word_first_tracer tests/test_formatters.py",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-02-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-02-02\" tests/test_word_first.py::test_word_first_formatter_empty tests/test_word_first.py::test_word_first_empty tests/test_word_first.py::test_word_first_input_errors tests/test_word_first.py::test_word_first_json_legacy tests/test_word_first.py::test_word_first_tracer",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-03-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-01-quick\" tests/test_word_first.py::test_word_first_compatibility -k 'not wave_terminal'",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-03-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-01-all\" tests/test_word_first.py::test_word_first_compatibility",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-03-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-02-quick\" tests/test_word_first.py::test_word_first_tracer tests/test_word_first.py::test_word_first_columns_percent tests/test_word_first.py::test_word_first_json_legacy 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-03-PLAN.md",
+      "command": "PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .planning/phases/15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t/15-audit.py --faults --scope --junit",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "plan": "15-03-PLAN.md",
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-02\" tests/test_word_first.py 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+      "shell_parse_exit": 0,
+      "executed": false
+    }
+  ],
+  "validationQuickCommandMatches": true,
+  "localSelection": {
+    "selectors": [
+      "tests/test_word_first.py::test_word_first_tracer",
+      "tests/test_word_first.py::test_word_first_columns_percent",
+      "tests/test_word_first.py::test_word_first_json_legacy",
+      "tests/test_cli.py::test_max_length_compatibility[help-columns-20]",
+      "tests/test_cli.py::test_max_length_compatibility[help-columns-40]",
+      "tests/test_cli.py::test_max_length_compatibility[help-columns-80]",
+      "tests/test_cli.py::test_percent_help_contract"
+    ],
+    "newNodeStatus": "pending_creation; no collect or execution",
+    "compatibilityPathSelected": false,
+    "wholeFeatureFileSelected": false,
+    "auditSelected": false,
+    "measuredUnder30Seconds": false
+  },
+  "originalPlan03CommandsPreserved": 4,
+  "supportCommands": [
+    {
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-${STAGE}-312\" --junitxml=\"$TMPDIR/phase15-${STAGE}-312.xml\"",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-${STAGE}-314\" --junitxml=\"$TMPDIR/phase15-${STAGE}-314.xml\"",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q",
+      "shell_parse_exit": 0,
+      "executed": false
+    },
+    {
+      "command": "python3 -m pytest -q",
+      "shell_parse_exit": 0,
+      "executed": false
+    }
+  ],
+  "scenarioTitlesPreserved": 34,
+  "failureDirections": {
+    "exit": 0,
+    "result": {
+      "status": "ok",
+      "commands": [
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-01-01\" tests/test_word_first.py::test_word_first_tracer tests/test_word_first.py::test_word_first_help_contract 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+          "statement": "GREEN終了非0（pytest exit5の0件収集を含む）、tracerの列/固定bytes/終了/read不一致、help説明欠落または既存4期待の失敗。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-01-PLAN.md",
+          "task": "固定baselineとREDを保存し単語先頭の実CLI・helpを一括接続する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-01-02\" tests/test_word_first.py::test_word_first_parser tests/test_word_first.py::test_word_first_existing_arguments tests/test_cli.py::test_max_length_help_order tests/test_cli.py::test_sort_help_error_precedence tests/test_cli.py::test_exclude_legacy_parser_boundaries",
+          "statement": "終了非0または0件収集、誤って入力取得、help/引数エラー優先順や旧省略形/下限順不一致。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-01-PLAN.md",
+          "task": "値付き・短縮形・helpの順序と既存構文を未読監視付きで固定する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-02-01\" tests/test_word_first.py::test_word_first_formatter tests/test_word_first.py::test_word_first_columns_percent tests/test_word_first.py::test_word_first_pipeline tests/test_word_first.py::test_word_first_tracer tests/test_formatters.py",
+          "statement": "終了非0/収集0、語と回数を交換しない/割合が第3列でない/行順集合変更/kwargs漏出/非破壊違反/half-up3.13不一致。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-02-PLAN.md",
+          "task": "割合と全選別・top後行順の固定oracleをformatterと実CLIで増やす"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-02-02\" tests/test_word_first.py::test_word_first_formatter_empty tests/test_word_first.py::test_word_first_empty tests/test_word_first.py::test_word_first_input_errors tests/test_word_first.py::test_word_first_json_legacy tests/test_word_first.py::test_word_first_tracer",
+          "statement": "終了非0/収集0、空の仮行/ゼロ除算、入力失敗が成功化、JSON raw不一致、未指定text列順変化または入力取得回数不一致。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-02-PLAN.md",
+          "task": "空結果・入力失敗とJSON/未指定textの生文字列互換を閉じる"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-01-quick\" tests/test_word_first.py::test_word_first_compatibility -k 'not wave_terminal'",
+          "statement": "終了非0/収集0、pin復元失敗、固定例と旧新raw出力不一致、入力bytes変化。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-03-PLAN.md",
+          "task": "単語先頭省略時を変更直前の固定6sourceと実比較する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-01-all\" tests/test_word_first.py::test_word_first_compatibility",
+          "statement": "終了非0/収集0または10軸全tupleの欠落/重複・旧新streams/code不一致。長時間を理由に直積を減らさない。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-03-PLAN.md",
+          "task": "単語先頭省略時を変更直前の固定6sourceと実比較する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-02-quick\" tests/test_word_first.py::test_word_first_tracer tests/test_word_first.py::test_word_first_columns_percent tests/test_word_first.py::test_word_first_json_legacy 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+          "statement": "終了非0/収集0、指定3 familyまたは許可help4 nodeの欠落/失敗/skip、固定列順/割合第3列/行順/選択/JSON raw/未指定text oracle不一致、局所collectionにcompatibility nodeや直積比較が混入。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-03-PLAN.md",
+          "task": "新固定試験の六故障感度と外部JUnit/差分監査を照合する"
+        },
+        {
+          "command": "PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .planning/phases/15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t/15-audit.py --faults --scope --junit",
+          "statement": "終了非0、証拠なし/0件、六故障のいずれかを検出不能/復元失敗、34 Scenarioの欠落、旧node欠落、新failure/error/skip、許可外差分。先行証拠未確認も未達として非0とし、既知full failureを隠してexit0にしない。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-03-PLAN.md",
+          "task": "新固定試験の六故障感度と外部JUnit/差分監査を照合する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-02\" tests/test_word_first.py 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+          "statement": "終了非0または0件収集、互換全直積を含むword-first全suiteや許可help4件の失敗/skip。局所quick成功でこのterminal gateを省略しない。",
+          "status": "ok",
+          "severity": "none",
+          "plan": "15-03-PLAN.md",
+          "task": "新固定試験の六故障感度と外部JUnit/差分監査を照合する"
+        }
+      ],
+      "counts": {
+        "blocker": 0,
+        "warning": 0,
+        "total": 9
+      },
+      "readError": null
+    }
+  },
+  "commandPaths": {
+    "exit": 0,
+    "result": {
+      "status": "not_applicable",
+      "commands": [
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-01-01\" tests/test_word_first.py::test_word_first_tracer tests/test_word_first.py::test_word_first_help_contract 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-01-PLAN.md",
+          "task": "固定baselineとREDを保存し単語先頭の実CLI・helpを一括接続する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-01-02\" tests/test_word_first.py::test_word_first_parser tests/test_word_first.py::test_word_first_existing_arguments tests/test_cli.py::test_max_length_help_order tests/test_cli.py::test_sort_help_error_precedence tests/test_cli.py::test_exclude_legacy_parser_boundaries",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-01-PLAN.md",
+          "task": "値付き・短縮形・helpの順序と既存構文を未読監視付きで固定する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-02-01\" tests/test_word_first.py::test_word_first_formatter tests/test_word_first.py::test_word_first_columns_percent tests/test_word_first.py::test_word_first_pipeline tests/test_word_first.py::test_word_first_tracer tests/test_formatters.py",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-02-PLAN.md",
+          "task": "割合と全選別・top後行順の固定oracleをformatterと実CLIで増やす"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-02-02\" tests/test_word_first.py::test_word_first_formatter_empty tests/test_word_first.py::test_word_first_empty tests/test_word_first.py::test_word_first_input_errors tests/test_word_first.py::test_word_first_json_legacy tests/test_word_first.py::test_word_first_tracer",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-02-PLAN.md",
+          "task": "空結果・入力失敗とJSON/未指定textの生文字列互換を閉じる"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-01-quick\" tests/test_word_first.py::test_word_first_compatibility -k 'not wave_terminal'",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-03-PLAN.md",
+          "task": "単語先頭省略時を変更直前の固定6sourceと実比較する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-01-all\" tests/test_word_first.py::test_word_first_compatibility",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-03-PLAN.md",
+          "task": "単語先頭省略時を変更直前の固定6sourceと実比較する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-02-quick\" tests/test_word_first.py::test_word_first_tracer tests/test_word_first.py::test_word_first_columns_percent tests/test_word_first.py::test_word_first_json_legacy 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-03-PLAN.md",
+          "task": "新固定試験の六故障感度と外部JUnit/差分監査を照合する"
+        },
+        {
+          "command": "PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .planning/phases/15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t/15-audit.py --faults --scope --junit",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-03-PLAN.md",
+          "task": "新固定試験の六故障感度と外部JUnit/差分監査を照合する"
+        },
+        {
+          "command": "PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp=\"$TMPDIR/phase15-03-02\" tests/test_word_first.py 'tests/test_cli.py::test_max_length_compatibility[help-columns-20]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-40]' 'tests/test_cli.py::test_max_length_compatibility[help-columns-80]' tests/test_cli.py::test_percent_help_contract",
+          "status": "not_applicable",
+          "severity": "none",
+          "reason": null,
+          "form": null,
+          "rawTarget": null,
+          "target": null,
+          "manifest": null,
+          "script": null,
+          "sentinel": false,
+          "base": "/home/Yuki/workspace/argonauts-uat-v111-20261122/home/.hermes/plugin-data/agent-plugin-argonauts-55aeafc7/line/r-4fa701dc/work",
+          "plan": "15-03-PLAN.md",
+          "task": "新固定試験の六故障感度と外部JUnit/差分監査を照合する"
+        }
+      ],
+      "counts": {
+        "blocker": 0,
+        "warning": 0,
+        "total": 9
+      },
+      "readError": null
+    }
+  },
+  "nativeDecisionGate": {
+    "exit": 0,
+    "result": {
+      "passed": true,
+      "skipped": true,
+      "reason": "workflow.context_coverage_gate is false",
+      "total": 0,
+      "covered": 0,
+      "uncovered": [],
+      "message": "Decision coverage gate disabled by config."
+    }
+  },
+  "normalizedDecisionGate": {
+    "exit": 0,
+    "result": {
+      "passed": true,
+      "skipped": false,
+      "total": 13,
+      "covered": 13,
+      "uncovered": [],
+      "message": "All trackable CONTEXT.md decisions are covered by plans."
+    }
+  },
+  "productDiffExit": 0,
+  "diffCheckExit": 0
+}

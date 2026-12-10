@@ -19,6 +19,7 @@
 | 9. r-6b75f5a5 wordfreq に --max-count N の選択肢を足す。出現回数が N 回より多い単語を結果から外す（ちょうど N 回の単語は残す）。指定しない時の結果は今と同じ。N が 1 より小さい時は、--min-count と同じく分かる | 3/3 | Complete    | 2026-12-08 |
 | 12. r-637e51ee wordfreq に --max-length N の選択肢を足す。長さ（--min-length と同じく、casefold の後の Unicode のコードポイントの数）が N より長い単語を結果から外す（長さがちょうど N の単語は残 | 3/3 | Complete    | 2026-12-08 |
 | 13. r-53a5f190 wordfreq に --reverse の選択肢を足す。値は取らず、既定では無効。指定した時は、表示する単語の並びを逆にする（--exclude・--min-count・--max-count・--min-length・--max-len | 3/3 | Complete    | 2026-12-10 |
+| 15. r-4fa701dc wordfreq に --word-first の選択肢を足す。値は取らず、既定では無効。指定した時は、text 形式の各行を「単語<TAB>回数」の順にする（今は「回数<TAB>単語」）。--percent を一緒に指定した時は「単語<T | 0/0 | Not started | - |
 
 ### Phase 1: r-bf01ce20 wordfreq に、結果の各単語に割合も出す選択肢を足したい。割合を何に対する割合にするか（数えた全単語の数に対してか、表示した単語の回数の合計に対してか）と、小数点以下を何桁まで出すかは、まだ決めていない。text と json のどち
 
@@ -149,3 +150,20 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 13-03-PLAN.md — Wave 3: 固定変更直前との省略互換・7隔離故障/復元・全30 Scenario追跡（2 tasks、depends_on 13-01/13-02、REQ-25/26/27）
+
+### Phase 15: r-4fa701dc wordfreq に --word-first の選択肢を足す。値は取らず、既定では無効。指定した時は、text 形式の各行を「単語<TAB>回数」の順にする（今は「回数<TAB>単語」）。--percent を一緒に指定した時は「単語<T
+
+**Goal:** wordfreq に --word-first の選択肢を足す。値は取らず、既定では無効。指定した時は、text 形式の各行を「単語<TAB>回数」の順にする（今は「回数<TAB>単語」）。--percent を一緒に指定した時は「単語<T
+**Requirements**: REQ-28, REQ-29, REQ-30, REQ-31, REQ-32
+**Depends on:** Phase 13
+**Plans:** 3 plans（計画のみ・実装未開始、先行human_needed/既知失敗/3.14未検証を保持）
+
+Plans:
+**Wave 1**
+- [ ] 15-01-PLAN.md — Wave 1: 固定baseline・単語先頭実CLI/help tracer、既存4help限定更新と完全名parser境界（2 tasks、REQ-28〜32）
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 15-02-PLAN.md — Wave 2: 割合/Unicode/全選別・空/入力失敗・JSON/未指定textの固定oracle（2 tasks、depends_on 15-01、REQ-28〜32）
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 15-03-PLAN.md — Wave 3: 固定省略互換・六隔離故障感度・全34 Scenario/外部JUnitとscope監査（2 tasks、depends_on 15-01/15-02、REQ-28〜32）
