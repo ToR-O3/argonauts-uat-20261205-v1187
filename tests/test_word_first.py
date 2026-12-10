@@ -73,3 +73,123 @@ def test_word_first_help_contract(monkeypatch, capsys, columns):
     assert type(exited.value.code) is int
     assert (exited.value.code, captured.out, captured.err) == (0, result.stdout, "")
     read.assert_not_called()
+
+
+def assert_word_first_no_read(options, code, diagnostic, monkeypatch, capsys):
+    from wordfreq.__main__ import FileSource, main
+
+    read = Mock(side_effect=AssertionError("parse/help must not read input"))
+    monkeypatch.setattr(FileSource, "read_text", read)
+    result = run_word_first_cli(*options)
+    assert type(result.returncode) is int and result.returncode == code
+    if code == 0:
+        normal = run_word_first_cli("--help")
+        assert (normal.returncode, normal.stderr) == (0, "")
+        assert (result.stdout, result.stderr) == (normal.stdout, "")
+    else:
+        assert result.stdout == ""
+        assert diagnostic in result.stderr.splitlines()[-1]
+        assert result.stderr.count("wordfreq: error:") == 1
+        assert "Traceback" not in result.stderr
+    with pytest.raises(SystemExit) as exited:
+        main(list(options))
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (code, result.stdout, result.stderr)
+    read.assert_not_called()
+
+
+_WORD_FIRST_PARSER_CASES = [
+    *(pytest.param(("missing", "--format", fmt, "--word-first=" + value), 2,
+                   "argument --word-first: ignored explicit argument " + repr(value),
+                   id=f"W02-{fmt}-{value or 'empty'}")
+      for fmt in ("text", "json") for value in ("true", "false", "")),
+    *(pytest.param(options, code, diagnostic, id=f"W19-W20-{value or 'empty'}-{order}")
+      for value in ("true", "false", "")
+      for order, options, code, diagnostic in (
+          ("help-first", ("--help", "--word-first=" + value), 0, None),
+          ("value-first", ("--word-first=" + value, "--help"), 2,
+           "argument --word-first: ignored explicit argument " + repr(value)))),
+    *(pytest.param(("missing", flag), 2, "unrecognized arguments: " + flag, id=f"W04-{flag}")
+      for flag in ("--w", "--word", "--word-f")),
+    *(pytest.param(options, 0, None, id=f"W21-{flag}-{order}")
+      for flag in ("--w", "--word", "--word-f")
+      for order, options in (("prefix-help", (flag, "--help")), ("help-prefix", ("--help", flag)))),
+]
+
+
+@pytest.mark.parametrize("options,code,diagnostic", _WORD_FIRST_PARSER_CASES)
+def test_word_first_parser(monkeypatch, capsys, options, code, diagnostic):
+    assert_word_first_no_read(options, code, diagnostic, monkeypatch, capsys)
+
+
+_WORD_FIRST_EXISTING_CASES = [
+    pytest.param("apple apple", ("--word-first",), "apple\t2\n", None, id="W03-positional"),
+    pytest.param("a a b", ("--t", "1", "--f", "text", "--p", "--s", "word", "--e", "absent", "--word-first"),
+                 "a\t2\t66.67%\n", None, id="W05-abbreviations"),
+    pytest.param("pear", ("--word-first", "--"), "pear\t1\n", None, id="W07-terminator"),
+    *(pytest.param(None, ("--word-first", flag, "2"), None, "unrecognized arguments: " + flag,
+                   id=f"W06-{flag}")
+      for flag in ("--min-c", "--max-c", "--min-l", "--max-l")),
+    pytest.param(None, ("--word-first", "--top", "0"), None,
+                 "--top must be >= 1", id="W17-top-zero"),
+    pytest.param(None, ("--word-first", "--format", "xml"), None,
+                 "invalid choice: 'xml'", id="W17-format-xml"),
+]
+_RANGE_FLAGS = ("--top", "--min-count", "--min-length", "--max-count", "--max-length")
+for first_bad, flag in enumerate(_RANGE_FLAGS):
+    options = tuple(item for index, name in enumerate(_RANGE_FLAGS)
+                    for item in (name, "1" if index < first_bad else "0"))
+    _WORD_FIRST_EXISTING_CASES.append(pytest.param(None, ("--word-first", *options), None,
+        flag + " must be >= 1", id="W23-range-priority-" + flag))
+for flag, value, diagnostic in (
+    ("--top", "abc", "invalid int value: 'abc'"),
+    ("--min-count", "abc", "expected an ASCII integer"),
+    ("--min-length", "abc", "invalid int value: 'abc'"),
+    ("--max-count", "abc", "expected an ASCII integer"),
+    ("--max-length", "abc", "invalid int value: 'abc'"),
+    ("--format", "xml", "invalid choice: 'xml'"),
+):
+    ranges = tuple(item for name in _RANGE_FLAGS if name != flag for item in (name, "0"))
+    for order, options in (("parse-first", (flag, value, *ranges)),
+                           ("parse-last", (*ranges, flag, value))):
+        _WORD_FIRST_EXISTING_CASES.append(pytest.param(None, ("--word-first", *options), None,
+            diagnostic, id=f"W23-parse-before-ranges-{flag}-{order}"))
+# Unknown-option resolution must also precede all post-parse numeric validation.
+for order, options in (("unknown-first", ("--word-f", "--top", "0")),
+                       ("unknown-last", ("--top", "0", "--word-f"))):
+    _WORD_FIRST_EXISTING_CASES.append(pytest.param(None, ("--word-first", *options), None,
+        "unrecognized arguments: --word-f", id="W23-parse-before-top-" + order))
+
+
+@pytest.mark.parametrize("content,options,expected,diagnostic", _WORD_FIRST_EXISTING_CASES)
+def test_word_first_existing_arguments(tmp_path, monkeypatch, capsys, content, options, expected, diagnostic):
+    from wordfreq.__main__ import FileSource, main
+
+    if content is None:
+        assert_word_first_no_read((str(tmp_path / "missing"), *options), 2, diagnostic, monkeypatch, capsys)
+        return
+    # Relative -filename after -- is intentional; cwd has a product-only package
+    # link so the subprocess still runs the checkout's real CLI, not a mirror.
+    path = tmp_path / ("-filename" if "--" in options else "input.txt")
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    if "--" in options:
+        (tmp_path / "wordfreq").symlink_to(ROOT / "wordfreq", target_is_directory=True)
+        argv = [*options, path.name]
+        result = run_word_first_cli(*argv, cwd=tmp_path)
+        monkeypatch.chdir(tmp_path)
+    else:
+        argv = [*options, str(path)]
+        result = run_word_first_cli(*argv)
+    assert type(result.returncode) is int
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    read = Mock(wraps=FileSource(str(path)).read_text)
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
+    read.assert_called_once_with()
+    assert path.read_bytes() == before
