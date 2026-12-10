@@ -146,6 +146,16 @@ def test_reverse_compatibility(tmp_path, request, reverse_legacy_repo, case):
             assert "--reverse" not in sections[0] and "--reverse" in sections[1]
             added = sections[1].pop("--reverse")
             assert all(meaning in added for meaning in REVERSE_HELP_MEANINGS)
+            assert "--word-first" not in sections[0] and "--word-first" in sections[1]
+            word_first = sections[1].pop("--word-first")
+            assert all(meaning in word_first for meaning in (
+                "no value", "disabled by default", "full option name only",
+                "text: word<TAB>count", "with --percent: word<TAB>count<TAB>percent%",
+                "JSON unchanged",
+            ))
+            assert "[--word-first]" in new.stdout.decode()
+            assert "--word-first WORD_FIRST" not in new.stdout.decode()
+            assert "%%" not in new.stdout.decode()
             assert "--max-length" in sections[0] and "--max-length" in sections[1]
             assert "keep words with length <= N" in sections[1]["--max-length"]
             assert sections[0] == sections[1]
@@ -156,8 +166,10 @@ def test_reverse_compatibility(tmp_path, request, reverse_legacy_repo, case):
             assert old.stderr.splitlines()[-1:] == new.stderr.splitlines()[-1:]
             assert old.stderr.count(b"wordfreq: error:") == new.stderr.count(b"wordfreq: error:") == 1
             assert b"Traceback" not in old.stderr + new.stderr
-            # Only the new usage token is exempt; every remaining usage token agrees.
-            assert old.stderr.split() == new.stderr.replace(b"[--reverse]", b"").split()
+            # Only the two added, verified usage tokens are exempt; the rest agrees.
+            assert new.stderr.count(b"[--reverse]") == 1
+            assert new.stderr.count(b"[--word-first]") == 1
+            assert old.stderr.split() == new.stderr.replace(b"[--reverse]", b"").replace(b"[--word-first]", b"").split()
         else:
             assert (new.returncode, new.stdout, new.stderr) == (old.returncode, old.stdout, old.stderr)
             assert old.returncode == (1 if missing or isinstance(text, bytes) else 0)
@@ -678,7 +690,7 @@ def test_reverse_faults(tmp_path, mutation):
                   "output = formatter(pairs, total_count=sum(count for _, count in pairs)) if args.percent else formatter(pairs)")],
                 ["tests/test_reverse.py::test_reverse_composition[S19-total8-word-percent-text]",
                  "tests/test_reverse.py::test_reverse_composition[S19-total8-word-percent-json]"]),
-        "M5": ([(', "--max-length", "--reverse"}', ', "--max-length"}')],
+        "M5": ([(', "--max-length", "--reverse", "--word-first"}', ', "--max-length", "--word-first"}')],
                 ["tests/test_reverse.py::test_reverse_parser[S10---rev]"]),
         "M6": ([("    args = parser.parse_args(argv)",
                   '    if "--rev" in (sys.argv[1:] if argv is None else argv):\n'
