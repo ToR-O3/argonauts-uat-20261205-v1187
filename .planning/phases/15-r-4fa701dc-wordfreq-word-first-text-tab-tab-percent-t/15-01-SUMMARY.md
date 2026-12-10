@@ -2,7 +2,7 @@
 phase: 15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t
 plan: "01"
 subsystem: cli
-status: halted
+status: complete
 tags: [python, argparse, word-first, tdd, regression-gate]
 requires:
   - phase: "13"
@@ -10,7 +10,7 @@ requires:
 provides:
   - Opt-in word-first text columns with full-name-only flag and six-meaning help
   - Fixed CLI/read-boundary tests and real RED/GREEN evidence
-  - Real wave1 full failure comparison identifying 27 new failures
+  - Authorized reverse expectation maintenance and wave1 comparison proving zero new failures
 affects: [15-02, 15-03]
 tech-stack:
   added: []
@@ -23,11 +23,13 @@ key-files:
     - wordfreq/__main__.py
     - wordfreq/formatters.py
     - tests/test_cli.py
+    - tests/test_reverse.py
     - .planning/phases/15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t/15-EXECUTION-EVIDENCE.md
 key-decisions:
   - Current Phase15 I1 explicitly permits 3.12 execution while 3.14 pytest remains unavailable; no install or replan.
-  - Current I1 permits the one inherited traceability failure only, not the newly observed 27 failures.
-  - Halt rather than alter forbidden reverse compatibility/mutation tests or suppress public help.
+  - I1 third answer explicitly selects Retry and permits only reverse usage/help expectations and M5 injection maintenance for the 27 failures.
+  - Keep the inherited traceability failure unfixed; proceed when it is the sole failure under the current I1 second/third answers.
+  - Preserve the original halt history; no production changes or weakening of reverse proof in this continuation.
 requirements-completed: []
 coverage:
   - id: D1
@@ -51,26 +53,46 @@ coverage:
         status: pass
     human_judgment: false
   - id: D3
-    description: Wave1 full regression gate
+    description: Wave1 regression comparison with zero new failures under explicit known-failure authorization
     verification:
       - kind: other
-        ref: .planning/tmp/phase15-evidence/wave1-312.xml
-        status: fail
-    human_judgment: true
-    rationale: New failures intersect explicitly forbidden old reverse test/mutation scope; blocking-human decision pending.
+        ref: .planning/tmp/phase15-evidence/retry-comparison.json
+        status: pass
+    human_judgment: false
 actuals:
-  tokens: 6731
-  tasks: 1
-  commits: 3
+  tokens: 8378
+  tasks: 2
+  commits: 6
 plan_head_before: 02188553ce144680f9b21f7ff8e44209f74b2bb8
-plan_head_after: 198fa2dd88a114d05ac68af1ff2c8b3de6799309
-duration: 1134.553004s
+plan_head_after: b68f9d31e6afc56c23dc2fab21dd9f2a344a1926
+duration: 3758.104964s
 completed: "2026-12-10"
 ---
 
 # Phase 15 Plan 01: 単語先頭CLI・help・parser境界 Summary
 
-**単語先頭textとparser境界の追加56試験は成功。全回帰で既知1件とは別に27件の新失敗を確認し、15-01を未完了のまま停止した。**
+**I1第3回答の限定Retryを実施し、新27失敗を解消。指定原形full・JUnit fullとも7961 passed / 既知1 failed / 10 subtests passed、新回帰0で15-01を2/2完了。full greenではなくPython3.14は未検証。**
+
+## Current Completion — explicit authorized Retry
+
+- 再開04:50:42Z、自己検査2026-12-10T05:27:27.104964Z。今回継続2205.104964秒、元実装開始から3758.104964秒（停止/引継ぎ待ちを含む）。actualsは自己検査時点、SUMMARY metadata commit前。
+- `.argonauts-line/framework-answers.json`全3件を読込。第3回答は**Retry**で、notesが `tests/test_reverse.py` のusage/help期待とM5注入だけを `--word-first` 追加に合わせて修正することを明示許可。第2/第3回答により既知1件だけなら再質問せず続行する。過去の禁止scopeとの衝突はこの限定許可で解決、承認済みPLAN/仕様は変更しない。
+- **Tasks 2/2**。15-01-01のRED/GREENと15-01-02局所試験commitを全てHEAD祖先と確認し、実装をやり直していない。今回のtest-only commitは `b68f9d31e6afc56c23dc2fab21dd9f2a344a1926`（test(15-01): align authorized reverse expectations with word-first help）。
+- 製品差分0。変更はreverse期待の15追加/3削除のみ。usageは追加2token各1個を検証して限定除外、残り全文一致。helpはword-first blockだけを除いて六意味/usage/値なし/%%禁止を検査、旧reverse/max-length意味・残余辞書全文一致・必須キー保持。M5はreverse guardだけを除去しword-first guardと既存targetを保持。tracer/read spies/他のmutation/証拠関数/既知失敗は無変更。
+- 局所再試験: **30 passed / exit0 / pytest4.24s / wall11.666528654997819s**（新27と旧正常grammar3）。
+- 指定原形をそのまま完走: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q` → **7961 passed / 1 failed / 10 subtests passed / exit1 / pytest662.25s / wall666.408697966006s**。
+- 補助JUnit full: `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-retry-wave1-312" --junitxml=.planning/tmp/phase15-evidence/retry-junit312.xml` → **同件数/exit1 / pytest767.27s / wall769.6151580669975s**。
+- 唯一の失敗は旧spec不在の `tests/test_reverse.py::test_reverse_scenario_traceability`。修復/skip/xfail/除外なし。原形/JUnitの失敗集合一致、旧7906node全保持、post7962node、新56全成功、重複0、new failures/errors/skips=0。collectionも7962件/exit0（pytest1.22s）。
+- M5の同targetのbaseline/fault/restoredを実XML解析しexit0/1/0、各1test/failure0/1/0、error/skip0、`assert_reverse_no_read`内の意図したAssertionErrorを確認。AST外部監査で許可分岐とM5 pair以外の変更0、`git diff --check`成功。
+- 最初の原形full試行はforeground600秒timeout（tool exit124）で中断し証拠不採用。tracked backgroundで再実行し完走結果を取得。補助AST監査の分岐選択ミス1件は監査側のみ訂正し再実行PASS、製品/試験を追加変更していない。
+- actuals.tokensは5 code/test filesの実現diff＋execution evidence本文33509文字/4切上げ=8378。raw/SUMMARY自身を除外。ledger baseからHEADまで**実測6commits**（3既存task/TDD＋2既存docs＋今回test）。`retry-actuals.json`に固定。
+- requirements-completedは空のまま。15-01の実行完了はREQ-28〜32の完了や人受入ではない。Python3.14はpytest不在を再probeし**この環境で確かめられない（未検証）**、install/再計画なし。legacy最終監査/旧fault25対30、既存FLAGGED/human_needed/security/Nyquist/source-scope/UI保留を解除しない。
+- 今回変更ファイルは `tests/test_reverse.py`、`15-EXECUTION-EVIDENCE.md`、本SUMMARYの3件。raw/scriptsは `.planning/tmp/phase15-*` とscratchのみ、commitしない。親所有STATE/REQUIREMENTS/config/state.json/未追跡入力は無変更。15-02/03/phase.complete/requirements.mark-complete/kanban遷移/push/PR/mergeなし。
+- 新raw: `.planning/tmp/phase15-evidence/retry27-local.*`, `retry-exact312-complete.*`, `retry-junit312.*`, `retry-collect312.*`, `retry-comparison.json`, `retry-actuals.json`。M5子証拠はscratch `phase15-retry-wave1-312/test_reverse_faults_M5_0/{runs.json,baseline.xml,fault.xml,restored.xml}`。詳細command/start/exit/elapsedはexecution evidence末尾に記録。
+
+## Historical Halt Record — preserved, superseded by authorized Retry above
+
+以下は第3回答前の停止時点の記録。未回答/未完了という文言と旧actualsは当時の状態であり、現在状態はfrontmatterと上段Current Completionを正とする。
 
 ## Performance
 
@@ -168,6 +190,10 @@ REFACTORは不要のためなし。全commitでroot pin/exact attached branch/�
 
 なし。新規TODO/FIXME/placeholderなし、追加network/auth/永続/ファイル取得境界なし。
 
-## Self-Check: PASSED
+## Historical Self-Check: PASSED
 
 成果物実在、3task/TDD commitsのHEAD祖先、旧node全保持、新56node全成功、full失敗集合一致、範囲制約、空stderr、git diff --checkを実検証。これは**記録の自己検査成功**であり、失敗した全回帰や未完了planを成功へ変換しない。
+
+## Self-Check: PASSED
+
+今回の全成果物実在、4task/TDD/test commitsの到達性、root/exact attached branch/保護判定false、個別stage/通常hooks/削除0を確認。外部解析により新回帰0/旧node欠落0/新56成功/原形とJUnit失敗集合一致/M5の0-1-0/許可範囲を確認し、git diff --check成功。**既知1件のfull失敗と3.14未検証を隠さず、人の明示指示の範囲だけで15-01の2/2完了を宣言する。**

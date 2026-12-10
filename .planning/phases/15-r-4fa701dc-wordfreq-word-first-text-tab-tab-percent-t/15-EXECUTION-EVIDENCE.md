@@ -1,6 +1,6 @@
 # Phase 15 execution evidence — 15-01
 
-**最新状態（2026-12-10T04:41Z）:** 15-01の製品実装と局所試験を実行し3 task/TDD commitsを作成。wave1の両fullで28 failures（既知1 + 新規27）を実測したため、新規blocking-human gateで停止。plan全完了・full green・新回帰0ではない。以下「pre-change checkpoint」部分は先行実行時点の変更前証拠として保存し、末尾の再開記録が現在の状態を示す。
+**最新状態（2026-12-10T05:26Z）:** I1第3回答の明示Retry許可に限定してreverse期待27件を保守。原形fullとJUnit fullはいずれも7961 passed / 既知1 failed / 10 subtests passed、exit1。新回帰0、15-01は2/2完了。全試験greenではなく、Python3.14は未検証。以下の停止記録は履歴として保存し、末尾のRetry記録を現在状態とする。
 
 ## Historical pre-change checkpoint
 
@@ -136,4 +136,33 @@ scopeは既存help4node以外の旧tests/test_reverse.py/tracer/mutation/証拠�
 代入値: Task15-01-02「値付き・短縮形・helpの順序と既存構文を未読監視付きで固定する」。Expected: wave1前後失敗集合に新回帰0。Actual: 両3.12 fullとも28 failed/7934 passed/10 subtests、既知1+新27、exit1。Repair attempted: none（旧reverse比較・注入は明示変更禁止）。この新gateは未回答。先行既知1だけのI1質問を再提示するものではない。
 
 PLAN15-02/03、phase verification/次phase/milestone、requirements/state/roadmap更新、kanban_complete/request_review、push/PR/mergeなし。REQ28〜32 FLAGGED、人受入、先行human_needed/unresolved/prohibitions/security/Nyquist保留は維持。新規stub/TODOなし、追加network/auth/file access境界なし。
+
+## Retry continuation — I1 third answer, task15-01-02 only
+
+2026-12-10T04:50:42Zにroot/branch/protected=false、Python3.12.15、Python3.14.9のpytest不在を再確認。framework-answers全92行を読み、第3回答 `Retry` と次のnotesを今回の限定許可として適用した。第1/第2回答も保持し、既知1件だけなら再質問しない。
+
+> tests/test_reverse.py の usage・help の期待の文と、変異注入 M5 の期待を、--word-first が加わった今の文に合わせて直してください（この27件に必要な所だけ。確かめる中身を弱めない）。既知の1件（test_reverse_scenario_traceability）は直さずに残し、それ以外が通る事で先へ進めてください。
+
+- 製品変更0。`tests/test_reverse.py`だけ15 additions/3 deletions。usageはreverse/word-first各tokenが1個存在することを検証して2tokenだけ除外、残り全文一致。helpは新word-first blockを存在確認・popし六意味/usage/値なし/%%禁止を検証、既存reverse意味/max-length/残余辞書全文一致/必須キーを保持。入力spy・tracer・既知失敗・他のmutation・証拠関数は不変。
+- M5は新集合substringへ更新しreverseだけを除去、word-firstの完全名guardは保持。既存target `test_reverse_parser[S10---rev]` 不変。scratchの `phase15-retry-wave1-312/test_reverse_faults_M5_0/runs.json` と `baseline.xml/fault.xml/restored.xml` を外部解析し同targetのexit0/1/0、各1test、failure0/1/0、error/skip0、faultは `assert_reverse_no_read` 内の意図したAssertionErrorと確認。製品copy復元検証も既存機構で成功。
+- 限定期待修正commit: `b68f9d31e6afc56c23dc2fab21dd9f2a344a1926`。前回の3task/TDD commitは全てHEAD祖先、再実装していない。root pin/exact attached branch/protected=false/SEQUENTIAL=true、個別stage/通常hooks/削除0。
+
+### Retry real runs
+
+rawは `.planning/tmp/phase15-evidence/{label}.stdout/.stderr/.meta.json`。interpreter/cwd/envは先行runnerと同じ、stderr全て空。順次実行、PYTEST_ADDOPTS unset。
+
+| Label | Command | Actual / exit | Pytest seconds | Wall seconds |
+|---|---|---|---:|---:|
+| retry27-local | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q -p no:cacheprovider tests/test_reverse.py -k "legacy-grammar or S29-columns or M5"` | 30 passed, 1463 deselected / 0（新27と旧正常grammar3） | 4.24 | 11.666528654997819 |
+| retry-exact312-complete | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q` | 7961 passed, 1 failed, 10 subtests passed / 1 | 662.25 | 666.408697966006 |
+| retry-junit312 | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-retry-wave1-312" --junitxml=.planning/tmp/phase15-evidence/retry-junit312.xml` | 7961 passed, 1 failed, 10 subtests passed / 1 | 767.27 | 769.6151580669975 |
+| retry-collect312 | `PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest --collect-only -q -p no:cacheprovider` | 7962 collected / 0 | 1.22 | 2.2997419460007222 |
+
+原形完走run開始05:01:33.853846Z、JUnit開始05:12:47.542220Z。先に原形fullをforeground timeout600で開始した試行はtool exit124で中断・結果未取得（pytest成功/失敗集合の証拠として不使用）。tracked backgroundで原形を再実行し実exit1を回収。wait窓180秒timeoutは試験中断ではない。
+
+外部 `.planning/tmp/phase15-retry-audit.py` → `retry-comparison.json`: collection/JUnitはpre7906→post7962、旧欠落0/重複0、新56全成功。前後failure集合は `tests.test_reverse::test_reverse_scenario_traceability` だけで完全一致、new_failures/errors/skips=0。原形とJUnitの失敗集合も一致。既知旧spec不在は未修復・未skip・未xfail。AST監査で既存2関数内の許可help/usageとM5置換pairのみ変更、M5 target/他mutation/証拠検査は不変。最初の補助AST監査は同名help条件のsetup分岐を誤選択してassert停止し、監査だけを比較対象分岐へ訂正してPASS。製品/試験の追加修復はなし。
+
+### Current completion boundary
+
+I1第3回答により旧scope禁止との限定衝突を明示解決。15-01は2/2 complete、新回帰0。full green未達・Python3.14はこの環境で確かめられない（未検証）、依存導入/再計画なし。前回28failed停止履歴は削除せず残す。REQ28〜32 FLAGGED、人受入・先行未確認・legacy最終監査/旧fault25対30母集団は未解除。親所有STATE/REQUIREMENTS/config/state.json/未追跡入力を編集/commitしない。15-02/03起動、requirements.mark-complete、phase.complete、kanban遷移、push/PR/mergeなし。stub/新規security surfaceなし。
 
