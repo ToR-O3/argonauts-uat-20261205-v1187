@@ -1,5 +1,71 @@
 # Phase 15 execution evidence — 15-01 / 15-02 / 15-03
 
+## Wave3 / task15-03-02 — current evidence collected; legacy gate HALTED
+
+**現在状態: task15-03-01完了。task15-03-02は技術証拠を作成・実行済みだが、legacy audit incompleteの停止gateは未回答。plan status=halted、全完了/人受入/legacy承認ではない。3.12 fullは原形/JUnitとも12843 passed・既知1 failed・10 subtests passed、各exit1。新回帰0、旧node欠落0。3.14は未検証。**
+
+### Real local / terminal / full commands and actuals
+
+全runは固定root、attached exact branch `argonauts/line/r-4fa701dc`、Python3.12.15/pytest9.0.3、指定PYTHONPATH、親PYTHONDONTWRITEBYTECODE=1、scratch TMPDIR、PYTEST_ADDOPTS unset。大きいrunは重複並行せず **terminal → 原形full → JUnit full → collection** の順で同background job内実行し、process_manage waitで完走確認。notify要求はruntime非対応、wait窓180秒のtimeoutは試験中断ではない。
+
+| Label | Actual | Exit | pytest seconds / wall seconds |
+|---|---|---:|---|
+| p03-quick.collect | 固定3family+help4の全40node、compatibility0 | 0 | 0.71 / 0.9735728009982267 |
+| p03-quick | 40 passed | 0 | 2.19 / 2.4779005110030994 |
+| p03-terminal | 全word-first（全直積含む）+help4、4942 passed | 0 | 343.27 / 344.28978642099537 |
+| exact-post312-final | 12843 passed / 既知1 failed / 10 subtests passed | 1 | 1023.02 / 1025.524117266992 |
+| wave3-312 | 同件数、JUnit原本保存 | 1 | 1042.31 / 1045.330797919989 |
+| p03-post312.collect | 12844 collected | 0 | 1.26 / 2.2438210980035365 |
+| p03-audit-terminal-final | faults passed、scope passed、current JUnit新回帰0、34見出し対応、**legacy incomplete** | 1 | wall18.29211769500398 |
+
+局所quickはPLANの7 selector全文、terminalもPLAN末尾command全文を実行。raw各metaに実commandを保存。quickの40はtracer4・columns22・json_legacy10・help4、compatibility fixture/直積混入0。局所2.19秒をterminal343.27秒や全回帰の成功推定/全環境保証へ転用しない。3.14 quick/terminal/fullはI1により実行せず、この環境で確かめられない（未検証）。
+
+指定原形は**改変なし**で別run:
+`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages /usr/bin/python3 -m pytest -q`
+
+JUnit版:
+`PYTHONPATH=/home/Yuki/.local/lib/python3.12/site-packages PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m pytest -q -p no:cacheprovider --basetemp="$TMPDIR/phase15-wave3-312" --junitxml="$TMPDIR/phase15-wave3-312.xml"`
+
+監査terminal:
+`PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .planning/phases/15-r-4fa701dc-wordfreq-word-first-text-tab-tab-percent-t/15-audit.py --faults --scope --junit`
+
+原形開始06:16:30.893208Z、JUnit開始06:33:36.461001Z。fullは両方exit1/既知traceabilityだけ。外側background shellの最後collection exit0をfull成功と扱わない。先行preの原形記録 `exact-pre312` は実際には末尾 `.` がある別commandであり、字面まで指定原形と同一の変更前証拠だとは主張しない。先行pre/JUnit・全失敗ログはそのまま保持し、既存3.12成功で3.14を補完しない。
+
+### Audit fail-first / six isolated faults
+
+stdlib-only `15-audit.py` を監査fixtureの先行失敗から実装。missing XML / malformed XML / empty collection / unauthorized test-source diff の4copy fixtureは `p03-audit-fixtures.red` で **4 failed/exit1**（不正証拠を拒否しないためDID NOT RAISE AssertionError）。実装後同4fixtureは `p03-audit-fixtures.green` で **4 passed/exit0**。製品feature REDとは区別し、構文/import/fixture crashのRED流用なし。
+
+M1〜M6は既存新機能の **5 exact collected selectors**（M3/M4だけ同selector）をそれぞれ隔離copyへ実行。各Mにbaseline/fault/restored **0/1/0**、各1testcase、faultだけ1failure・意図したAssertionError、error/skip0。M1列未交換、M2割合第2列、M3行逆順、M4word sort後top選択の誤り、M5JSON空白、M6省略既定変更を検出。各1anchor一致/AST成立、同command/cwd/env/interpreter/入力相対pathとbytes、復元全source bytes、finallyの実checkout不変を確認。scratchは `p03-faults.json` に実path、各実command/入力/source/XML SHA256・開始/秒/exitを保存。既存注入関数をコピー改造していない。
+
+### Scope / JUnit / all 34 source headings
+
+- baseline `4c37025fb6705054810a343193bde5141b9992e5` から全tracked diffを `p03-all-tracked.diff` に保存、親所有planning dirtyは別区分。全旧product/test/宣言のbytesと関数source segmentを比較。製品変更は15-01の既認可CLI/format_text snapshotだけ、葉4source・_format_percent/format_json・依存は不変。既存CLIは4help nodeの2関数だけ、全target3行はbyte-identical。今回の製品/旧試験変更0、word-firstは先行fileがbyte-identical prefix。
+- **I1第3回答による明示的例外:** reverse旧diffは **exact `b68f9d31e6afc56c23dc2fab21dd9f2a344a1926`** のusage/help/M5期待更新だけを許可された歴史差分として監査。現reverse bytesはそのcommitと完全一致、他tracer/注入/証拠/targetは不変。`p03-authorized-reverse.diff` にexact diff/SHA256を保存。この人指示はD11/D12原文を書き換える理由ではなく**明示deviation**。禁止扱いへ戻したり追加修正したりしていない。
+- retry-junit scratch `phase15-retry-wave1-312/test_reverse_faults_M5_0` のruns.jsonとbaseline/fault/restored XMLを再解析。同`test_reverse_parser[S10---rev]`、同command/cwd、0/1/0、faultはassert_reverse_no_readのAssertionError、全6sourceの復元bytes一致。人認可の検出力を保持。
+- 全collection/JUnit multiset: **7906 → 7962 → 8232 → 12844**、旧node欠落0、重複0、新回帰0、error0/skip0、既知1失敗集合完全一致。unittest classを含むclassname/name変換、10subtestsは別集計。`p03-junit.json` に外部結果。
+- `15-SCENARIO-EVIDENCE.json` は4仕様原本から逐語34見出し/行番号を抽出、requirements/decisions/実callspec/argv/input/固定stdout・stderr条件/exit/read/全exact nodes/JUnitを対応。33の通常項目は該当全param成功、C01はscope/current JUnit成功とlegacy incompleteを分離。W22は外部6故障、C02は3幅全node、C03は1node。全4942nodeをcatalog255とsupplemental4687にno-drop保存。supplementalはE1〜E6/direct-API/pipeline/互換全直積であり、未実行扱いへ落としていない。matrixのexpected:nullは固定pinとの実raw differentialを表す元callspec値であり、空stub/oracle省略ではない。
+
+### Legacy audit incomplete — official blocking decision, not an accepted exception
+
+外部監査でpre/post各 **37 canonical fault XML = pre-reverse legacy30 + reverse7** を実列挙（合計74）。pytestの`*current` symlinkによるraw128 entryはresolveでcanonical74へ正規化しalias対応を保存。最初の監査がaliasを独立実行として二重計数したため、監査だけを修正し指定terminalを再実行した。最初のraw/reportは `p03-first-terminal-audit/` に保存、最終が `p03-audit-terminal-final`。**期待25を30/37へ変更して成功化していない。**
+
+各版別ではなく利用可能3.12のpre/postそれぞれ、完全baseline/fault/restoredが15件、baseline欠落のfault/restoredだけが22件。後者を0/1/0と呼ばない。command欠落もruns.jsonの有無で明示。両段のruntime-exclusionは全角負数space形式3件が意図どおり失敗→同72node復元、global-negativeは既存--top診断4件失敗→同4node復元、help-hyphensは同family復元を外部XMLで確認。pre/postの該当node/failure集合も一致。これら部分証拠でlegacy全監査を受容済みにしない。
+
+`15-03-PLAN.md` task15-03-02 acceptance/verifyおよび15-COVERAGE.md:64-70に従い、legacy不足を隠さずaudit **exit1/incomplete**。既知full1失敗と3.14だけはI1が継続許可しているが、**legacy final audit不足の完了承認はない**。範囲外の旧試験/producer/期待母集団を修復せず、親へ次の公式decision gateを返して停止する。
+
+Source: profile `gsd-core/workflows/execute-plan.md`, `verification_failure_gate`, line389。
+> Verification failed for Task [X]: [name]. Expected: [criteria]. Actual: [result]. Repair attempted: [summary of what was tried].
+> Retry | Skip (mark incomplete) | Stop (investigate)
+
+代入: Task15-03-02「新固定試験の六故障感度と外部JUnit/差分監査を照合する」。Expected: 六故障・34対応・旧node保持とlegacy証拠の監査gateを実証。Actual: 新技術証拠は上記成功、terminal audit exit1、legacy期待25対実canonical30(+reverse7)、pre/post各22件baseline不足。Repair attempted: none（legacy範囲外修復/承認を自動で選ばない）。**選択肢は未選択。**
+
+### Artifact / raw ledger and preserved holds
+
+`.planning/tmp/phase15-evidence/` の各runlabel `.stdout/.stderr/.meta.json`、`wave3-312.xml`、`p03-{scope,junit,legacy,faults,audit}.json`、`M1`〜`M6`の各`-{baseline,fault,restored}-312.{stdout,stderr,meta.json,xml}`、`M?-source.diff`、`M?-312.collect.stdout`。元pre/retry/p02原本は削除/上書きしない。preliminary fault runは `p03-preliminary-faults/`、最初のterminal auditは `p03-first-terminal-audit/` に保存。補助exportの初回はbytesをJSON化できずexit3、hex型付き保存へ直した`p03-feature.collect-retry`が全4942非0collection/exit0。これはfeature REDではない。helpers/rawはscratchまたは.planning/tmpだけ、commit対象外。
+
+REQ28〜32 FLAGGED、unclassified E7〜E9 unresolved/null/flagged、descriptor-less prohibitions2件unverified/flagged、先行human_needed/人未受入、low OPEN2(T-06-04/07)、medium OPEN1/WR-01、Nyquist PARTIAL/nyquist_compliant:false/wave_0_complete:false、source-scope/UI保留を全保持。STATE/ROADMAP/REQUIREMENTS/config/state.jsonは親所有のまま編集/commitせず。承認仕様/PLAN変更、requirements.mark-complete、phase.complete、次phase、独立phase verification、kanban lifecycle、push/PR/merge/stash/clean/resetは行わない。
+
+
 ## Task15-03-01 — immutable six-source omitted-flag compatibility
 
 2026-12-10T06:03:38Z開始probe: pinned root/attached exact branch/protected=falseを実確認。Python3.12.15/pytest9.0.3、Python3.14.9/pytestなし。I1現3回答を適用し、3.14は未検証・導入/再計画なし。既存pre312/pre312.collect/baseline.jsonおよびwave2証拠を保持。
