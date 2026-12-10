@@ -86,7 +86,7 @@ class WordfreqParser(argparse.ArgumentParser):
 
     def _get_option_tuples(self, option_string):
         candidates = super()._get_option_tuples(option_string)
-        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count", "--max-length", "--reverse"}]
+        return [item for item in candidates if item[1] not in {"--min-count", "--min-length", "--max-count", "--max-length", "--reverse", "--word-first"}]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -146,6 +146,12 @@ def build_parser() -> argparse.ArgumentParser:
               "after --exclude, --min-count, --max-count, --min-length, --max-length, "
               "--top and --sort; text and JSON; percent values and denominator unchanged"),
     )
+    parser.add_argument(
+        "--word-first", action="store_true", default=False,
+        help=("no value; disabled by default; full option name only; "
+              "text: word<TAB>count; with --percent: word<TAB>count<TAB>percent%%; "
+              "JSON unchanged"),
+    )
     return parser
 
 
@@ -181,7 +187,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.reverse:
         pairs = list(reversed(pairs))
     formatter = format_json if args.format == "json" else format_text
-    output = formatter(pairs, total_count=total_count) if args.percent else formatter(pairs)
+    if args.format == "text" and args.word_first:
+        output = (format_text(pairs, total_count=total_count, word_first=True)
+                  if args.percent else format_text(pairs, word_first=True))
+    else:
+        output = formatter(pairs, total_count=total_count) if args.percent else formatter(pairs)
     sys.stdout.write(output)
     sys.exit(0)
 

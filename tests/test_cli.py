@@ -111,6 +111,13 @@ def test_max_length_compatibility(tmp_path, request, case):
             assert "--max-length" not in sections[0] and "--max-length" in sections[1]
             added = sections[1].pop("--max-length")
             assert "keep words with length <= N" in added
+            assert "--word-first" not in sections[0] and "--word-first" in sections[1]
+            word_first = sections[1].pop("--word-first")
+            for meaning in ("no value", "disabled by default", "full option name only",
+                            "text: word<TAB>count",
+                            "with --percent: word<TAB>count<TAB>percent%", "JSON unchanged"):
+                assert meaning in word_first
+            assert "--word-first WORD_FIRST" not in new.stdout.decode()
             assert sections[0] == sections[1]
             assert {"-h,", "--top", "--format", "--exclude", "--min-count", "--max-count",
                     "--min-length", "--sort", "--percent"} <= sections[0].keys()
@@ -2086,7 +2093,12 @@ def test_percent_help_contract():
     ):
         assert meaning in help_text
     assert "%%" not in help_text
-    assert help_text.count("%") == 2  # One literal sign for each format explanation.
+    import re
+    blocks = re.findall(r"^  (\S.*?)(?=^  \S|\Z)", result.stdout, re.M | re.S)
+    word_first = [block for block in blocks if block.split()[0] == "--word-first"]
+    assert len(word_first) == 1
+    legacy_help = result.stdout.replace(word_first[0], "", 1)
+    assert legacy_help.count("%") == 2  # One literal sign for each existing format explanation.
     assert "[--percent]" in help_text
     assert "--percent PERCENT" not in help_text
 

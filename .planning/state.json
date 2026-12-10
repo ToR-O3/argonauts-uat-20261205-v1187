@@ -47,6 +47,11 @@
       "number": "13",
       "name": "r-53a5f190 wordfreq に --reverse の選択肢を足す。値は取らず、既定では無効。指定した時は、表示する単語の並びを逆にする（--exclude・--min-count・--max-count・--min-length・--max-len",
       "status": "complete"
+    },
+    {
+      "number": "15",
+      "name": "r-4fa701dc wordfreq に --word-first の選択肢を足す。値は取らず、既定では無効。指定した時は、text 形式の各行を「単語<TAB>回数」の順にする（今は「回数<TAB>単語」）。--percent を一緒に指定した時は「単語<T",
+      "status": "complete"
     }
   ],
   "next": {
@@ -54,5 +59,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-09T19:23:08.135Z"
+  "updated_at": "2026-12-10T08:04:49.620Z"
 }

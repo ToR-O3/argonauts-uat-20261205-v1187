@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "requirement_id": "REQ-32",
+      "category": "transparency",
+      "status": "unresolved",
+      "verification": null,
+      "statement": "MUST NOT treat inherited pass/complete, current technical tests, or this plan as human approval or user-outcome evidence.",
+      "reason": "D-13 and PRD Success metrics / Change boundary preserve prior human_needed."
+    },
+    {
+      "requirement_id": "REQ-31",
+      "category": "transparency",
+      "status": "unresolved",
+      "verification": null,
+      "statement": "MUST NOT advertise unmeasured portability, performance, distribution, or outcome guarantees in help or completion evidence.",
+      "reason": "D-09/D-13 require accurate help and exclude new guarantees."
+    }
+  ],
+  "projected": [
+    {
+      "statement": "MUST NOT treat inherited pass/complete, current technical tests, or this plan as human approval or user-outcome evidence.",
+      "status": "unresolved",
+      "reason": "D-13 and PRD Success metrics / Change boundary preserve prior human_needed."
+    },
+    {
+      "statement": "MUST NOT advertise unmeasured portability, performance, distribution, or outcome guarantees in help or completion evidence.",
+      "status": "unresolved",
+      "reason": "D-09/D-13 require accurate help and exclude new guarantees."
+    }
+  ],
+  "dispositions": [
+    {
+      "status": "unverified",
+      "flagged": true,
+      "tier": null,
+      "reason": "prohibition has no enforcement evidence — flagged unverified (fail-closed; never a silent pass, ADR-550 D5d)"
+    },
+    {
+      "status": "unverified",
+      "flagged": true,
+      "tier": null,
+      "reason": "prohibition has no enforcement evidence — flagged unverified (fail-closed; never a silent pass, ADR-550 D5d)"
+    }
+  ]
+}
