@@ -1,4 +1,18 @@
-# Phase 15 execution evidence — 15-01
+# Phase 15 execution evidence — 15-01 / 15-02
+
+## Wave2 task15-02-01 — tests-first, initial GREEN
+
+実行開始probe `2026-12-10T05:29:57Z`、base `5356722ab610b9cbd169d56f673187e866ee7463`。I1全3回答を今回再読し、3.12のみ・既知1失敗継続の明示許可を適用。reverse27件の許可は15-01で消費済み、今回reverse試験変更0。最初の編集前にpinned root/git toplevel完全一致、attached branch `argonauts/line/r-4fa701dc`、実branch引数の `query git.base-branch --is-protected` = false。3.12.15/pytest9.0.3、3.14.9/pytest不在を再probe、TMPDIR writable、既stage空。初期dirty4共有fileと未追跡入力は親/利用者所有のまま。
+
+`tests/test_word_first.py` にformatter9・columns22・pipeline48 = **79新node**を先行追加。`p02-task1.collect` は79 collected/exit0（wall0.4549101779994089s）。同新selector + tracer4 + 既存formatter26の指定verify `p02-task1.initial` は **109 passed in 3.76s / exit0**、wall4.104423861004761s。既存製品が全assertionを満たす **初回GREEN** であり、RED/製品修正/refactor commitなし。collection/fixtureエラーをREDと扱っていない。
+
+- E2/E5: 意図的非頻度順pairs、非ASCII、語内TAB/改行、casefold語/ASCII小数固定oracle。word_first省略/False/True × total省略/None/3、元pair identity/値保持。共通helperをwrapし1/3・2/3・1/32で呼出し引数と3.13を確認。
+- W08〜W11/P01〜P04/O01/O03: 形式省略/text、percent/flag±、top→sort word→reverse、全条件bb2/33.33、half-up3.13、閾値2のcount/length1/2/3・casefold後ss長2を固定期待で実CLI照合。正常はstderr空/int exit0/read1/input bytes不変。
+- pipeline48: flag2×format2×percent2×sort3×reverse2。実tokens/Counter/総数12/選別/top/final pairsをwrap、全Counter独立・各段identity/snapshot非破壊、分母はexclude後・全bounds/top前、sort/reverse呼出し順、final pairs identity、total identity、text指定だけTrue、未指定text/全JSONは旧kwargs、非選択formatter未呼出しを確認。固定row値だけから期待を組立て、製品serializerから期待生成なし。
+
+raw原本は `.planning/tmp/phase15-evidence/p02-task1.{collect,initial}.{stdout,stderr,meta.json}`（各labelは `p02-task1.collect` / `p02-task1.initial`）。runner `.planning/tmp/phase15-run.py` を全文読後再利用。実command/cwd/start/elapsed/exit/env/HEADはmetaへ保存、stderrはいずれも空。task1 verifyはPLAN69行の指定commandをそのまま実行。3.14同selector/fullはI1により実行せず **この環境で確かめられない（未検証）**。wave2 fullはtask2後に採取する。
+
+---
 
 **最新状態（2026-12-10T05:26Z）:** I1第3回答の明示Retry許可に限定してreverse期待27件を保守。原形fullとJUnit fullはいずれも7961 passed / 既知1 failed / 10 subtests passed、exit1。新回帰0、15-01は2/2完了。全試験greenではなく、Python3.14は未検証。以下の停止記録は履歴として保存し、末尾のRetry記録を現在状態とする。
 
@@ -162,7 +176,7 @@ rawは `.planning/tmp/phase15-evidence/{label}.stdout/.stderr/.meta.json`。inte
 
 外部 `.planning/tmp/phase15-retry-audit.py` → `retry-comparison.json`: collection/JUnitはpre7906→post7962、旧欠落0/重複0、新56全成功。前後failure集合は `tests.test_reverse::test_reverse_scenario_traceability` だけで完全一致、new_failures/errors/skips=0。原形とJUnitの失敗集合も一致。既知旧spec不在は未修復・未skip・未xfail。AST監査で既存2関数内の許可help/usageとM5置換pairのみ変更、M5 target/他mutation/証拠検査は不変。最初の補助AST監査は同名help条件のsetup分岐を誤選択してassert停止し、監査だけを比較対象分岐へ訂正してPASS。製品/試験の追加修復はなし。
 
-### Current completion boundary
+### Wave1 completion boundary (historical; wave2 follows below)
 
 I1第3回答により旧scope禁止との限定衝突を明示解決。15-01は2/2 complete、新回帰0。full green未達・Python3.14はこの環境で確かめられない（未検証）、依存導入/再計画なし。前回28failed停止履歴は削除せず残す。REQ28〜32 FLAGGED、人受入・先行未確認・legacy最終監査/旧fault25対30母集団は未解除。親所有STATE/REQUIREMENTS/config/state.json/未追跡入力を編集/commitしない。15-02/03起動、requirements.mark-complete、phase.complete、kanban遷移、push/PR/mergeなし。stub/新規security surfaceなし。
 

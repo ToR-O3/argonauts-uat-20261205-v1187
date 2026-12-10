@@ -193,3 +193,244 @@ def test_word_first_existing_arguments(tmp_path, monkeypatch, capsys, content, o
     assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
     read.assert_called_once_with()
     assert path.read_bytes() == before
+
+
+def assert_word_first_success(tmp_path, monkeypatch, capsys, content, options, expected):
+    """Match the real CLI and instrumented real read against a literal oracle."""
+    from wordfreq.__main__ import FileSource, main
+
+    path = tmp_path / "input.txt"
+    before = content.encode("utf-8")
+    path.write_bytes(before)
+    argv = [str(path), *options]
+    result = run_word_first_cli(*argv)
+    assert type(result.returncode) is int
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    assert result.stdout.encode("utf-8") == expected.encode("utf-8")
+    read = Mock(wraps=FileSource(str(path)).read_text)
+    monkeypatch.setattr(FileSource, "read_text", read)
+    with pytest.raises(SystemExit) as exited:
+        main(argv)
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (0, expected, "")
+    read.assert_called_once_with()
+    assert path.read_bytes() == before
+    return result
+
+
+@pytest.mark.parametrize("word_first", [None, False, True], ids=["omitted", "False", "True"])
+@pytest.mark.parametrize("total", ["omitted", None, 3], ids=["total-omitted", "total-None", "total-3"])
+def test_word_first_formatter(monkeypatch, word_first, total):
+    from unittest.mock import call
+    from wordfreq import formatters
+
+    pairs = [("z", 1), ("日本語\tstrasse\nσ", 2)]
+    original = pairs.copy()
+    identities = [id(pair) for pair in pairs]
+    options = {} if word_first is None else {"word_first": word_first}
+    if total != "omitted":
+        options["total_count"] = total
+    helper = Mock(wraps=formatters._format_percent)
+    monkeypatch.setattr(formatters, "_format_percent", helper)
+    if total == 3:
+        expected = ("z\t1\t33.33%\n日本語\tstrasse\nσ\t2\t66.67%\n" if word_first else
+                    "1\tz\t33.33%\n2\t日本語\tstrasse\nσ\t66.67%\n")
+    else:
+        expected = ("z\t1\n日本語\tstrasse\nσ\t2\n" if word_first else
+                    "1\tz\n2\t日本語\tstrasse\nσ\n")
+    assert formatters.format_text(pairs, **options) == expected
+    assert pairs == original and [id(pair) for pair in pairs] == identities
+    assert helper.call_args_list == ([call(1, 3), call(2, 3)] if total == 3 else [])
+    if total == 3:
+        helper.reset_mock()
+        half = [("apple", 1)]
+        assert formatters.format_text(half, total_count=32, **({} if word_first is None else
+            {"word_first": word_first})) == ("apple\t1\t3.13%\n" if word_first else "1\tapple\t3.13%\n")
+        helper.assert_called_once_with(1, 32)
+        assert half == [("apple", 1)]
+
+
+_WORD_FIRST_COLUMN_CASES = [
+    *(pytest.param("apple apple banana cherry", (*fmt, *flag, "--top", "1", *pct), expected,
+                   id=f"W08-P01-P03-{format_id}-{enabled}-{percent}")
+      for format_id, fmt in (("default", ()), ("text", ("--format", "text")))
+      for enabled, flag in ((False, ()), (True, ("--word-first",)))
+      for percent, pct, expected in (
+          (False, (), "apple\t2\n" if enabled else "2\tapple\n"),
+          (True, ("--percent",), "apple\t2\t50.00%\n" if enabled else "2\tapple\t50.00%\n"))),
+    *(pytest.param("apple apple", ("--format", "text", *flag, "--percent"), expected,
+                   id=f"P02-P04-{enabled}")
+      for enabled, flag, expected in ((False, (), "2\tapple\t100.00%\n"),
+                                     (True, ("--word-first",), "apple\t2\t100.00%\n"))),
+    pytest.param("Zebra zebra zebra beta beta alpha", ("--word-first", "--top", "2", "--sort", "word"),
+                 "beta\t2\nzebra\t3\n", id="W09-O03-top-before-word"),
+    pytest.param("Zebra zebra zebra beta beta alpha", ("--word-first", "--top", "2", "--sort", "word", "--reverse"),
+                 "zebra\t3\nbeta\t2\n", id="W09-reverse-last"),
+    pytest.param("zebra zebra zebra beta beta alpha", ("--top", "2", "--sort", "word"),
+                 "2\tbeta\n3\tzebra\n", id="O01-count-first"),
+    pytest.param("the the long long long bb bb a", ("--word-first", "--exclude", "THE", "--min-count", "2",
+                 "--max-count", "2", "--min-length", "2", "--max-length", "2", "--top", "1", "--sort", "word", "--percent"),
+                 "bb\t2\t33.33%\n", id="W10-E3-all-options"),
+    pytest.param("apple " + "z " * 31, ("--word-first", "--percent", "--max-count", "1"),
+                 "apple\t1\t3.13%\n", id="W11-E6-half-up"),
+    pytest.param("a bb bb ccc ccc ccc", ("--word-first", "--min-count", "2", "--percent"),
+                 "ccc\t3\t50.00%\nbb\t2\t33.33%\n", id="E3-min-count-1-2-3"),
+    pytest.param("a bb bb ccc ccc ccc", ("--word-first", "--max-count", "2", "--percent"),
+                 "bb\t2\t33.33%\na\t1\t16.67%\n", id="E3-max-count-1-2-3"),
+    pytest.param("a bb ccc", ("--word-first", "--min-length", "2", "--percent"),
+                 "bb\t1\t33.33%\nccc\t1\t33.33%\n", id="E3-min-length-1-2-3"),
+    pytest.param("a bb ccc", ("--word-first", "--max-length", "2", "--percent"),
+                 "a\t1\t33.33%\nbb\t1\t33.33%\n", id="E3-max-length-1-2-3"),
+    pytest.param("a bb bb ccc ccc ccc", ("--word-first", "--min-count", "2", "--max-count", "2"),
+                 "bb\t2\n", id="E3-count-exact-two"),
+    pytest.param("A ß FFI", ("--word-first", "--min-length", "2", "--max-length", "2", "--percent"),
+                 "ss\t1\t33.33%\n", id="E2-E3-casefold-length-1-2-3"),
+    pytest.param("Straße STRASSE Σ σ ς 日本語 É é", ("--word-first", "--percent", "--sort", "word"),
+                 "strasse\t2\t25.00%\né\t2\t25.00%\nσ\t3\t37.50%\n日本語\t1\t12.50%\n", id="E2-E5-Unicode-ASCII-percent"),
+]
+
+
+@pytest.mark.parametrize("content,options,expected", _WORD_FIRST_COLUMN_CASES)
+def test_word_first_columns_percent(tmp_path, monkeypatch, capsys, content, options, expected):
+    assert_word_first_success(tmp_path, monkeypatch, capsys, content, options, expected)
+
+
+@pytest.mark.parametrize("word_first", [False, True], ids=["legacy", "word-first"])
+@pytest.mark.parametrize("output_format", ["text", "json"])
+@pytest.mark.parametrize("percent", [False, True], ids=["plain", "percent"])
+@pytest.mark.parametrize("sort", [None, "count", "word"], ids=["default", "count", "word"])
+@pytest.mark.parametrize("reverse", [False, True], ids=["forward", "reverse"])
+def test_word_first_pipeline(tmp_path, monkeypatch, capsys, word_first, output_format, percent, sort, reverse):
+    import builtins
+    from collections import Counter
+    import wordfreq.__main__ as cli
+
+    calls, values, snapshots = [], {}, {}
+    expected = {
+        "count_words": Counter({"the": 2, "long": 3, "zz": 2, "bb": 2, "a": 1, "xx": 4}),
+        "exclude_counts": Counter({"long": 3, "zz": 2, "bb": 2, "a": 1, "xx": 4}),
+        "filter_min_count": Counter({"long": 3, "zz": 2, "bb": 2, "xx": 4}),
+        "filter_max_count": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "filter_by_length": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "filter_max_length": Counter({"long": 3, "zz": 2, "bb": 2}),
+        "top_words": [("long", 3), ("bb", 2)],
+    }
+    originals = {name: getattr(cli, name) for name in expected}
+    predecessors = dict(zip(list(expected)[1:], list(expected)[:-1]))
+    limits = {"filter_min_count": 2, "filter_max_count": 3, "filter_by_length": 2,
+              "filter_max_length": 4, "top_words": 2}
+    tokens_real, total_real = cli.iter_tokens, cli.total_words
+    formatter_name = "format_" + output_format
+    formatter_real = getattr(cli, formatter_name)
+    before = b"the the long long long zz zz bb bb a xx xx xx xx"
+
+    def tokens(text):
+        calls.append("tokens")
+        assert text == before.decode("utf-8")
+        values["tokens"] = tokens_real(text)
+        return values["tokens"]
+
+    def wrap(name):
+        def spy(*args):
+            calls.append(name)
+            if name == "count_words":
+                assert len(args) == 1 and args[0] is values["tokens"]
+            else:
+                assert args[0] is values[predecessors[name]] and len(args) == 2
+                assert args[1] == (frozenset({"the"}) if name == "exclude_counts" else limits[name])
+            result = originals[name](*args)
+            assert result == expected[name]
+            if isinstance(result, Counter):
+                assert type(result) is Counter
+                assert all(result is not prior for prior in values.values() if isinstance(prior, Counter))
+            else:
+                assert type(result) is list
+            values[name], snapshots[name] = result, result.copy()
+            return result
+        return spy
+
+    def total(counts):
+        calls.append("total")
+        assert percent and counts is values["exclude_counts"]
+        values["total"] = total_real(counts)
+        assert values["total"] == 12
+        return values["total"]
+
+    def display_sort(pairs, *, key):
+        calls.append("sort")
+        assert sort == "word" and pairs is values["top_words"]
+        result = builtins.sorted(pairs, key=key)
+        assert result == [("bb", 2), ("long", 3)] and result is not pairs
+        values["display"], snapshots["display"] = result, result.copy()
+        return result
+
+    def display_reverse(pairs):
+        calls.append("reverse")
+        upstream = values["display"] if sort == "word" else values["top_words"]
+        assert reverse and pairs is upstream
+        values["reverse_input"] = pairs
+        return builtins.reversed(pairs)
+
+    # These row oracles are fixed independently of the product pipeline.
+    rows = ({(False, False): [("long", 3, "25.00"), ("bb", 2, "16.67")],
+             (True, False): [("bb", 2, "16.67"), ("long", 3, "25.00")],
+             (False, True): [("bb", 2, "16.67"), ("long", 3, "25.00")],
+             (True, True): [("long", 3, "25.00"), ("bb", 2, "16.67")]}[(sort == "word", reverse)])
+
+    def formatter(pairs, **kwargs):
+        calls.append("formatter")
+        upstream = values["display"] if sort == "word" else values["top_words"]
+        assert type(pairs) is list and pairs == [(w, c) for w, c, _ in rows]
+        assert (pairs is not upstream) if reverse else (pairs is upstream)
+        wanted = {"total_count": 12} if percent else {}
+        if output_format == "text" and word_first:
+            wanted["word_first"] = True
+        assert kwargs == wanted
+        if percent:
+            assert kwargs["total_count"] is values["total"]
+        values["final"], snapshots["final"] = pairs, pairs.copy()
+        return formatter_real(pairs, **kwargs)
+
+    for name in expected:
+        monkeypatch.setattr(cli, name, wrap(name))
+    monkeypatch.setattr(cli, "iter_tokens", tokens)
+    monkeypatch.setattr(cli, "total_words", total)
+    monkeypatch.setattr(cli, "sorted", display_sort, raising=False)
+    monkeypatch.setattr(cli, "reversed", display_reverse, raising=False)
+    monkeypatch.setattr(cli, formatter_name, formatter)
+    unused = Mock(side_effect=AssertionError("only selected formatter may run"))
+    monkeypatch.setattr(cli, "format_text" if output_format == "json" else "format_json", unused)
+    path = tmp_path / "input.txt"
+    path.write_bytes(before)
+    read = Mock(wraps=cli.FileSource(str(path)).read_text)
+    monkeypatch.setattr(cli.FileSource, "read_text", read)
+    argv = [str(path), "--exclude", "THE", "--min-count", "2", "--max-count", "3", "--min-length", "2",
+            "--max-length", "4", "--top", "2", "--format", output_format]
+    for enabled, extra in ((sort is not None, ("--sort", sort)), (percent, ("--percent",)),
+                           (reverse, ("--reverse",)), (word_first, ("--word-first",))):
+        if enabled:
+            argv.extend(extra)
+    # Subprocess gives an independent execution without the in-process spies.
+    result = run_word_first_cli(*argv)
+    if output_format == "text":
+        oracle = "".join((f"{w}\t{c}" if word_first else f"{c}\t{w}") +
+                         (f"\t{p}%" if percent else "") + "\n" for w, c, p in rows)
+    else:
+        oracle = "[" + ", ".join(f'{{"word": "{w}", "count": {c}' +
+                     (f', "percent": "{p}"' if percent else "") + "}" for w, c, p in rows) + "]\n"
+    assert type(result.returncode) is int
+    assert (result.returncode, result.stdout, result.stderr) == (0, oracle, "")
+    with pytest.raises(SystemExit) as exited:
+        cli.main(argv)
+    captured = capsys.readouterr()
+    assert type(exited.value.code) is int
+    assert (exited.value.code, captured.out, captured.err) == (0, oracle, "")
+    assert calls == ["tokens", "count_words", "exclude_counts", *(["total"] if percent else []),
+                     "filter_min_count", "filter_max_count", "filter_by_length", "filter_max_length", "top_words",
+                     *(["sort"] if sort == "word" else []), *(["reverse"] if reverse else []), "formatter"]
+    for name, snapshot in snapshots.items():
+        assert values[name] == snapshot
+    read.assert_called_once_with()
+    unused.assert_not_called()
+    assert path.read_bytes() == before
